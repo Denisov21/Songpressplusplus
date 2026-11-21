@@ -1,0 +1,165 @@
+# Traduzione italiana delle stringhe della funzione {voicing:} (Songpress++).
+#
+# Contiene SOLO le stringhe nuove: "OK", "Cancel", "All:", "Apply to all" e
+# "Apply to whole song…" esistono già nel catalogo del programma (le usa la
+# finestra di {beats_time}) e restano com'erano.
+#
+# Per unirlo al catalogo italiano esistente (da cartella locale/it):
+#     msgcat --use-first songpress_it.po voicing_it.po -o songpress_it.po
+#     msgfmt -o songpress.mo songpress_it.po
+# (adatta i nomi dei file a quelli del tuo catalogo)
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Songpress++ {voicing}\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: VoicingDialog.py
+msgid "Voicing — chord notes"
+msgstr "Rivolto — note dell'accordo"
+
+#: VoicingDialog.py
+msgid ""
+"No chord line found near the cursor.\n"
+"Place the cursor on or next to a line containing chords."
+msgstr ""
+"Nessuna riga di accordi trovata vicino al cursore.\n"
+"Porta il cursore su una riga con accordi, o accanto ad essa."
+
+#: VoicingDialog.py
+msgid ""
+"Choose the inversion for each chord: the notes are written\n"
+"above the chord. You can also edit the notes by hand."
+msgstr ""
+"Scegli il rivolto per ogni accordo: le note vengono scritte\n"
+"sopra l'accordo. Puoi anche modificare le note a mano."
+
+#: VoicingDialog.py
+#, python-format
+msgid "%d chord lines"
+msgstr "%d righe di accordi"
+
+#: VoicingDialog.py
+#, python-format
+msgid "Line %d"
+msgstr "Riga %d"
+
+#: VoicingDialog.py
+msgid "(none)"
+msgstr "(nessuno)"
+
+#: VoicingDialog.py
+msgid "Custom"
+msgstr "Personalizzato"
+
+# Voci del menu dei rivolti (Voicing.INVERSION_LABELS, tradotte con _(...) a
+# runtime: xgettext non le estrae da solo)
+#: Voicing.py
+msgid "Root position"
+msgstr "Fondamentale"
+
+#: Voicing.py
+msgid "1st inversion"
+msgstr "1° rivolto"
+
+#: Voicing.py
+msgid "2nd inversion"
+msgstr "2° rivolto"
+
+#: Voicing.py
+msgid "3rd inversion"
+msgstr "3° rivolto"
+
+#: VoicingDialog.py
+msgid "Notes written above the chord, e.g. Do Mi Sol"
+msgstr "Note scritte sopra l'accordo, es. Do Mi Sol"
+
+#: VoicingDialog.py
+msgid "unrecognized notes are ignored"
+msgstr "le note non riconosciute vengono ignorate"
+
+#: VoicingDialog.py
+msgid "(no voicing: the directive will be removed)"
+msgstr "(nessuna nota: la direttiva verrà rimossa)"
+
+#: VoicingDialog.py
+msgid "Enclose each chord's notes in brackets [ ]"
+msgstr "Racchiudi le note di ogni accordo tra parentesi [ ]"
+
+#: VoicingDialog.py
+msgid ""
+"Shows [Do Mi Sol] instead of Do Mi Sol, to tell apart the notes\n"
+"of neighbouring chords. In the file: {voicing: (DO-MI-SOL) ...}"
+msgstr ""
+"Mostra [Do Mi Sol] invece di Do Mi Sol, per distinguere le note\n"
+"degli accordi vicini. Nel file: {voicing: (DO-MI-SOL) ...}"
+
+#: VoicingDialog.py
+msgid "Text colour:"
+msgstr "Colore del testo:"
+
+#: VoicingDialog.py
+msgid "Colour of the notes written above the chords"
+msgstr "Colore delle note scritte sopra gli accordi"
+
+#: VoicingDialog.py
+msgid "Default"
+msgstr "Predefinito"
+
+#: VoicingDialog.py
+msgid "Back to the default colour (nothing is written in the file)"
+msgstr "Torna al colore predefinito (nel file non viene scritto nulla)"
+
+#: VoicingDialog.py
+msgid "Uses the \"All\" choice; lines that already have a {voicing} are skipped."
+msgstr "Usa la scelta di «Tutti»; le righe che hanno già una {voicing} vengono saltate."
+
+#: VoicingDialog.py
+msgid "Insert {voicing} before every chord line in the whole song"
+msgstr "Inserisci {voicing} prima di ogni riga di accordi in tutto il brano"
+
+#: VoicingDialog.py
+msgid "Choose an inversion in \"All\" first."
+msgstr "Scegli prima un rivolto in «Tutti»."
+
+#: VoicingDialog.py
+msgid "No chord lines found without {voicing} already set."
+msgstr "Nessuna riga di accordi senza {voicing} già impostata."
+
+#: VoicingDialog.py
+#, python-format
+msgid "%d {voicing} directives inserted."
+msgstr "%d direttive {voicing} inserite."
+
+#: SyntaxChecker.py
+#, python-format
+msgid ""
+"{voicing}: invalid value '%s' — expected notes like Do-Mi-Sol, '-' for no "
+"label, colour=RRGGBB or size=small|medium|large"
+msgstr ""
+"{voicing}: valore non valido '%s' — attese note come Do-Mi-Sol, '-' per "
+"nessuna scritta, colour=RRGGBB oppure size=small|medium|large"
+
+#: VoicingDialog.py
+msgid "Text size:"
+msgstr "Dimensione del testo:"
+
+#: VoicingDialog.py
+msgid "Size of the notes written above the chords"
+msgstr "Dimensione delle note scritte sopra gli accordi"
+
+#: VoicingDialog.py
+msgid "Small"
+msgstr "Piccolo"
+
+#: VoicingDialog.py
+msgid "Medium"
+msgstr "Medio"
+
+#: VoicingDialog.py
+msgid "Large"
+msgstr "Grande"

@@ -60,6 +60,7 @@ A ChordPro file is a text file where **chords** are inserted directly in the son
 | `{tempo_label:Text}` |             | 🔧  | ⌨️   | Textual tempo marking (e.g. `{tempo_label:Andante}`, `{tempo_label:Allegro moderato}`); displayed as text alongside other tempo directives |
 | `{time:N/M}`        |              | ✅  | ⌨️   | Time signature (e.g. `{time:4/4}`, `{time:3/4}`); rendered with a graphical time symbol. Inside a verse, chorus or grid it applies only to that block (shown beside the block, under its label) and does not split the block |
 | `{beats_time: Ch=N …}` |           | 🔧  | ⌨️   | Beat duration of chords (e.g. `{beats_time: C=2 G=1}`); displays a number, dots, or both above chords (configurable in preferences) |
+| `{voicing: Notes …}` |           | 🔧  | ⌨️   | Chord notes (inversion) written above the chords of the next line (e.g. `{voicing: C-E-G E-G-C}`); `colour=` and `size=` options |
 | `{duration:mm:ss}`  |              | ✅  | 🖊    | Total song duration (e.g. `{duration:12:45}`); not shown in preview or print, but displayed in **Song Statistics** as the actual «Duration» instead of the automatic estimate. Commenting out the line with `#` restores automatic duration calculation. |
 | `{sorttitle:Text}`  |              | ✅  | 🖊    | Alternative title used for alphabetical sorting (metadata only, not displayed)           |
 | `{keywords:...}`    |              | ✅  | 🖊    | Search keywords (metadata only, not displayed)                                           |
@@ -159,7 +160,7 @@ With the checkbox on and, for example, `[Am] [F] [G] [C]` in the first usable li
 | Directive        | Alias    | Std | Menu | Description                                     |
 | ---------------- | -------- | --- | ---- | ----------------------------------------------- |
 | `{new_page}`     | `{np}`   | ✅  | ⌨️   | Explicit page break for printing                |
-| `{column_break}` | `{colb}` | ✅  | ⌨️   | Column break (two-column layout)                |
+| `{column_break}` | `{colb}` | ✅  | ⌨️   | Column break (two-column layout); the line and the "column break" label can be hidden in print with *Print options → Show column break marker* |
 
 ---
 
@@ -1125,6 +1126,40 @@ With `rel`, the number band is **not** counted in the line pitch: the N px are m
 
 > **Warning:** since the beats occupy the `linespacing` gap, a value of `N` smaller than the height of the numbers may bring them very close to the text of the line above. Choose `N` so that it comfortably contains the beat band. On lines **without** `{beats_time}`, `rel` mode makes no difference.
 
+### Chord Notes and Inversion — `{voicing:}`
+
+**Syntax:** `{voicing: NOTES NOTES ...}`
+
+Writes the **chord notes** (inversion or voicing) **above** each chord on the immediately following line, much like `{beats_time:}` but with text instead of beats. The association is **positional**: one entry for each `[...]` chord on the line, separated by spaces. The notes of one entry are separated by `-` (or `,`) and can be written in Italian or English notation, with `#` and `b` (`DO-MI-SOL`, `RE#-FA#-LA#`, `C-E-G`).
+
+```chordpro
+{voicing: C-E-G E-G-C - G-C-E}
+[C]In the [C]middle of the [F]jour[C]ney
+```
+
+`C E G` (root position) appears above the first chord, `E G C` (first inversion) above the second, the third chord gets no text, and the fourth shows `G C E` (second inversion).
+
+- An entry made of just `-` (or `_` or `.`) means **no text** on that chord.
+- An entry in **round brackets**, `(C-E-G)`, is shown in **square brackets**, `[C E G]`, to keep the notes of neighbouring chords clearly apart. Square brackets cannot be written in the file: inside a directive they would be mistaken for chords.
+- Invalid notes are ignored; an entry left without notes is the same as `-`.
+
+**Options** (optional, written before the entries):
+
+| Option | Values | Description |
+|---|---|---|
+| `colour=` (also `color=`) | hex with or without `#` (`C85A00`) or a name (`red`) | Text colour. Without the option the default colour `#C85A00` is used |
+| `size=` | `small`, `medium`, `large` | Text size relative to the chord font: `small` 55 %, `large` 90 %. `medium` is the program default (70 % unless changed) and is not written |
+
+```chordpro
+{voicing: colour=0066CC size=small C-E-G (E-G-C) - G-C-E}
+```
+
+**Inserting from the menu:** *Insert → Chord notes / inversion {voicing:}…* opens a dialog that starts from the chords on the line and offers, for each one, the root position and the inversions (up to the 2nd inversion for triads, up to the 3rd for seventh chords). With a slash chord (`C/E`) the proposal starts from the given bass note. Major, minor, diminished, augmented, `sus2`/`sus4`, `6`, `7`, `maj7`, `m7` and `dim7` chords are recognised; extensions beyond the seventh (`9`, `11`, `13`, `add9`) add no notes. With the cursor inside an existing `{voicing:}`, the *Edit directive* command in the context menu reopens the dialog and replaces the value.
+
+**Display in the preview:** the **View → Chord notes {voicing}** item (and the matching View toolbar button) shows or hides the notes in the Songpress++ Page. The choice is remembered between sessions. It only affects the preview: the text of the song does not change. The insert button in the Insert toolbar can be hidden from *Options → Toolbar → Insert*.
+
+> The directive acts only on the next line; it has no effect on more distant lines. To assign notes to several lines, place a `{voicing:}` before each one.
+
 ### Image Directive
 
 ![Songpress++ Insert Image](./img/GUIDE/inserisciImmagine_en.png)
@@ -1363,7 +1398,7 @@ All main directives are accessible via the **Insert** menu, which opens support 
 The items are arranged in five groups separated by lines:
 
 1. **Header** — Title, Subtitle, Artist, Composer, Album, Comment
-2. **Chords** — Chord, Intro chords, First chord fingering, Chord keyboard, Guitar chord diagram, Chord duration
+2. **Chords** — Chord, Intro chords, First chord fingering, Chord keyboard, Guitar chord diagram, Chord duration, Chord notes / inversion
 3. **Song structure** — Numbered verse, Unnumbered verse, Verse with custom label or without label, Chorus, Bridge, Grid
 4. **Tempo and key** — Tempo, Tempo marking, Time signature, Key
 5. **Images and symbols** — Image, Transposer image, Musical symbol (Unicode)
@@ -2288,7 +2323,7 @@ Below, the scrollable **chord simplification** panel has one slider per chord gr
 Holds three groups already described in detail in the *Page options*, *Printing and Preview* and *No chords: blocks to hide* chapters:
 
 - **Songpress++ Page** — Double-click jumps to the editor (✓), Minimum panel size 370×520 (✓), Show page indicator (✓), Delay preview refresh while typing — debounce (✓), Grey background (✓).
-- **Print** — Live update of duplex/colour status in the print preview every 1.5 s (✓), Keep print preview always on top (☐), Show print preview before printing (✓).
+- **Print** — Live update of duplex/colour status in the print preview every 1.5 s (✓), Ask which printer to use when opening the driver settings (✓), Keep print preview always on top (☐), Show print preview before printing (✓).
 - **No chords: blocks to hide** — Intro chords, Bridge, Grid, Time signature `{time}`, Tempo `{tempo_*}`, Musical symbols `{textsize:N}𝄽{textsize}` (all ☐).
 
 ---
@@ -2476,6 +2511,7 @@ The following controls are found in the **Formatting** tab of preferences and af
 | ---------- | ------- | ----------- |
 | Show print preview before printing | ✅ on | When on, the **Print** command opens the preview first; when off, it opens the system print dialog directly |
 | Live update of duplex/color status in print preview (every 1.5 s) | ✅ on | When on, the preview status bar queries the printer driver every 1.5 seconds and refreshes the duplex, color and orientation indicators in real time, even while the driver panel is open; when off, the status is read once when the preview opens |
+| Ask which printer to use when opening the driver settings | ✅ on | When on, **Driver settings…** first asks which installed printer's driver to open (see *"Driver settings" button in the preview*); when off, it opens the driver of the Windows default printer directly, without asking |
 | Keep print preview window always on top | ☐ off | When on, the preview window stays above all other windows (`wx.STAY_ON_TOP`); when off, it behaves as a normal window |
 
 ### Print Options
@@ -2484,13 +2520,14 @@ The **Print options** dialog (button in the preview bar) is organised in boxes o
 
 | Box | Option | Description |
 | --- | ------ | ----------- |
-| **Pages per sheet** | 1 page / 2 pages | How many logical pages to print on one physical sheet. With **2 pages** the sheet is split in half (5 mm central gap, with a dotted separator line) and each half receives one page. A one-page song fills the left half and leaves the right one blank; in a longer song, if the last sheet has a single page, that page is repeated on the right too |
+| **Pages per sheet** | 1 page / 2 pages | How many logical pages to print on one physical sheet. With **2 pages** the sheet is split in half (5 mm central gap, with a dotted separator line) and each half receives one page. With an odd number of pages (or a one-page song) the last sheet has a **blank** right half: the text is no longer repeated on the right |
+| | Position (Left / Center) | Horizontal position of the song on the page: against the left margin (default) or centered. Available only with **1 column** and **1 page per sheet**: otherwise the box is disabled and shows "Center" greyed out; your earlier choice is remembered and comes back when the box is enabled again |
 | **Columns per page** | 1 column / 2 columns | Distributes text across one or two columns (8 mm between columns). With 2 columns `{column_break}` forces a jump to the next column |
+| | Show column break marker | Shows or hides the dashed line between the two columns with the "column break" label, in preview and in print. Available only with **2 columns** (with 1 column it is disabled and the choice is remembered). Default: on. Key `colbreak` in the `print_options` line |
 | **Page breaks** | Do not split verses and choruses across pages *(prevent bottom clipping)* | A block that does not fit at the bottom of the page moves whole to the next page instead of being cut; if the song exceeds the page by only a little, the margins are reduced first. See *What does "Do not split verses and choruses across pages" do?*. Default: off |
 | | Minimum margin to recover space (mm) | Floor below which margins never drop (0–20, default 5). Enabled only when the checkbox above is ticked |
 | **Advanced options** | Remove blank pages | Removes nearly-empty logical pages from the print output |
 | | Blank page threshold (%) | Maximum page fill percentage below which a page is removed (1–95, default 5). Enabled only with *Remove blank pages* |
-| | Position (Left / Center) | Horizontal position of the song on the page: against the left margin (default) or centered. Available only with **1 column** and **1 page per sheet**: otherwise the box is disabled and shows "Center" greyed out; your earlier choice is remembered and comes back when the box is enabled again |
 | **Scale** | Scale (%) | Enlarges or reduces the whole printed content (50–200%, default 100%) |
 | | **100%** button | Resets the scale to 100% |
 | | **Fit** button | Sets the largest scale (up to 100%) at which the song fits in the pages of the sheet without being cut. See *What does "Fit" do?* |
@@ -2520,7 +2557,7 @@ The `{new_page}` directive in the text forces a new logical page during printing
 The dialog settings can be saved **inside the song**, as a comment line at the **first line** of the editor:
 
 ```
-# {print_options: pages=1; cols=1; shrink=0; minmargin=0; blank=1; blankthr=5; scale=100; pos=1; kbd=70; paper=3; orient=1; margins=5,5,5,5}
+# {print_options: pages=1; cols=1; shrink=0; minmargin=0; blank=1; blankthr=5; scale=100; pos=1; colbreak=1; kbd=70; paper=3; orient=1; margins=5,5,5,5}
 ```
 
 The line starts with `#`, so it does not appear in the preview or in print. In the **Settings in the song** section of the dialog, **Save in editor** writes (or updates) the line — as a single action, undoable with *Undo* — and **Load from editor** reads the values back into the dialog; they are applied by pressing **OK**. The line is read **only if it is the first line** of the song. Paper size, orientation and margins have no controls in the dialog: the line carries them, and they are applied with **OK** together with the rest (the *Fit* button already uses the loaded ones).
@@ -2535,6 +2572,7 @@ The line starts with `#`, so it does not appear in the preview or in print. In t
 | `blankthr`  | 1–95    | Blank page threshold (%)                                   |
 | `scale`     | 50–200  | Scale (%)                                                  |
 | `pos`       | 0–1     | Song position: 0 = left, 1 = centered — **optional**       |
+| `colbreak`  | 0–1     | Show the "column break" marker (2 columns only): 0 = hidden, 1 = shown — **optional** |
 | `kbd`       | 50–200  | Keyboard size (%) — **optional**                           |
 | `paper`     | 0–200   | Paper size                                                 |
 | `orient`    | 1–2     | Orientation (1 = portrait, 2 = landscape)                  |
@@ -2561,7 +2599,7 @@ The line starts with `#`, so it does not appear in the preview or in print. In t
 | Unknown key (e.g. the old `fit`) | Warning |
 | Repeated key | Warning |
 | Text after the `}` | Warning |
-| Missing keys — all except the optional `kbd`, `pos` and `nomirror` | Warning |
+| Missing keys — all except the optional `kbd`, `pos`, `colbreak` and `nomirror` | Warning |
 | `print_options` line that is not the first line of the song ("this line is ignored") | Warning |
 
 ### Persistence of Print Options
@@ -2569,6 +2607,7 @@ The line starts with `#`, so it does not appear in the preview or in print. In t
 All settings in the **Print options** dialog and in the **Page setup** window are **saved automatically** and restored the next time Songpress++ starts. Saving happens at two moments:
 
 - **When confirming with OK** in the *Print options* dialog (immediate save, so settings are not lost if the program terminates unexpectedly).
+- **When confirming with OK** in *Page setup* and after the *Driver settings*: the paper size, orientation and margins chosen there are found again the next time the program starts.
 - **When the program is closed**, together with the other preferences.
 
 Restoring happens **when the program starts**, before printing or preview become available.
@@ -2585,6 +2624,8 @@ Values are stored in the `/PageSetup` section of the user configuration (`~/.Son
 | Orientation                | `orientation`          | Portrait   |
 | Pages per sheet            | `two_pages_per_sheet`  | 1 page     |
 | Columns per page           | `columns_per_page`     | 1 column   |
+| Show column break marker   | `show_column_break`    | on         |
+| Printer chosen in *Driver settings* | `printer_name` | Windows default printer |
 | Do not split verses and choruses across pages | `shrink_to_fit` | off |
 | Min margin to recover space (mm) | `min_margin_shrink` | 5 (0–20) |
 | Remove blank pages         | `remove_blank_pages`   | off        |
@@ -2596,6 +2637,8 @@ Values are stored in the `/PageSetup` section of the user configuration (`~/.Son
 > **Exception — Scale (%)** — The **Scale** value is **never** saved. It stays active for the whole working session (handy when adjusting it with the dialog pinned while watching the preview), but it always returns to **100%** each time Songpress++ restarts. This prevents unnoticed enlarged or reduced printouts after the scale was used for a single song. Any leftover value stored by earlier versions is removed from the configuration as well.
 
 > **Keyboard size (print)** — Like Scale, the **Keyboard size** value in the dialog is not saved in the configuration: at every start, print uses the Preferences size. To keep it for a song, use **Save in editor** (key `kbd`).
+
+> **Saved printer** — The printer chosen in *Driver settings* is remembered and used for printing. If it is no longer installed at the next start, the Windows default printer is used. Turning off the preference *Ask which printer to use…* always goes back to the default printer.
 
 > **Removed options** — *Shrink if exceeds page* and *Don't replicate* no longer exist: any `fit_to_page` and `no_mirror_right` values left in the configuration by earlier versions are deleted.
 
@@ -2615,7 +2658,7 @@ Without this option the page is cut at the usable height of the sheet, even in t
 **Second step** — if the margins are not enough:
 
 - with **1 column** nothing else is touched: the block that does not fit goes to the next page. Only if a **single block is taller than a page** are the margins brought to the minimum and, if that is still not enough, the text is shrunk (down to half its size);
-- with **2 columns** (where splitting is handled by the Renderer) the margins are brought to the minimum and then the content is scaled just enough to avoid any clipping; the factor is calculated for each segment and the most restrictive one is applied.
+- with **2 columns** (where splitting is handled by the Renderer) only the margins are recovered, down to the minimum; the font is **not** shrunk by itself. If the song still does not fit, use the **Fit** button (or the *Scale* box) to shrink the text.
 
 The higher the minimum margin, the less aggressive the margin compression (and the sooner text shrinking begins). The margin control is disabled when the checkbox is off, and re-enables automatically when it is ticked.
 
@@ -2648,7 +2691,11 @@ The control is disabled when the "Remove blank pages" checkbox is off, and re-en
 
 ### "Driver settings" button in the preview
 
-The preview toolbar includes the **Driver settings…** button, which opens the native printer driver panel (`DocumentProperties` on Windows). From this panel you can change all driver settings: orientation, duplex, color, number of copies, paper size, and any model-specific options (e.g. print quality, paper tray).
+The preview toolbar includes the **Driver settings…** button, which opens the native printer driver panel (`DocumentProperties` on Windows). From this panel you can change all driver settings: orientation, duplex, color, number of copies, paper size, and any model-specific options (e.g. print quality, paper tray). The panel opens already on the **orientation and paper size** in use in the program (chosen in *Page setup*), not on the driver defaults.
+
+#### Choosing the printer
+
+If the preference **Ask which printer to use when opening the driver settings** is on (default) and several printers are installed, a list asks **which printer's driver to open**; the one in use is already selected. This is the way to reach the full panel of a physical printer when the Windows default printer is, for example, *Microsoft Print to PDF* (whose panel only has the orientation). The choice is **remembered** and also used for printing. With the preference off, the button opens the driver of the Windows default printer directly. The list requires `pywin32`; without it, the button opens the default printer.
 
 #### How it works internally
 
@@ -2673,7 +2720,7 @@ On platforms other than Windows, or if both previous attempts fail, the standard
 
 #### Propagation of changes
 
-When the user confirms with OK, Songpress++ automatically propagates the readable fields back into `wx.PrintData` (orientation, duplex, color, copies, paper size) and refreshes the preview status bar. If the orientation has changed, the preview reloads automatically to show the sheet in the correct direction.
+When the user confirms with OK, Songpress++ automatically propagates the readable fields back into `wx.PrintData` (orientation, duplex, color, copies, paper size), **saves** them in the configuration and refreshes the preview status bar. If the orientation has changed, the preview reloads automatically to show the sheet in the correct direction.
 
 > **Note** — The **Driver settings…** button is only available inside the print preview, not from the main menu.
 
@@ -2686,11 +2733,11 @@ Besides the page number, the print preview status bar displays four indicators t
 | **Duplex** | `Duplex: off (simplex)` · `Duplex: ON — long-edge binding` · `Duplex: ON — short-edge binding` |
 | **Color** | `Color: color print` · `Color: black & white` |
 | **Print scope** | `Printing whole document` (green) · `Printing selection only` (amber) |
-| **Orientation** | Portrait sheet icon or landscape sheet icon |
+| **Orientation** | 16×16 vector icon: **red portrait** sheet or **blue landscape** sheet. It follows the orientation actually used for printing (the one in *Page setup*) |
 
 **How detection works (Windows)**
 
-On Windows, duplex, color and orientation are read from the native driver using two sources in cascade: the second is used only if the first produced no result. On macOS and Linux, the value returned by `wx.PrintData` is used directly.
+On Windows, duplex and color are read from the native driver using two sources in cascade: the second is used only if the first produced no result. The **orientation** shown is always the one in `wx.PrintData`, the same used for layout and printing (the printer's DEVMODE stays at the driver default and does not follow *Page setup*). On macOS and Linux, the value returned by `wx.PrintData` is used directly.
 
 | Source | API | When used |
 | ------ | --- | --------- |
@@ -2701,7 +2748,7 @@ On Windows, duplex, color and orientation are read from the native driver using 
 | ----- | ------ |
 | `DEVMODE.dmDuplex` | `1` = simplex · `2` = duplex long-edge · `3` = duplex short-edge |
 | `DEVMODE.dmColor` | `1` = monochrome (`DMCOLOR_MONOCHROME`) · `2` = color (`DMCOLOR_COLOR`) |
-| `DEVMODE.dmOrientation` | `1` = portrait · `2` = landscape |
+| `DEVMODE.dmOrientation` | `1` = portrait · `2` = landscape (used only to open the driver panel, not for the icon) |
 
 With **Live update** on (see *Print preferences*) the indicators are re-read every 1.5 seconds; otherwise they are read once when the preview opens and after the *Driver settings* are closed.
 

@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Songpress++ 1.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-04-02 00:00+0000\n"
-"PO-Revision-Date: 2026-05-09 12:00+0200\n"
+"PO-Revision-Date: 2026-11-20 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -308,6 +308,11 @@ msgstr "{fingering}: token non valido '%s' — formato atteso: dito=nota (es. 2=
 msgid "{fingering}: finger number %d is out of range (1–5)"
 msgstr "{fingering}: il numero di dito %d è fuori intervallo (1–5)"
 
+#. Finger out of range in notes-only mode (0 allowed)
+#: SyntaxChecker.py
+msgid "{fingering}: finger number %d is out of range (0–5)"
+msgstr "{fingering}: il numero di dito %d è fuori intervallo (0–5)"
+
 #. Note name not recognised
 #. %s = unrecognised note name
 #: SyntaxChecker.py
@@ -499,3 +504,62 @@ msgstr "%s: 'middlec' deve essere show o hide, trovato '%s'"
 #: SyntaxChecker.py
 msgid "Command '{linespacing:}' requires N or 'N rel', got: '%s'"
 msgstr "Comando '{linespacing:}' richiede N o 'N rel', trovato: '%s'"
+
+# -----------------------------------------------------------------------
+# SyntaxChecker.py — riga «# {print_options: ...}»
+# -----------------------------------------------------------------------
+#. Missing ':' after the print_options command name
+#: SyntaxChecker.py
+msgid "Missing ':' after print_options."
+msgstr "Manca ':' dopo print_options."
+
+#. Missing closing brace of the print_options line
+#: SyntaxChecker.py
+msgid "Missing closing '}'."
+msgstr "Manca la '}' di chiusura."
+
+#. Text found after the closing brace of the print_options line
+#: SyntaxChecker.py
+msgid "Unexpected text after '}'."
+msgstr "Testo inatteso dopo '}'."
+
+#. A field is not in the form key=value
+#. {f} = the malformed field
+#: SyntaxChecker.py
+msgid "Invalid field '{f}': expected key=value."
+msgstr "Campo non valido '{f}': atteso chiave=valore."
+
+#. Option name not recognised
+#. {key} = option name
+#: SyntaxChecker.py
+msgid "Unknown option '{key}'."
+msgstr "Opzione sconosciuta '{key}'."
+
+#. Same option written more than once
+#. {key} = option name
+#: SyntaxChecker.py
+msgid "Option '{key}' is repeated."
+msgstr "L'opzione '{key}' è ripetuta."
+
+#. margins= does not hold 4 numbers in range
+#. {lo}, {hi} = allowed range
+#: SyntaxChecker.py
+msgid "Invalid value for 'margins': expected 4 numbers {lo}-{hi} (top,bottom,left,right)."
+msgstr "Valore non valido per 'margins': attesi 4 numeri {lo}-{hi} (alto,basso,sinistra,destra)."
+
+#. Numeric option out of range or not a number
+#. {key} = option name, {lo}, {hi} = allowed range
+#: SyntaxChecker.py
+msgid "Invalid value for '{key}': expected a number {lo}-{hi}."
+msgstr "Valore non valido per '{key}': atteso un numero {lo}-{hi}."
+
+#. Some mandatory print_options fields are missing
+#. {names} = comma-separated list of missing options
+#: SyntaxChecker.py
+msgid "Missing option(s): {names}."
+msgstr "Opzioni mancanti: {names}."
+
+#. print_options found on a line other than the first
+#: SyntaxChecker.py
+msgid "print_options is read only from the first line of the song; this line is ignored."
+msgstr "print_options viene letto solo dalla prima riga del brano; questa riga viene ignorata."

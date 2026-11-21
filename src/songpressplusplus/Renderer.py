@@ -20,6 +20,7 @@ from .SongBoxes import *
 from .ChordArrow import split_arrow, arrow_glyph
 from .Transpose import translateChord, autodetectNotation
 from .EditDistance import minEditDist
+from . import Voicing as _Voicing
 
 _ = wx.GetTranslation
 
@@ -462,6 +463,11 @@ class Renderer(object):
                 font = format.wxFont
         t = SongText(text, font, type, format.color)
         t.arrow = arrow
+        if type == SongText.chord and getattr(self, '_pending_voicing', None):
+            # Note da scrivere sopra l'accordo ({voicing:}): voce posizionale
+            _vo = self._pending_voicing.pop(0)
+            if _vo:
+                t.voicing = _vo
         if type == SongText.chord and self._pending_duration:
             # Associa la durata in battiti all'accordo corrispondente.
             # Prima cerca per nome accordo (case-insensitive), poi usa
@@ -600,6 +606,9 @@ class Renderer(object):
         # {linespacing} successivo (sulla stessa riga o prima degli accordi) alteri
         # retroattivamente il formato già in uso per la riga con duration_beats.
         self._beats_time_format_snapshot = None
+        # Direttiva {voicing: DO-MI-SOL ...}: una voce (lista di note o None) per
+        # ogni accordo della riga successiva, consumate in ordine da AddText().
+        self._pending_voicing = []
         # Stato stile inline (grassetto/corsivo/sottolineato) per accordi e testo.
         # Attivato da {chordbold:1}/{textbold:1}... e ripristinato dalla forma
         # vuota {chordbold}/{textbold}. Applicato al wx.Font in AddText().
@@ -625,6 +634,9 @@ class Renderer(object):
         _BT_RE = _re_grid.compile(r'^\{\s*beats_time\s*:?([^}]*)\}$', _re_grid.IGNORECASE)
         # Riga composta SOLO da {time: N/M} (usata dentro i blocchi grid)
         _TIME_RE = _re_grid.compile(r'^\{\s*time\s*(?::([^}]*))?\}$', _re_grid.IGNORECASE)
+        # Riga composta SOLO da {voicing: ...}: nelle griglie non e' disegnata,
+        # ma va consumata (altrimenti finirebbe in una cella come testo)
+        _VO_RE = _re_grid.compile(r'^\{\s*voicing\s*:?([^}]*)\}$', _re_grid.IGNORECASE)
 
         for l in self.text.splitlines():
             self.lineCount += 1
@@ -643,6 +655,8 @@ class Renderer(object):
                 _bt = _BT_RE.match(stripped_l)
                 if _bt:
                     self._grid_pending_duration = self._ParseBeatsTime(_bt.group(1))
+                    continue
+                if _VO_RE.match(stripped_l):
                     continue
                 # {time: N/M} da solo sulla riga → indicazione di tempo della griglia.
                 # Come {beats_time}, dentro la grid non passa dal tokenizer: va
@@ -1235,6 +1249,13 @@ class Renderer(object):
                                 box.src_line = self.lineCount
                                 box.src_text = l.strip()
                                 self.song.AddBox(box)
+                    elif cmd == 'voicing':
+                        # Direttiva custom: {voicing: DO-MI-SOL MI-SOL-DO - ...}
+                        # Note (rivolto) da scrivere sopra ciascun accordo della
+                        # riga successiva; '-' da solo = nessuna scritta.
+                        a = self.GetAttribute()
+                        self._pending_voicing = (
+                            _Voicing.parse_voicing(a) if a and a.strip() else [])
                     elif cmd == 'beats_time':
                         # Direttiva custom: {beats_time: DO=4 SOL=2 LA-=2 ...}
                         # Associa il numero di battiti a ciascun accordo della riga successiva.

@@ -844,7 +844,7 @@
             <property name="unchecked_bitmap"></property>
           </object>
           <object class="wxMenuItem" expanded="false">
-            <property name="bitmap">Load From File; ../img/beats.png</property>
+            <property name="bitmap">Load From File; ../img/beatsShow.png</property>
             <property name="checked">1</property>
             <property name="enabled">1</property>
             <property name="help">Show or hide the beat count above chords ({beats_time:} directive)</property>
@@ -852,6 +852,19 @@
             <property name="kind">wxITEM_CHECK</property>
             <property name="label">Show beat count</property>
             <property name="name">showDurationBeats</property>
+            <property name="permission">none</property>
+            <property name="shortcut"></property>
+            <property name="unchecked_bitmap"></property>
+          </object>
+          <object class="wxMenuItem" expanded="false">
+            <property name="bitmap">Load From File; ../img/voicingShow.png</property>
+            <property name="checked">1</property>
+            <property name="enabled">1</property>
+            <property name="help">Show or hide the chord notes / inversion above chords ({voicing:} directive)</property>
+            <property name="id">ID_SHOW_VOICING</property>
+            <property name="kind">wxITEM_CHECK</property>
+            <property name="label">Show: &quot;chord notes {voicing}&quot;</property>
+            <property name="name">showVoicing</property>
             <property name="permission">none</property>
             <property name="shortcut"></property>
             <property name="unchecked_bitmap"></property>
@@ -870,7 +883,7 @@
             <property name="unchecked_bitmap"></property>
           </object>
           <object class="wxMenuItem" expanded="false">
-            <property name="bitmap">Load From File; ../img/comment.png</property>
+            <property name="bitmap">Load From File; ../img/commentShow.png</property>
             <property name="checked">1</property>
             <property name="enabled">1</property>
             <property name="help">Show or hide comments ({comment:}, {comment_italic:}, {comment_box:}) in the preview</property>
@@ -1088,6 +1101,19 @@
             <property name="name">insertDuration</property>
             <property name="permission">none</property>
             <property name="shortcut">CTRL+SHIFT+D</property>
+            <property name="unchecked_bitmap"></property>
+          </object>
+          <object class="wxMenuItem" expanded="false">
+            <property name="bitmap">Load From File; ../img/voicing.png</property>
+            <property name="checked">0</property>
+            <property name="enabled">1</property>
+            <property name="help">Insert directive to write the chord notes (inversion) above chords, e.g. DO-MI-SOL</property>
+            <property name="id">ID_INSERT_VOICING</property>
+            <property name="kind">wxITEM_NORMAL</property>
+            <property name="label">Chord notes / inversion {voicing:}...</property>
+            <property name="name">insertVoicing</property>
+            <property name="permission">none</property>
+            <property name="shortcut"></property>
             <property name="unchecked_bitmap"></property>
           </object>
           <object class="separator" expanded="false">

@@ -125,6 +125,7 @@ class SongText(SongBox):
           self.type = type
           self.color = color
           self.arrow = ''   # '' | 'up' | 'down'
+          self.voicing = None   # None | lista di note ({voicing:}), solo per gli accordi
 
 
 class SongImageBox(SongBox):

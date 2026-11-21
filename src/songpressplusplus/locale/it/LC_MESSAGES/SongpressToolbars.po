@@ -323,6 +323,14 @@ msgstr "Durata accordo {beats_time}"
 msgid "Insert a {beats_time:} command"
 msgstr "Inserisce un comando {beats_time:}"
 
+#: SongpressToolbars.py — INSERT_TOOLBAR_ITEMS (voicing)
+msgid "Chord notes / inversion {voicing:}..."
+msgstr "Note e rivolto accordo {voicing:}..."
+
+#: SongpressToolbars.py — _BuildInsertToolBar
+msgid "Insert a {voicing:} command"
+msgstr "Inserisce un comando {voicing:}"
+
 #: SongpressToolbars.py — _BuildInsertToolBar
 msgid "Chord keyboard {taste:}..."
 msgstr "Tastiera accordo {taste:}..."

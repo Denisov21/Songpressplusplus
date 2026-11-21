@@ -56,6 +56,7 @@ from .MusicalSymbolDialog import MusicalSymbolDialog
 from . import KlavierRenderer
 from .PrintDialog import SongpressPrintout, PrintManager
 from .CopyAIBeatsPrompt import CopyAIBeatsPromptMixin
+from .VoicingDialog import VoicingDialogMixin
 from .SongpressToolbars import SongpressToolbarsMixin
 from .ScreenRuler import ScreenRulerMixin
 from . import ChordProDirectives
@@ -782,7 +783,8 @@ else:
     ]
 
 
-class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, SongpressToolbarsMixin,
+class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, VoicingDialogMixin,
+                     SongpressToolbarsMixin,
                      ScreenRulerMixin):
     def __init__(self, res):
         # --- Istanza singola (SOLO Linux): elezione atomica del primario il
@@ -1111,10 +1113,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         self._showColumnBreakLines = True
         self._showDurationBeats = True
         self._showComments = self._ReadArrowVisible('show_comments')
+        self._showVoicing = self._ReadArrowVisible('show_voicing')
         self._watermarkMenuId = xrc.XRCID('watermark')
         self._showPageBreakLinesMenuId = xrc.XRCID('showPageBreakLines')
         self._showColumnBreakLinesMenuId = xrc.XRCID('showColumnBreakLines')
         self._showDurationBeatsMenuId = xrc.XRCID('showDurationBeats')
+        self._showVoicingMenuId = xrc.XRCID('showVoicing')
         self._showArrowsMenuId = xrc.XRCID('showArrows')
         self._showCommentsMenuId = xrc.XRCID('showComments')
         self._SyncArrowMenuChecks()
@@ -1969,6 +1973,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         Bind(self.OnTogglePageBreakLines, 'showPageBreakLines')
         Bind(self.OnToggleColumnBreakLines, 'showColumnBreakLines')
         Bind(self.OnToggleDurationBeats, 'showDurationBeats')
+        Bind(self.OnToggleVoicing, 'showVoicing')
         Bind(self.OnToggleArrows, 'showArrows')
         Bind(self.OnToggleComments, 'showComments')
         Bind(self.OnToggleHoverHelp, 'showHoverHelp')
@@ -2004,6 +2009,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         Bind(self.OnInsertTime, 'insertTime')
         Bind(self.OnInsertKey, 'insertKey')
         Bind(self.OnInsertBeatsTime, 'insertDuration')
+        Bind(self.OnInsertVoicing, 'insertVoicing')
         Bind(self.OnCopyAIBeatsPrompt, 'copyAIBeatsPrompt')
         Bind(self.OnInsertCapo, 'insertCapo')
         Bind(self.OnInsertArtist, 'insertArtist')
@@ -3052,35 +3058,54 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         dlg.Destroy()
 
     _SYNTAX_MARKER = 10
+    _SYNTAX_INDIC = 20      # indicatore utente (0-7 sono dei lexer)
 
     def _ClearSyntaxHighlight(self):
         try:
-            self.text.MarkerDeleteAll(self._SYNTAX_MARKER)
+            stc = self.text
+            stc.MarkerDeleteAll(self._SYNTAX_MARKER)
+            stc.SetIndicatorCurrent(self._SYNTAX_INDIC)
+            stc.IndicatorClearRange(0, stc.GetLength())
         except Exception:
             pass
 
     def OnSyntaxGoto(self, evt):
-        """Evidenzia (solo marker di sfondo) la riga dell'errore selezionato."""
+        """Evidenzia la riga dell'errore selezionato con un contorno (solo il
+        bordo esterno, il testo resta leggibile); su una riga vuota, dove il
+        contorno non si vedrebbe, usa il marker di sfondo."""
         stc = self.text
         line = max(0, min(evt.line - 1, stc.GetLineCount() - 1))
         # Le posizioni di Scintilla sono in byte: si usano le API per riga
         start = stc.PositionFromLine(line)
         end = stc.GetLineEndPosition(line)
 
-        # Marker di sfondo dedicato (indipendente dalla selezione e dai marker 8/9)
         col = wx.Colour(self.config.Read('syntaxErrorHighlightColour', '#FF7878'))
         if not col.IsOk():
             col = wx.Colour(255, 120, 120)
-        stc.MarkerDefine(self._SYNTAX_MARKER, wx.stc.STC_MARK_BACKGROUND,
-                         background=col)
         stc.MarkerDeleteAll(self._SYNTAX_MARKER)
         stc.MarkerDeleteAll(8)
         stc.MarkerDeleteAll(9)
-        stc.MarkerAdd(line, self._SYNTAX_MARKER)
+        self._ClearSyntaxHighlight()
+        try:
+            if end <= start:
+                raise ValueError('empty line')
+            ind = self._SYNTAX_INDIC
+            stc.IndicatorSetStyle(ind, wx.stc.STC_INDIC_STRAIGHTBOX)
+            stc.IndicatorSetForeground(ind, col)
+            stc.IndicatorSetAlpha(ind, 0)            # nessun riempimento
+            stc.IndicatorSetOutlineAlpha(ind, 255)   # solo il bordo
+            stc.IndicatorSetUnder(ind, True)
+            stc.SetIndicatorCurrent(ind)
+            stc.IndicatorFillRange(start, end - start)
+        except Exception:
+            # riga vuota (o API non disponibile): marker di sfondo
+            stc.MarkerDefine(self._SYNTAX_MARKER, wx.stc.STC_MARK_BACKGROUND,
+                             background=col)
+            stc.MarkerAdd(line, self._SYNTAX_MARKER)
 
         stc.EnsureVisible(line)
-        # Solo il marker colora la riga: nessuna selezione, così il colore
-        # dell'editor (selezione) non si mescola con quello scelto dall'utente
+        # Nessuna selezione, così il colore dell'editor non si mescola con
+        # quello scelto dall'utente
         stc.GotoLine(line)
         stc.SetSelection(start, start)
         # Porta la riga al centro della vista
@@ -3746,6 +3771,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         'tempo_label': 'OnInsertTempoLabel',
         'key':         'OnInsertKey',
         'beats_time':  'OnInsertBeatsTime',
+        'voicing':     'OnInsertVoicing',
         'image':       'OnInsertImage',
         'linespacing': 'OnInsertLinespacing',
         'chordtopspacing': 'OnInsertChordtopspacing',
@@ -4486,12 +4512,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
 
         # Hint: icona informazione + suggerimento posizionamento cursore
         hint_row = wx.BoxSizer(wx.HORIZONTAL)
-        lbl_hint_icon = wx.StaticText(dlg, label=u"\u2139")   # ℹ
-        _icon_font = lbl_hint_icon.GetFont()
-        _icon_font.SetPointSize(_icon_font.GetPointSize() + 1)
-        _icon_font.SetWeight(wx.FONTWEIGHT_BOLD)
-        lbl_hint_icon.SetFont(_icon_font)
-        lbl_hint_icon.SetForegroundColour(wx.Colour(0, 100, 180))
+        # Stessa icona 'i' (SVG/PNG) usata dagli altri dialoghi (es. Simboli musicali)
+        lbl_hint_icon = wx.StaticBitmap(dlg, -1, self._InfoIconBitmap(dlg))
         lbl_hint_text = wx.StaticText(
             dlg,
             label=_(u"Place the cursor on the line with chords to insert the directive.")
@@ -7930,9 +7952,28 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         text = self._strip_hash_commands(raw)
         if not getattr(self, '_showComments', True):
             text = self._strip_comment_directives(text)
+        if not getattr(self, '_showVoicing', True):
+            text = self._strip_voicing_directives(text)
         if getattr(self.pref.format, 'showChords', 2) == 0:
             text = self._strip_nochords_blocks(text)
         return text
+
+    @staticmethod
+    def _strip_voicing_directives(text):
+        """Rimuove le direttive {voicing: ...} dal testo mostrato nell'anteprima
+        (le note sopra gli accordi spariscono). Una riga formata solo dalla
+        direttiva viene eliminata; altrimenti si toglie solo la direttiva."""
+        import re
+        pat = re.compile(r'\{\s*voicing\s*(?::[^}]*)?\}', re.IGNORECASE)
+        out = []
+        for line in text.split('\n'):
+            new = pat.sub('', line)
+            if new != line:
+                if not new.strip():
+                    continue
+                line = new
+            out.append(line)
+        return '\n'.join(out)
 
     @staticmethod
     def _strip_comment_directives(text):
@@ -13373,6 +13414,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         )
         self.previewCanvas.Refresh(self._get_display_text())
 
+    def OnToggleVoicing(self, evt):
+        """Mostra/nasconde le note {voicing} sopra gli accordi nella Pagina
+        Songpress++ (solo anteprima, come i commenti)."""
+        self._showVoicing = not getattr(self, '_showVoicing', True)
+        self._WriteArrowVisible('show_voicing', self._showVoicing)
+        self._SyncViewToggles()
+        self.previewCanvas.Refresh(self._get_display_text())
+
     def OnToggleComments(self, evt):
         """Mostra/nasconde i commenti nella Pagina Songpress++ (solo anteprima)."""
         self._showComments = not getattr(self, '_showComments', True)
@@ -13424,6 +13473,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
         self.menuBar.Enable(self._showPageBreakLinesMenuId, preview_visible)
         self.menuBar.Enable(self._showColumnBreakLinesMenuId, preview_visible)
         self.menuBar.Enable(self._showDurationBeatsMenuId, preview_visible)
+        self.menuBar.Enable(self._showVoicingMenuId, preview_visible)
         self.menuBar.Enable(self._showArrowsMenuId, preview_visible)
         self.menuBar.Enable(self._showCommentsMenuId, preview_visible)
         self._EnableViewPreviewTools(preview_visible)
@@ -13588,6 +13638,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Songpre
             self.menuBar.Enable(self._showPageBreakLinesMenuId, False)
             self.menuBar.Enable(self._showColumnBreakLinesMenuId, False)
             self.menuBar.Enable(self._showDurationBeatsMenuId, False)
+            self.menuBar.Enable(self._showVoicingMenuId, False)
             self.menuBar.Enable(self._showArrowsMenuId, False)
             self.menuBar.Enable(self._showCommentsMenuId, False)
             self._EnableViewPreviewTools(False)

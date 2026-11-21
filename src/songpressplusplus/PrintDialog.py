@@ -36,6 +36,7 @@
 #
 ##############################################################
 
+import datetime
 import functools
 import math
 import os
@@ -123,6 +124,10 @@ def _dbg(msg):
         except Exception:
             pass
         with open(path, 'w' if _DBG_RESET else 'a', encoding='utf-8') as f:
+            if _DBG_RESET:
+                # Prima riga del log: data e ora di creazione (nuova sessione)
+                f.write('Log creato il %s\n\n'
+                        % datetime.datetime.now().strftime('%d/%m/%Y alle %H:%M:%S'))
             f.write(msg + '\n')
         _DBG_RESET = False
     except Exception:
@@ -763,6 +768,17 @@ def _with_kbd_scale(fn):
     return wrapper
 
 
+class _OneLineBlock(object):
+    """Blocco fittizio con UNA sola riga del brano. Serve a chiedere a
+    SongDecorator._BlockBeatsTop il bordo alto della fascia battiti + note
+    ({beats_time}, {voicing}) di quella riga: il metodo guarda solo
+    `boxes` e `marginTop` del blocco."""
+
+    def __init__(self, block, line):
+        self.boxes = [line]
+        self.marginTop = block.marginTop
+
+
 class SongpressPrintout(wx.Printout):
     """
     Printout per Songpress++.
@@ -1033,7 +1049,12 @@ class SongpressPrintout(wx.Printout):
                 red_px = red_logical / E
                 ovf = max((math.fmod(i['h'], base_ppp) if i['h'] > base_ppp
                            else 0.0) for i in segs)
-                if ovf > 0:
+                grow = (self._block_grow_px(
+                            [(i['h'], i['ys']) for i in segs], base_ppp, red_px)
+                        if block_aware else 0.0)
+                if grow > 0:
+                    ppp = base_ppp + grow           # blocchi: stessa logica di _compute_layout
+                elif ovf > 0:
                     if ovf <= red_px:
                         ppp = base_ppp + ovf        # fase 1: basta poco
                     elif block_aware:
@@ -1264,32 +1285,74 @@ class SongpressPrintout(wx.Printout):
             _dbg('kbd_breaks ERRORE:\n%s' % traceback.format_exc())
             return []
 
+    @staticmethod
+    def _line_ink(box, ln, top):
+        """(cima, fondo) in px schermo di ciò che la riga `ln` del blocco `box`
+        disegna col testo e gli accordi (senza la fascia di battiti/note e senza
+        la spaziatura vuota sopra e sotto). None se la riga e' vuota o le misure
+        non sono disponibili. Stesse coordinate di SongDecorator.DrawBoxes."""
+        try:
+            base = top + box.marginTop + ln.y + ln.marginTop
+            tops, bottoms = [], []
+            for t in ln.boxes:
+                ty = base + t.y + t.marginTop
+                tops.append(float(ty))
+                bottoms.append(float(ty + t.h))
+            if not tops:
+                return None
+            return min(tops), max(bottoms)
+        except Exception:
+            return None
+
     def _guards_from_renderer(self, r, seg_idx, mdc, _sh):
         """Per il taglio a altezza fissa (senza «Non spezzare strofe e ritornelli»):
-        lista di (y_sopra_i_battiti, y_fondo_prima_riga) per ogni blocco che
-        ha numeri dei battiti ({beats_time}) sopra la prima riga. Se il taglio
-        di pagina cade in questo intervallo, la banda dei numeri resterebbe
-        in fondo alla pagina precedente mentre la riga va in quella dopo."""
+        lista di (y_inizio_riga, y_fondo_riga) per OGNI riga del brano. Se il
+        taglio di pagina cade dentro una riga, la riga intera (con la fascia
+        sopra gli accordi: note {voicing:} subito sopra il nome e numeri dei
+        battiti {beats_time} sopra le note) passa alla pagina dopo: testo,
+        accordi, voicing e battiti restano sempre sulla stessa pagina.
+
+        FIX — prima si proteggeva solo la banda dei battiti della PRIMA riga di
+        ogni blocco: un taglio fra la 2ª e la 3ª riga di un ritornello lasciava
+        i numeri della 3ª in fondo alla pagina e gli accordi in cima alla
+        successiva. La banda di una riga sta nel box della riga stessa
+        (LayoutComposeLine) oppure, con {linespacing: N rel}, sporge sopra di
+        esso: il suo bordo alto si chiede a SongDecorator._BlockBeatsTop con un
+        blocco fittizio che contiene solo quella riga."""
         guards = []
         try:
             margin_top = getattr(r.song, 'marginTop', 0) or 0
             r.sd.dc = mdc
             try:
+                prev_ink = None
                 for box in r.song.boxes:
                     by = getattr(box, 'y', None)
-                    if by is None:
+                    lines = getattr(box, 'boxes', None)
+                    if by is None or not lines:
                         continue
                     top = float(margin_top + by)
-                    bt = r.sd._BlockBeatsTop(box, top)
-                    if bt is None:
-                        continue
-                    try:
-                        ln = box.boxes[0]
-                        line_bottom = float(top + box.marginTop
-                                            + ln.y + ln.GetTotalHeight())
-                    except Exception:
-                        line_bottom = top + 1.0
-                    guards.append((float(bt) - 2.0, max(line_bottom, top)))
+                    for i, ln in enumerate(lines):
+                        ink = self._line_ink(box, ln, top)
+                        if ink is None:
+                            continue
+                        v0, v1 = ink
+                        # Fascia battiti + note sopra gli accordi di QUESTA riga
+                        try:
+                            band = r.sd._BlockBeatsTop(_OneLineBlock(box, ln), top)
+                        except Exception:
+                            band = None
+                        if band is not None and float(band) < v0:
+                            v0 = float(band)
+                        # Prima riga del blocco: anche il riquadro dell'etichetta
+                        # («Rit.», numero della strofa) sta appena sopra
+                        if i == 0:
+                            v0 = min(v0, top + float(box.marginTop) - 4.0)
+                        # Respiro sopra la riga, ma mai dentro l'ultima riga
+                        # precedente (metà strada, al massimo 2 px)
+                        gap = (v0 - prev_ink) if prev_ink is not None else 4.0
+                        g_top = v0 - (min(2.0, gap / 2.0) if gap > 0 else 0.0)
+                        guards.append((g_top, v1))
+                        prev_ink = v1
             finally:
                 r.sd.dc = None
             # Tastiere: un taglio dentro una riga sale all'inizio della riga.
@@ -1300,7 +1363,7 @@ class SongpressPrintout(wx.Printout):
         except Exception:
             _dbg('beats_guards seg=%d ERRORE:\n%s' % (seg_idx, traceback.format_exc()))
             return []
-        _dbg('beats_guards seg=%d %s' % (seg_idx, guards))
+        _dbg('line_guards seg=%d %s' % (seg_idx, guards))
         return guards
 
     def _seg_info(self, seg_idx, seg_text, mdc, limit=None,
@@ -1387,10 +1450,10 @@ class SongpressPrintout(wx.Printout):
     def _paginate_fixed(h, ppp, guards):
         """Divide un segmento alto `h` in pagine alte `ppp` (taglio a altezza
         fissa, senza «Non spezzare strofe e ritornelli»). Se il taglio cadrebbe
-        fra la banda dei battiti e la prima riga di un blocco, sale sopra i
-        numeri, che vanno nella pagina/colonna successiva insieme al blocco
-        (`guards` = [(y_sopra_i_battiti, y_fondo_prima_riga)], vedi
-        _guards_from_renderer). Restituisce [(offset_y, altezza_pagina | None)];
+        dentro una riga (testo, accordi, note {voicing:} o numeri dei battiti),
+        sale sopra la riga, che va nella pagina/colonna successiva per intero
+        (`guards` = [(y_inizio_riga_con_fascia, y_fondo_riga)], una per ogni
+        riga, vedi _guards_from_renderer). Restituisce [(offset_y, altezza_pagina | None)];
         None = la pagina arriva fino al fondo del clip.
         È la stessa logica usata sia dalla stampa sia da compute_fit_scale."""
         ppp = max(1.0, float(ppp))
@@ -1408,6 +1471,58 @@ class SongpressPrintout(wx.Printout):
             y = end
         return pages
 
+    def _block_grow_px(self, segs, ppp, red_px):
+        """Di quanto alzare la pagina (px schermo, entro `red_px`) perché
+        l'impaginazione a blocchi usi MENO fogli; 0.0 se non serve o non basta.
+
+        FIX — «Non spezzare strofe e ritornelli» lasciava un vuoto in fondo
+        alla pagina quando il blocco successivo sforava di POCO (es. 31 px su
+        1422): il blocco saltava alla pagina dopo e un brano che sarebbe
+        entrato in 2 pagine ne usava 3 (con 2 pagine per foglio, la terza con
+        la sola ultima riga di tastiere). Il recupero dei margini guardava solo
+        lo sbordo dell'ULTIMA pagina (fmod), non questi sbordi intermedi.
+        Qui si cerca il più piccolo aumento d'altezza (a passi di 1 px) con cui
+        i blocchi riempiono meglio le pagine e i fogli diminuiscono; i margini
+        verranno ridotti di quel tanto, senza scendere sotto il minimo.
+
+        segs: [(altezza_segmento, punti_di_interruzione_ys)]."""
+        if red_px <= 0:
+            return 0.0
+        ps = 2 if self.two_pages_per_sheet else 1
+
+        def sheets(p):
+            return sum(-(-len(self._paginate_blocks(h, p, ys)) // ps)
+                       for h, ys in segs)
+
+        n0 = sheets(ppp)
+        if n0 <= len(segs):
+            return 0.0                       # già un foglio per segmento
+        for d in range(1, int(red_px) + 1):
+            if sheets(ppp + d) < n0:
+                return min(float(d) + 1.0, float(red_px))   # +1 px: arrotondamenti
+        return 0.0
+
+    def _kbd_right_limit(self):
+        """Bordo destro (px logici) delle tastiere con la scala CORRENTE.
+
+        FIX — pagina in più con una riga vuota fra le tastiere.
+        ──────────────────────────────────────────────────────
+        Una riga vuota tra due direttive {taste:}/{fingering:} forza le
+        tastiere seguenti su una nuova riga: il numero di righe dipende quindi
+        da quante tastiere entrano in una riga, cioè dal limite destro.
+        «Adatta» (compute_fit_scale) e il disegno (_render_logical_page)
+        usano il bordo REALE della colonna; _ensure_layout invece misurava
+        senza limite, e le tastiere andavano a capo al default di 560 px.
+        Con la riga vuota le due misure davano un numero di righe diverso
+        (es. 6 tastiere in 1 riga contro 2): il brano risultava più alto di
+        quanto previsto da «Adatta» e finiva su una pagina in più.
+        Ora tutte e tre usano lo stesso valore, calcolato qui.
+        None se la scala non è ancora nota."""
+        col_w = self._col_w_du if self.two_pages_per_sheet else self._usable_w_du
+        if not col_w or not self._scale_x:
+            return None
+        return int(math.ceil(col_w / self._scale_x))
+
     def _measure_seg_widths(self, mdc):
         """Larghezza reale (px schermo) di ogni segmento, per centrare il testo.
 
@@ -1420,8 +1535,7 @@ class SongpressPrintout(wx.Printout):
         (nessun circolo vizioso). Si usa una misura a parte, senza toccare le
         altezze di impaginazione già calcolate.
         """
-        col_w = self._col_w_du if self.two_pages_per_sheet else self._usable_w_du
-        limit = int(math.ceil(col_w / self._scale_x)) if self._scale_x else None
+        limit = self._kbd_right_limit()
         widths = {}
         try:
             for seg_idx, seg_text in enumerate(self._segments):
@@ -1445,16 +1559,51 @@ class SongpressPrintout(wx.Printout):
             pw, ph = self._page_size_du(ppi_x, ppi_y)
         else:
             pw, ph = self.GetPageSizePixels()
-        # Memorizza per riuso coerente in _render_logical_page e OnPrintPage.
+        # Ricorda la pagina REALE su cui si impagina, per «Adatta».
+        # ────────────────────────────────────────────────────────────────
+        # Su Windows GetPageSizePixels() è l'AREA STAMPABILE, più piccola del
+        # foglio (es. 4760x6814 px a 600 ppi contro 4961x7016 di un A4 intero:
+        # circa 8,5 mm in meno per lato). «Adatta» calcolava invece sul foglio
+        # intero e credeva le pagine più alte di ~43 px: dichiarava «entra»
+        # dove l'impaginazione vera sforava e apriva una pagina in più.
+        try:
+            _fo = self.frame_obj
+            _pmm = _fo._GetPaperSizeMm()
+            _fo._last_layout_page = {
+                'eff_mm':   (pw * 25.4 / ppi_x, ph * 25.4 / ppi_y),
+                'paper_mm': (float(_pmm[0]), float(_pmm[1])),
+                'ppi':      (ppi_x, ppi_y),
+                'orient':   _fo._print_data.GetOrientation(),
+            }
+        except Exception:
+            _dbg_exc('ensure_layout: ricordo pagina reale')
+        self._compute_layout(ppi_x, ppi_y, pw, ph)
+
+    @_with_kbd_scale
+    def _compute_layout(self, ppi_x, ppi_y, pw, ph, margins_mm=None,
+                        columns=None, shrink=None, min_margin_mm=None):
+        """Impaginazione vera (offsets di pagina). Separata da _ensure_layout
+        perché non dipende dal DC: il pulsante «Adatta» la richiama con
+        ppi/foglio/margini/colonne/«non spezzare» scelti nel dialogo (anche se
+        non ancora applicati) per VERIFICARE che il risultato entri davvero
+        nelle pagine del foglio. Gli argomenti None usano i valori del frame."""
         self._page_w_du, self._page_h_du = pw, ph
 
-        ml = self._mm_to_du(self.frame_obj._margin_left,   ppi_x)
-        mr = self._mm_to_du(self.frame_obj._margin_right,  ppi_x)
-        mt = self._mm_to_du(self.frame_obj._margin_top,    ppi_y)
-        mb = self._mm_to_du(self.frame_obj._margin_bottom, ppi_y)
+        if margins_mm is None:
+            _mt = self.frame_obj._margin_top
+            _mb = self.frame_obj._margin_bottom
+            _ml = self.frame_obj._margin_left
+            _mr = self.frame_obj._margin_right
+        else:
+            _mt, _mb, _ml, _mr = margins_mm
+        ml = self._mm_to_du(_ml, ppi_x)
+        mr = self._mm_to_du(_mr, ppi_x)
+        mt = self._mm_to_du(_mt, ppi_y)
+        mb = self._mm_to_du(_mb, ppi_y)
         self._margin_du = (ml, mt, mr, mb)
 
-        columns_per_page = getattr(self.frame_obj, '_columns_per_page', 1)
+        columns_per_page = (columns if columns is not None
+                            else getattr(self.frame_obj, '_columns_per_page', 1))
 
         if self.two_pages_per_sheet:
             gap      = self._mm_to_du(5, ppi_x)
@@ -1528,7 +1677,8 @@ class SongpressPrintout(wx.Printout):
         # successiva. Il font NON viene rimpicciolito per forzare tutto in una
         # sola pagina. Disponibile con 1 colonna di testo per pagina (con 2
         # colonne la spezzatura è gestita dal Renderer).
-        shrink_on   = bool(getattr(self.frame_obj, '_shrink_to_fit', False))
+        shrink_on   = (bool(shrink) if shrink is not None
+                       else bool(getattr(self.frame_obj, '_shrink_to_fit', False)))
         block_aware = shrink_on and columns_per_page < 2
 
         # Ogni segmento viene renderizzato UNA volta con la scala di stampa:
@@ -1537,24 +1687,28 @@ class SongpressPrintout(wx.Printout):
         # li riusa se la scala non cambia; se cambia rifà un solo render.
         self._render_cache = {}
         mdc2 = self._scaled_mdc()
+        limit2 = self._kbd_right_limit()
 
         seg_h_px   = []
         seg_breaks = [[] for _ in self._segments]
         for seg_idx, seg_text in enumerate(self._segments):
-            info = self._seg_info(seg_idx, seg_text, mdc2,
+            info = self._seg_info(seg_idx, seg_text, mdc2, limit=limit2,
                                   breaks=block_aware, guards=not block_aware)
             seg_h_px.append(info['h'])
             if block_aware:
                 seg_breaks[seg_idx] = info['ys']
 
+        _dbg_reducible_du, _dbg_min_margin_mm, _dbg_grow = 0, None, 0.0
         if shrink_on:
             # ── Parametri di margine riducibile ───────────────────────────
-            min_margin_mm = float(getattr(self.frame_obj, '_min_margin_shrink', 5))
+            min_margin_mm = float(min_margin_mm if min_margin_mm is not None
+                                  else getattr(self.frame_obj, '_min_margin_shrink', 5))
             min_margin_du = self._mm_to_du(min_margin_mm, ppi_y)
 
             red_top_max = max(0, mt - min_margin_du)
             red_bot_max = max(0, mb - min_margin_du)
             reducible_du = red_top_max + red_bot_max   # totale disponibile
+            _dbg_reducible_du, _dbg_min_margin_mm = reducible_du, min_margin_mm
 
             px_per_page = usable_h / self._scale_y   # in px-schermo
 
@@ -1566,6 +1720,16 @@ class SongpressPrintout(wx.Printout):
                 return math.fmod(h_px, ppp)
 
             max_overflow_px = max(_overflow_px(h, px_per_page) for h in seg_h_px)
+
+            # A blocchi: se alzando un poco la pagina i blocchi riempiono
+            # meglio i fogli (vedi _block_grow_px) si recupera SOLO quel tanto.
+            if block_aware and self._scale_y:
+                _grow = self._block_grow_px(
+                    list(zip(seg_h_px, seg_breaks)), px_per_page,
+                    reducible_du / self._scale_y)
+                if _grow > 0:
+                    max_overflow_px = _grow
+                    _dbg_grow = _grow
 
             if max_overflow_px > 0:
                 needed_du = max_overflow_px * self._scale_y
@@ -1615,8 +1779,9 @@ class SongpressPrintout(wx.Printout):
         # finale (altezze e punti di interruzione vanno comunque ricalcolati);
         # se la scala è la stessa, riusa quanto già misurato.
         mdc3 = self._scaled_mdc()
+        limit3 = self._kbd_right_limit()      # la scala può essere cambiata
         for seg_idx, seg_text in enumerate(self._segments):
-            info = self._seg_info(seg_idx, seg_text, mdc3,
+            info = self._seg_info(seg_idx, seg_text, mdc3, limit=limit3,
                                   breaks=block_aware, guards=not block_aware)
             sh = info['h']
 
@@ -1640,16 +1805,21 @@ class SongpressPrintout(wx.Printout):
             self._page_offsets = [(0, 0.0)]
             self._page_clip_px = [None]
 
-        _dbg('layout shrink_on=%s block_aware=%s cols=%s two_pages=%s ppp=%.1f '
-             'scale_y=%.3f offsets=%s clip=%s'
+        _dbg('layout [build fit-v5] shrink_on=%s block_aware=%s cols=%s '
+             'two_pages=%s ppp=%.1f scale_y=%.3f page_du=%sx%s '
+             'margins_du(l,t,r,b)=%s reducible_du=%s min_margin_mm=%s '
+             'grow_px=%.1f offsets=%s clip=%s'
              % (shrink_on, block_aware, columns_per_page, self.two_pages_per_sheet,
-                px_per_page, self._scale_y, self._page_offsets, self._page_clip_px))
+                px_per_page, self._scale_y, pw, ph, self._margin_du,
+                _dbg_reducible_du, _dbg_min_margin_mm, _dbg_grow,
+                self._page_offsets, self._page_clip_px))
 
         # Rimuovi ultima pagina quasi vuota
         if getattr(self.frame_obj, '_remove_blank_pages', False) and len(self._page_offsets) > 1:
             last_seg_idx, last_y = self._page_offsets[-1]
             sh_last = self._seg_info(
                 last_seg_idx, self._segments[last_seg_idx], mdc3,
+                limit=limit3,
                 breaks=block_aware, guards=not block_aware)['h']
             remaining  = sh_last - last_y
             threshold  = getattr(self.frame_obj, '_blank_page_threshold', 5) / 100.0
@@ -1658,6 +1828,33 @@ class SongpressPrintout(wx.Printout):
                 self._page_clip_px.pop()
 
         self._render_cache = {}      # solo numeri, ma non serve più
+
+    def pages_at_scale(self, pct, paper_mm, margins_mm, columns, shrink,
+                       min_margin_mm, ppis=(600, 1200)):
+        """Pagine che l'impaginazione VERA (_compute_layout) usa, al caso
+        peggiore tra i `ppi` dati, con scala `pct`%. Conta, per ogni parte
+        ({new_page}), le pagine logiche e restituisce il massimo: è lo stesso
+        criterio di compute_fit_scale, ma sull'algoritmo di stampa vero (scala
+        sulla larghezza, margini ridotti, interruzioni a blocchi, tastiere).
+        Serve a «Adatta» per non fermarsi a una scala che in stampa sfora."""
+        w_mm, h_mm = paper_mm
+        self._columns_override = columns
+        self._font_scale = pct / 100.0
+        worst = 1
+        for ppi in ppis:
+            pw = int(round(w_mm * ppi / 25.4))
+            ph = int(round(h_mm * ppi / 25.4))
+            self._page_offsets = None
+            self._compute_layout(ppi, ppi, pw, ph, margins_mm=margins_mm,
+                                 columns=columns, shrink=shrink,
+                                 min_margin_mm=min_margin_mm)
+            counts = {}
+            for seg_idx, _y in self._page_offsets:
+                counts[seg_idx] = counts.get(seg_idx, 0) + 1
+            worst = max(worst, max(counts.values()) if counts else 1)
+        self._page_offsets = None
+        self._render_cache = {}
+        return worst
 
     # ── wx.Printout interface ─────────────────────────────────────────────────
 
@@ -2345,7 +2542,7 @@ class PrintOptionsDialog:
             "Set the largest scale (up to 100%) at which the song fits in the "
             "pages of the sheet (1, or 2 with 2 pages per sheet) without being "
             "cut. Takes columns and page size into account. Beat numbers stay "
-            "above their chord."))
+            "above their chord. The keyboard size is not changed."))
         # Icona 16x16 sul pulsante «Adatta»: SVG (img/vector), ripiego sul PNG (img/)
         _set_button_icon(self.btn_scale_fit, 'auto_focus_print')
 
@@ -2446,7 +2643,9 @@ class PrintOptionsDialog:
         outer.Add(grid, 0, wx.EXPAND | wx.ALL, _GAP)
 
         # ══ Diagnostica · a tutta larghezza, su una riga ══════════════════
-        box_diag = _box(_("Diagnostics"), wx.HORIZONTAL)
+        box_diag_outer = _box(_("Diagnostics"), wx.VERTICAL)
+        box_diag = wx.BoxSizer(wx.HORIZONTAL)       # riga: casella | percorso | pulsante
+        box_diag_outer.Add(box_diag, 0, wx.EXPAND)
         self.cb_debug = wx.CheckBox(dlg, label=_("Write page layout log"))
         self.cb_debug.SetValue(getattr(owner, '_print_debug', False))
         self.cb_debug.SetToolTip(
@@ -2475,7 +2674,15 @@ class PrintOptionsDialog:
             self.btn_load_from_editor.GetBestSize().height,
             self.btn_open_log.GetBestSize().height)))
         box_diag.Add(self.btn_open_log, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, PAD)
-        outer.Add(box_diag, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, _GAP)
+
+        # Sotto il percorso: data e ora dell'ultima modifica del file di log
+        self.lbl_log_mtime = wx.StaticText(dlg, label=self._log_mtime_text())
+        self.lbl_log_mtime.SetForegroundColour(
+            wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+        self.lbl_log_mtime.SetFont(pf_)
+        box_diag_outer.Add(self.lbl_log_mtime, 0,
+                           wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD + 2)
+        outer.Add(box_diag_outer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, _GAP)
 
         # ══ Bottoni ═══════════════════════════════════════════════════════
         outer.Add(wx.StaticLine(dlg), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, _GAP)
@@ -2555,6 +2762,18 @@ class PrintOptionsDialog:
         self.rb_col1.SetValue(False)
         self._update_position_enabled()
 
+    @staticmethod
+    def _log_mtime_text():
+        """Testo con data e ora dell'ultima modifica del file di log
+        (formato gg/mm/aaaa hh:mm:ss, ora locale), oppure l'avviso che il
+        file non esiste ancora."""
+        path = _debug_log_path()
+        try:
+            ts = datetime.datetime.fromtimestamp(os.path.getmtime(path))
+            return _("Log last modified:") + u" " + ts.strftime('%d/%m/%Y %H:%M:%S')
+        except OSError:
+            return _("Log file not created yet.")
+
     def _on_open_log_folder(self, evt):
         if not _open_debug_log_folder():
             wx.MessageBox(
@@ -2567,11 +2786,17 @@ class PrintOptionsDialog:
 
     def _on_scale_fit(self, evt):
         """Imposta la Scala sul valore più alto (max 100%) con cui il brano
-        entra in una pagina. Usa le impostazioni mostrate ORA nel dialogo
-        (pagine per foglio, colonne, dimensione tastiere, formato e margini
-        eventualmente cambiati ma non ancora applicati)."""
+        entra nelle pagine del foglio. Usa le impostazioni mostrate ORA nel
+        dialogo (pagine per foglio, colonne, dimensione tastiere, formato e
+        margini eventualmente cambiati ma non ancora applicati).
+
+        La dimensione delle tastiere NON viene mai modificata: si regola solo
+        la scala del testo. Il risultato viene sempre verificato con
+        l'impaginazione VERA (SongpressPrintout.pages_at_scale): se in stampa
+        sfora ancora, la scala scende di 1% alla volta finché rientra."""
         o = self.owner
         pend = getattr(self, '_pending_page', None) or {}
+        lo = 50
         try:
             # Foglio: formato/orientamento in sospeso oppure quelli correnti.
             pid = pend.get('paper', o._print_data.GetPaperId())
@@ -2584,41 +2809,87 @@ class PrintOptionsDialog:
             else:
                 mt, mb, ml, mr = (o._margin_top, o._margin_bottom,
                                   o._margin_left, o._margin_right)
-            kbd = self.spin_kbd_scale.GetValue()
-            printout = SongpressPrintout(
-                o, "fit",
-                two_pages_per_sheet=self.rb_page2.GetValue(),
-                font_scale=100,
-                kbd_scale=None if kbd == self._pref_kbd_scale() else kbd)
+            # Pagina REALE (area stampabile) e risoluzione dell'ultima
+            # anteprima/stampa, se nota: sono quelle su cui impagina la stampa.
+            ppi_fit, ppis = 600, (600, 1200)
+            lp = getattr(o, '_last_layout_page', None)
+            if lp:
+                try:
+                    dw = lp['paper_mm'][0] - lp['eff_mm'][0]
+                    dh = lp['paper_mm'][1] - lp['eff_mm'][1]
+                    if orient != lp['orient']:
+                        dw, dh = dh, dw          # foglio ruotato: scambia
+                    if -1.0 <= dw <= 30.0 and -1.0 <= dh <= 30.0:
+                        w_mm, h_mm = w_mm - dw, h_mm - dh
+                    ppi_fit = int(round(lp['ppi'][0])) or 600
+                    ppis = (ppi_fit,)
+                except Exception:
+                    _dbg_exc('fit_scale: pagina reale')
             cols = 2 if self.rb_col2.GetValue() else 1
             shrink = bool(self.cb_shrink.GetValue())
             block_aware = shrink and cols < 2
-            (fs, eff, n_avail, n_used, e_w, e_h,
-             h_ok, h_max) = printout.compute_fit_scale(
-                cols, (w_mm, h_mm), (mt, mb, ml, mr), shrink=shrink,
-                min_margin_mm=self.spin_min_margin.GetValue())
+            min_m = self.spin_min_margin.GetValue()
+            two = self.rb_page2.GetValue()
+            pref = self._pref_kbd_scale()
+            cur = self.spin_kbd_scale.GetValue()
+
+            # Tastiere: si usa sempre la dimensione impostata nel dialogo.
+            kbd = cur
+            verified = None
+            for kbd in (cur,):
+                printout = SongpressPrintout(
+                    o, "fit", two_pages_per_sheet=two, font_scale=100,
+                    kbd_scale=None if kbd == pref else kbd)
+                (fs, eff, n_avail, n_used, e_w, e_h,
+                 h_ok, h_max) = printout.compute_fit_scale(
+                    cols, (w_mm, h_mm), (mt, mb, ml, mr), shrink=shrink,
+                    min_margin_mm=min_m, ppi=ppi_fit)
+                pct = min(100, int(math.floor(fs * 100.0 + 1e-6)))
+                _dbg('fit_scale pages=%s cols=%s paper=%.0fx%.0f margins=%s '
+                     'block=%s kbd=%s fs=%.4f eff=%.4f avail=%s used=%s '
+                     'e_width=%.4f e_height=%.4f usable_h=%.1f content_h=%.1f '
+                     '-> %d%%'
+                     % (2 if two else 1, cols, w_mm, h_mm, (mt, mb, ml, mr),
+                        block_aware, kbd, fs, eff, n_avail, n_used,
+                        e_w, e_h, h_ok, h_max, pct))
+                verified = None
+                if n_used is not None and pct >= lo:
+                    # Verifica con l'impaginazione vera; scende finché entra.
+                    p = pct
+                    while p >= lo:
+                        n_real = printout.pages_at_scale(
+                            p, (w_mm, h_mm), (mt, mb, ml, mr), cols, shrink,
+                            min_m, ppis=ppis)
+                        _dbg('fit_verify kbd=%s scale=%d%% pages=%s avail=%s'
+                             % (kbd, p, n_real, n_avail))
+                        if n_real <= n_avail:
+                            verified = p
+                            break
+                        p -= 1
+                if verified is not None and verified >= 100:
+                    break           # entra a scala piena: tastiere sufficienti
         except Exception:
             _dbg_exc('fit_scale')
             wx.MessageBox(_("Unable to compute the scale."),
                           _("Error"), wx.OK | wx.ICON_ERROR, self.dlg)
             return
-        pct = int(math.floor(fs * 100.0 + 1e-6))
-        _dbg('fit_scale pages=%s cols=%s paper=%.0fx%.0f margins=%s block=%s '
-             'fs=%.4f eff=%.4f avail=%s used=%s e_width=%.4f e_height=%.4f '
-             'usable_h=%.1f content_h=%.1f -> %d%%'
-             % (2 if self.rb_page2.GetValue() else 1, cols, w_mm, h_mm,
-                (mt, mb, ml, mr), block_aware, fs, eff, n_avail, n_used,
-                e_w, e_h, h_ok, h_max, pct))
-        lo = 50
-        if pct < lo or n_used is None:
-            self.spin_font_scale.SetValue(max(lo, min(100, pct)))
+
+        # Dimensione tastiere scelta (la casella «salva nel brano» si spunta
+        # da sola se è diversa dalle preferenze, come quando si usa la casella)
+        if kbd != cur:
+            self.spin_kbd_scale.SetValue(kbd)
+            if self.cb_save_kbd.IsEnabled() and kbd != pref:
+                self.cb_save_kbd.SetValue(True)
+
+        if verified is None:
+            self.spin_font_scale.SetValue(lo)
             wx.MessageBox(
                 _("The song does not fit in the pages of the sheet even at "
                   "50%. The scale was set to 50%; the rest continues on the "
                   "next page."),
                 _("Print options"), wx.OK | wx.ICON_INFORMATION, self.dlg)
             return
-        self.spin_font_scale.SetValue(min(100, pct))
+        self.spin_font_scale.SetValue(min(100, verified))
 
     @staticmethod
     def _pref_kbd_scale():

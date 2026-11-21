@@ -217,6 +217,12 @@ msgstr "Apri cartella"
 msgid "Open the folder that contains the log file"
 msgstr "Apre la cartella che contiene il file di log"
 
+msgid "Log last modified:"
+msgstr "Ultima modifica del log:"
+
+msgid "Log file not created yet."
+msgstr "File di log non ancora creato."
+
 msgid "Unable to open the folder:"
 msgstr "Impossibile aprire la cartella:"
 

@@ -17,6 +17,7 @@ from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
 from .GuitarDiagramRenderer import draw_guitar_diagram_section
 from .Globals import glb as _glb
 from .MusicalSymbolDialog import get_smp_faces as _get_smp_faces
+from . import Voicing as _Voicing
 
 
 def _has_smp(s: str) -> bool:
@@ -211,6 +212,12 @@ class SongDecorator(object):
         self.chord_arrow_show = {'up': True, 'down': True}
         # Modalità visualizzazione battiti: 'number' | 'dots' | 'both'
         self.durationBeatsMode = 'number'
+        # Note/rivolto sopra gli accordi ({voicing: DO-MI-SOL ...}): visibilita',
+        # colore (hex), dimensione (% del font accordo) e grassetto
+        self.showVoicing = True
+        self.voicingColourHex = '#C85A00'
+        self.voicingSizePct = 70
+        self.voicingBold = False
         # Parola da evidenziare nel preview (stringa cerca/trova, '' = nessuna)
         self.find_word   = ''
         self.find_flags  = 0   # stessi flag usati da wx.stc FindText
@@ -282,6 +289,72 @@ class SongDecorator(object):
             dot_r = max(1, int(apex_size * 0.30))
             return dot_r * 2 + 2
         return 0
+
+    # ── Note sopra l'accordo ({voicing: ...}) ──────────────────────────────────
+    # La fascia delle note sta SUBITO sopra il nome dell'accordo; il numero dei
+    # battiti, se c'e', sale sopra le note. Larghezza e altezza sono riservate
+    # da LayoutComposeLine, il disegno e' in PostDrawLine.
+
+    def _VoicingFont(self, base_font, notes=None):
+        """Font delle note derivato dal font dell'accordo (non corsivo)."""
+        # dimensione: quella scritta nella direttiva ({voicing: size=...}) oppure
+        # la predefinita
+        size_pct = _Voicing.size_pct(notes, getattr(self, 'voicingSizePct', 70))
+        size = max(5, int(base_font.GetPointSize() * size_pct / 100))
+        bold = getattr(self, 'voicingBold', False)
+        return wx.Font(
+            size,
+            base_font.GetFamily(),
+            wx.FONTSTYLE_NORMAL,
+            wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL,
+            False,
+            base_font.GetFaceName(),
+        )
+
+    def _VoicingHeight(self, base_font, notes=None):
+        """Altezza (px) da riservare sopra l'accordo per le note.
+        NOTA: altera il font del DC — il chiamante deve ripristinarlo."""
+        if not getattr(self, 'showVoicing', True):
+            return 0
+        self.dc.SetFont(self._VoicingFont(base_font, notes))
+        return self.dc.GetTextExtent('Ag')[1] + 1
+
+    def _VoicingWidth(self, notes, base_font):
+        """Larghezza (px) della scritta delle note. Altera il font del DC."""
+        self.dc.SetFont(self._VoicingFont(base_font, notes))
+        return self.dc.GetTextExtent(_Voicing.voicing_text(notes))[0]
+
+    def _DrawVoicing(self, notes, chord_left, chord_w, chord_top, base_font):
+        """Disegna le note sopra un accordo; ritorna l'altezza occupata.
+        NOTA: altera font, colore e modo sfondo del DC — il chiamante ripristina."""
+        # Colore: quello scritto nella direttiva ({voicing: colour=...}) oppure
+        # il predefinito
+        colour = None
+        for _c in (getattr(notes, 'colour', None),
+                   getattr(self, 'voicingColourHex', '#C85A00')):
+            try:
+                colour = wx.Colour(_c)
+                if colour.IsOk():
+                    break
+            except Exception:
+                pass
+            colour = None
+        if colour is None:
+            colour = wx.Colour(200, 90, 0)
+        self.dc.SetFont(self._VoicingFont(base_font, notes))
+        self.dc.SetTextForeground(colour)
+        self.dc.SetBackgroundMode(wx.TRANSPARENT)
+        text = _Voicing.voicing_text(notes)
+        w = self.dc.GetTextExtent(text)[0]
+        lh = self.dc.GetTextExtent('Ag')[1]
+        align = getattr(self, 'voicingAlign', 'left')
+        x = int(chord_left)
+        if align == 'center':
+            x += (int(chord_w) - w) // 2
+        elif align == 'right':
+            x += int(chord_w) - w
+        self.dc.DrawText(text, x, int(chord_top) - lh - 1)
+        return lh + 1
 
     def _ArrowShown(self, arrow):
         """True se la freccia 'up'/'down' va mostrata (menu Visualizza).
@@ -472,6 +545,15 @@ class SongDecorator(object):
                     t.arrow_h = max(4, int(t.arrow_w / ARROW_ASPECT))
                     t.arrow_off = t.w + 3
                     t.w += 3 + t.arrow_w
+                # Note ({voicing:}) piu' larghe del nome: l'accordo si allarga per
+                # non far toccare le note dell'accordo successivo
+                if getattr(self, 'showVoicing', True) and getattr(t, 'voicing', None):
+                    _vw = self._VoicingWidth(t.voicing, t.font)
+                    self.dc.SetFont(t.font)
+                    # mezzo spazio di respiro dopo le note (si somma a quello sotto)
+                    _vw += self.dc.GetTextExtent(" ")[0] / 2
+                    if _vw > t.w:
+                        t.w = _vw
                 t.w += self.dc.GetTextExtent(" ")[0] / 2
             else:
                 if text.strip() != '':
@@ -503,14 +585,21 @@ class SongDecorator(object):
         # riga contiene almeno un accordo con duration_beats > 0, aggiungiamo
         # quell'altezza al chord_top effettivo così il layout riserva lo spazio
         # corretto e la linea di interruzione di pagina viene posizionata bene.
+        # Le note ({voicing:}) stanno tra l'accordo e i battiti: l'altezza di un
+        # accordo e' la somma delle due fasce, la riga prende il massimo.
         beatsExtraH = 0
-        if hasChords and getattr(self, 'showDurationBeats', True):
+        if hasChords and (getattr(self, 'showDurationBeats', True)
+                          or getattr(self, 'showVoicing', True)):
             for t in line.boxes:
                 if t.type != SongText.chord:
                     continue
-                if getattr(t, 'duration_beats', 0) < 1:
-                    continue
-                beatsExtraH = max(beatsExtraH, self._BeatsApexHeight(t.font))
+                _eh = 0
+                if (getattr(self, 'showDurationBeats', True)
+                        and getattr(t, 'duration_beats', 0) >= 1):
+                    _eh += self._BeatsApexHeight(t.font)
+                if getattr(self, 'showVoicing', True) and getattr(t, 'voicing', None):
+                    _eh += self._VoicingHeight(t.font, t.voicing)
+                beatsExtraH = max(beatsExtraH, _eh)
             # Ripristina font per il Pass 2
             if line.boxes:
                 self.dc.SetFont(line.boxes[0].font)
@@ -907,14 +996,21 @@ class SongDecorator(object):
         chordtopspacing piccolo, sporgono sopra il bordo superiore del blocco.
         NOTA: altera il font del DC (via _BeatsApexHeight).
         """
-        if not getattr(self, 'showDurationBeats', True):
+        if not (getattr(self, 'showDurationBeats', True)
+                or getattr(self, 'showVoicing', True)):
             return None
         top = None
         for line in block.boxes:
             for t in line.boxes:
-                if t.type != SongText.chord or getattr(t, 'duration_beats', 0) < 1:
+                if t.type != SongText.chord:
                     continue
-                apex_h = self._BeatsApexHeight(t.font)
+                # fasce sopra l'accordo: battiti + note ({voicing:})
+                apex_h = 0
+                if (getattr(self, 'showDurationBeats', True)
+                        and getattr(t, 'duration_beats', 0) >= 1):
+                    apex_h += self._BeatsApexHeight(t.font)
+                if getattr(self, 'showVoicing', True) and getattr(t, 'voicing', None):
+                    apex_h += self._VoicingHeight(t.font, t.voicing)
                 if not apex_h:
                     continue
                 # Stesse coordinate usate da DrawBoxes/PostDrawLine
@@ -1615,7 +1711,7 @@ class SongDecorator(object):
         cache[px] = font
         return font
 
-    def _render_smp_bitmap(self, s: str, px: int, color, bg):
+    def _render_smp_bitmap(self, s: str, px: int, color, bg, transparent=False):
         """Rasterizza *s* (glifo/i SMP) da FreeSerif.ttf con FreeType/Pillow e
         ritorna (wx.Bitmap 24bit, w, h) già composto sullo sfondo *bg*.
 
@@ -1657,6 +1753,27 @@ class SongDecorator(object):
             w, h = glyph.size
             # Composita su sfondo opaco: la stampa Windows non gestisce l'alpha,
             # quindi consegniamo un bitmap 24 bit già appiattito su *bg*.
+            if transparent:
+                # Sfondo TRASPARENTE (stampa / anteprima di stampa): niente
+                # rettangolo bianco attorno al glifo. Il PrinterDC non gestisce
+                # l'alpha, ma gestisce la MASCHERA: i pixel del glifo hanno
+                # sempre il colore pieno del testo, quelli con alpha bassa
+                # diventano il colore-chiave della maschera (non disegnati).
+                key = (255, 0, 255)
+                if (r, g, b) == key:
+                    key = (0, 255, 0)
+                alpha = glyph.getchannel('A').tobytes()
+                rgb = bytearray(w * h * 3)
+                for i, av in enumerate(alpha):
+                    j = i * 3
+                    if av >= 96:
+                        rgb[j] = r; rgb[j + 1] = g; rgb[j + 2] = b
+                    else:
+                        rgb[j] = key[0]; rgb[j + 1] = key[1]; rgb[j + 2] = key[2]
+                wx_img = wx.Image(w, h)
+                wx_img.SetData(bytes(rgb))
+                wx_img.SetMaskColour(key[0], key[1], key[2])
+                return wx.Bitmap(wx_img), w, h
             flat = Image.new('RGB', (w, h), (bg.Red(), bg.Green(), bg.Blue()))
             flat.paste(glyph, (0, 0), glyph)      # usa l'alpha del glifo da maschera
             wx_img = wx.Image(w, h)
@@ -1842,7 +1959,7 @@ class SongDecorator(object):
         # glifo sparisce. FreeType (via Pillow) legge il .ttf direttamente dal
         # file, in-process, indipendente da GDI/GDI+/driver — come le icone di
         # tempo (PNG): la stampante riceve solo pixel controllati da noi.
-        _pil = self._render_smp_bitmap(s, pt, color, bg)
+        _pil = self._render_smp_bitmap(s, pt, color, bg, transparent=not device_res)
         if _pil is not None:
             bmp, w, h = _pil
         else:
@@ -1917,7 +2034,8 @@ class SongDecorator(object):
                 # Percorso stampa / anteprima di stampa: dest in coordinate
                 # LOGICHE, lasciando che sia il PrinterDC (UserScale tipicamente
                 # 1.0) a scalare → il glifo segue {textsize:N} sul foglio.
-                self.dc.StretchBlit(int(x), int(y), lw, lh, src, 0, 0, w, h)
+                self.dc.StretchBlit(int(x), int(y), lw, lh, src, 0, 0, w, h,
+                                    wx.COPY, True)   # useMask: sfondo trasparente
         finally:
             src.SelectObject(wx.NullBitmap)
 
@@ -1979,8 +2097,11 @@ class SongDecorator(object):
 
     def PostDrawLine(self, line, lx, ly):
         # lx, ly: coordinates of top-left corner of drawable area
-        # ── Numero/puntini battiti sopra ogni accordo ({beats_time: ...}) ─
-        if not getattr(self, 'showDurationBeats', True):
+        # ── Note ({voicing: ...}) e numero/puntini battiti ({beats_time: ...})
+        # sopra ogni accordo: le note subito sopra il nome, i battiti sopra le note
+        _show_beats = getattr(self, 'showDurationBeats', True)
+        _show_voic = getattr(self, 'showVoicing', True)
+        if not (_show_beats or _show_voic):
             return
 
         # Costruisce la sequenza completa dei box della riga in ordine di x
@@ -1989,16 +2110,23 @@ class SongDecorator(object):
         for text in all_boxes:
             if text.type != SongText.chord:
                 continue
-            beats = getattr(text, 'duration_beats', 0)
-            if beats < 1:
+            beats = getattr(text, 'duration_beats', 0) if _show_beats else 0
+            voic = getattr(text, 'voicing', None) if _show_voic else None
+            if beats < 1 and not voic:
                 continue
 
             chord_left = int(lx + line.marginLeft + text.x + text.marginLeft)
             chord_top  = int(ly + line.marginTop + text.y + text.marginTop)
 
-            self._DrawBeatsApex(beats, chord_left, int(text.w), chord_top, text.font,
-                                arrow=(getattr(text, 'arrow', '')
-                                       if self._ArrowOnBeats(text) else ''))
+            beats_top = chord_top
+            if voic:
+                beats_top = chord_top - self._DrawVoicing(
+                    voic, chord_left, int(text.w), chord_top, text.font)
+
+            if beats >= 1:
+                self._DrawBeatsApex(beats, chord_left, int(text.w), beats_top, text.font,
+                                    arrow=(getattr(text, 'arrow', '')
+                                           if self._ArrowOnBeats(text) else ''))
 
             # Ripristina font e colore
             self.dc.SetFont(text.font)

@@ -15,6 +15,7 @@ from typing import List, Optional
 import wx
 
 from .ChordArrow import split_arrow
+from . import Voicing as _Voicing
 
 def _(s):
     """Lazy wrapper for wx.GetTranslation.
@@ -109,7 +110,7 @@ _KNOWN_COMMANDS = {
     "artist", "composer", "lyricist", "arranger",
     "album", "year", "copyright",
     "key", "capo",
-    "beats_time", "ccli",
+    "beats_time", "voicing", "ccli",
     "duration",
     # Metadata — extended (ChordPro 6, metadata-only, not rendered)
     "sorttitle", "keywords", "topic", "collection", "language",
@@ -566,7 +567,10 @@ PRINT_OPTIONS_SPEC = {
     'kbd':       (50, 200),   # dimensione tastiere (%), facoltativa
 }
 # Opzioni facoltative: la loro assenza non genera l'avviso «Missing option(s)».
-PRINT_OPTIONS_OPTIONAL = ('kbd', 'pos', 'colbreak', 'nomirror')
+# 'fit': opzione facoltativa scritta dal dialogo di stampa; accettata con
+# qualunque valore (nessun controllo di intervallo).
+PRINT_OPTIONS_OPTIONAL = ('kbd', 'pos', 'colbreak', 'nomirror', 'fit')
+PRINT_OPTIONS_FREE = ('fit',)
 PRINT_OPTIONS_MARGINS_RANGE = (0, 100)
 _PRINT_HEAD_RE = re.compile(r'^\s*#\s*\{\s*print_options\b', re.IGNORECASE)
 
@@ -612,12 +616,15 @@ def check_print_options_line(line):
             continue
         key, val = [x.strip() for x in f.split('=', 1)]
         key = key.lower()
-        if key != 'margins' and key not in PRINT_OPTIONS_SPEC:
+        if key != 'margins' and key not in PRINT_OPTIONS_SPEC \
+                and key not in PRINT_OPTIONS_FREE:
             out.append((col, 'warning', _("Unknown option '{key}'.").format(key=key)))
             continue
         if key in seen:
             out.append((col, 'warning', _("Option '{key}' is repeated.").format(key=key)))
         seen.add(key)
+        if key in PRINT_OPTIONS_FREE:
+            continue
         if key == 'margins':
             lo, hi = PRINT_OPTIONS_MARGINS_RANGE
             try:
@@ -1244,7 +1251,7 @@ def _validate_command(content: str, line_num: int, col: int,
         "artist", "composer", "lyricist", "arranger",
         "album", "year", "copyright",
         "key", "capo",
-        "beats_time", "ccli",
+        "beats_time", "voicing", "ccli",
         "duration",
         "tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
         "tempo_label",
@@ -1492,6 +1499,17 @@ def _validate_command(content: str, line_num: int, col: int,
     # ── Validazione specifica per {beats_time:} ─────────────────
     if cmd_name == "beats_time" and cmd_value:
         _validate_beats_time(cmd_value, line_num, col, result)
+
+    # ── Validazione specifica per {voicing:} ─────────────────────
+    if cmd_name == "voicing" and cmd_value:
+        for bad in _Voicing.validate_voicing(cmd_value):
+            result.errors.append(SyntaxError(
+                line=line_num, column=col,
+                message=_(
+                    "{voicing}: invalid value '%s' — expected notes like "
+                    "Do-Mi-Sol, '-' for no label, colour=RRGGBB or size=small|medium|large"
+                ) % bad
+            ))
 
     # ── Validazione specifica per {duration:} ────────────────────
     if cmd_name == "duration" and cmd_value:

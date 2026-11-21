@@ -34,6 +34,7 @@ DIRECTIVES_NO_VALUE = {
 SPPLUSPLUS_DIRECTIVES = {
     # Metadati estesi non ufficiali
     'beats_time',                              # S++ – battiti per accordo
+    'voicing',                                 # S++ – note/rivolto sopra l'accordo
     'ccli',                                    # S++ – codice CCLI (non in spec)
     'arranger',                                # S++ – non in spec ufficiale
     'keywords', 'topic', 'collection',        # S++ – non in spec ufficiale
@@ -72,6 +73,7 @@ DIRECTIVES = [
     # ── Metadati Songpress++ 🔧 ───────────────────────────────────────────────
     'arranger',                                        # non in spec
     'beats_time',                                      # S++ esclusivo
+    'voicing',                                         # S++ esclusivo – note/rivolto
     'ccli',                                            # non in spec
     'keywords', 'topic', 'collection', 'language',    # non in spec
     'watermark',                                       # S++ – filigrana per-documento
@@ -151,6 +153,11 @@ DIRECTIVE_OPTIONS = {
     ],
     'linespacing': [
         ('rel', None),
+    ],
+    # {voicing: Do-Mi-Sol ...}: colore e dimensione delle note sopra gli accordi
+    'voicing': [
+        ('colour', ['red', 'orange', 'green', 'blue', 'purple', 'brown', 'gray', 'black']),
+        ('size',   ['small', 'medium', 'large']),
     ],
 }
 

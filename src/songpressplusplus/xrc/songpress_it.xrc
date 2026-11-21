@@ -356,7 +356,15 @@
           <help>Mostra o nascondi il numero di battiti sopra gli accordi (direttiva {beats_time:})</help>
           <checkable>1</checkable>
           <checked>1</checked>
-          <bitmap>../img/beats.png</bitmap>
+          <bitmap>../img/beatsShow.png</bitmap>
+        </object>
+        <object class="wxMenuItem" name="showVoicing">
+          <label>Note accordo {voicing}</label>
+          <accel></accel>
+          <help>Mostra o nascondi le note (rivolto) sopra gli accordi (direttiva {voicing:})</help>
+          <checkable>1</checkable>
+          <checked>1</checked>
+          <bitmap>../img/voicingShow.png</bitmap>
         </object>
         <object class="wxMenuItem" name="showArrows">
           <label>Mostra: frecce ↑ ↓ (^ e v)</label>
@@ -372,7 +380,7 @@
           <help>Mostra o nascondi i commenti ({comment:}, {comment_italic:}, {comment_box:}) nell'anteprima</help>
           <checkable>1</checkable>
           <checked>1</checked>
-          <bitmap>../img/comment.png</bitmap>
+          <bitmap>../img/commentShow.png</bitmap>
         </object>
         <object class="wxMenuItem" name="labelVerses">
           <label>_Etichetta strofe e ritornelli</label>
@@ -472,6 +480,12 @@
           <accel>Ctrl+Shift+D</accel>
           <help>Inserisci la direttiva ChordPro per impostare la durata in battute degli accordi (es. 1, 2, 4)</help>
           <bitmap>../img/beats.png</bitmap>
+        </object>
+        <object class="wxMenuItem" name="insertVoicing">
+          <label>Note e rivolto accordo {voicing:}...</label>
+          <accel></accel>
+          <bitmap>../img/voicing.png</bitmap>
+          <help>Inserisci la direttiva per scrivere le note (rivolto) sopra gli accordi, es. DO-MI-SOL</help>
         </object>
         <object class="separator"/>
         <object class="wxMenuItem" name="insertVerseNum">

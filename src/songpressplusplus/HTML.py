@@ -18,6 +18,7 @@ from xml.sax.saxutils import escape as _xml_escape
 import wx
 
 from .Renderer import *
+from . import Voicing as _Voicing
 from .SongDecorator import SongDecorator
 from .Globals import glb as _glb
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
@@ -210,6 +211,11 @@ class HtmlExporter(object):
         self.durationBeatsBold = False
         self.durationBeatsAlign = 'right'     # 'left' | 'center' | 'right'
         self.durationBeatsMode = 'number'     # 'number' | 'dots' | 'both'
+        # Note sopra gli accordi ({voicing:}): SongpressFrame puo' impostarli
+        self.showVoicing = True
+        self.voicingColourHex = '#C85A00'
+        self.voicingSizePct = 70
+        self.voicingBold = False
         # Icona del tempo ({tempo_s:}, {tempo_c:}...): Renderer le imposta a ogni
         # Render (dimensione in px, colore wx.Colour o None = colore originale).
         self.tempoIconSize = None
@@ -807,7 +813,7 @@ class HtmlExporter(object):
             flex-direction: column;
             font-size: small;
         }
-        .beats {
+        .beats, .voic {
             display: block;
             font-style: normal;
             line-height: 1.1;
@@ -974,7 +980,7 @@ class HtmlExporter(object):
             for line in block.boxes:
                 _line_no += 1
                 pairs = []
-                current_pair = [None, "", 0, '', '', None]  # [accordo, testo, battiti, stile, freccia, colore]
+                current_pair = [None, "", 0, '', '', None, None]  # [accordo, testo, battiti, stile, freccia, colore, note {voicing}]
 
                 for t in line.boxes:
                     if t.type == SongText.title:
@@ -1002,7 +1008,8 @@ class HtmlExporter(object):
                             self._SpanStyle(t, getattr(base_fmt, 'chord', base_fmt),
                                             is_chord=True),
                             getattr(t, 'arrow', ''),
-                            self._CssColour(getattr(t, 'color', None))]
+                            self._CssColour(getattr(t, 'color', None)),
+                            getattr(t, 'voicing', None)]
                     elif t.type == SongText.comment:
                         # {comment}, {comment_italic}, {comment_box}
                         current_pair[1] += '<span class="comment%s%s"%s>%s</span>' % (
@@ -1026,8 +1033,8 @@ class HtmlExporter(object):
                         _label_html if _line_no == _label_idx
                         else '<span class="ghost">%s</span>' % _label_html)
                 no_text = not any(re.sub(r'<[^>]*>', '', tx or '').strip()
-                                  for _c, tx, _b, _s, _a, _k in pairs)
-                for chord, text, beats, cstyle, arrow, ccol in pairs:
+                                  for _c, tx, _b, _s, _a, _k, _v in pairs)
+                for chord, text, beats, cstyle, arrow, ccol, voic in pairs:
                     chord_html = chord if chord is not None else ""
                     # Posizione della freccia (opzioni): accanto ai battiti, se
                     # l'accordo ne ha uno visibile; altrimenti accanto al nome
@@ -1046,10 +1053,15 @@ class HtmlExporter(object):
                             beats, self._ArrowHtml(arrow, sc, ccol))
                     else:
                         beats_html = self._BeatsHtml(beats) if chord else ''
-                    if beats_html:
-                        # numero/puntini sopra l'accordo, allineati alla sua larghezza
-                        chord_span = '<span class="cb">%s%s</span>' % (
-                            beats_html, chord_span)
+                    # note dell'accordo ({voicing:}) subito sopra il nome
+                    voic_html = (_Voicing.voicing_html(
+                        voic, self.voicingColourHex, self.voicingSizePct,
+                        self.voicingBold)
+                        if (voic and chord and self.showVoicing) else '')
+                    if beats_html or voic_html:
+                        # numero/puntini e note sopra l'accordo, allineati alla sua larghezza
+                        chord_span = '<span class="cb">%s%s%s</span>' % (
+                            beats_html, voic_html, chord_span)
                     if no_text:
                         # riga di soli accordi: il testo (solo spazi) tiene la
                         # distanza tra gli accordi ma non occupa altezza

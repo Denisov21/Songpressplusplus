@@ -54,6 +54,7 @@ Songpress++ uses the extended **ChordPro** format. Commands are enclosed in curl
    - [tempo_label](#tempo_label)
    - [time](#time)
    - [beats_time](#beats_time)
+   - [voicing](#voicing)
 7. [Text formatting](#7-text-formatting)
    - [textsize](#textsize)
    - [textfont](#textfont)
@@ -814,6 +815,42 @@ Duration values are shown in the preview next to the chords (if the **Show beat 
 
 ---
 
+### `voicing`
+
+**Syntax:** `{voicing: NOTES NOTES ...}`
+
+Writes the **chord notes** (inversion or voicing) **above** each chord on the immediately following line, much like `{beats_time:}` but with text instead of beats. The association is **positional**: one entry for each `[...]` chord on the line, separated by spaces. The notes of one entry are separated by `-` (or `,`) and can be written in Italian or English notation, with `#` and `b` (`DO-MI-SOL`, `RE#-FA#-LA#`, `C-E-G`).
+
+```chordpro
+{voicing: C-E-G E-G-C - G-C-E}
+[C]In the [C]middle of the [F]jour[C]ney
+```
+
+`C E G` (root position) appears above the first chord, `E G C` (first inversion) above the second, the third chord gets no text, and the fourth shows `G C E` (second inversion).
+
+- An entry made of just `-` (or `_` or `.`) means **no text** on that chord.
+- An entry in **round brackets**, `(C-E-G)`, is shown in **square brackets**, `[C E G]`, to keep the notes of neighbouring chords clearly apart. Square brackets cannot be written in the file: inside a directive they would be mistaken for chords.
+- Invalid notes are ignored; an entry left without notes is the same as `-`.
+
+**Options** (optional, written before the entries):
+
+| Option | Values | Description |
+|---|---|---|
+| `colour=` (also `color=`) | hex with or without `#` (`C85A00`) or a name (`red`) | Text colour. Without the option the default colour `#C85A00` is used |
+| `size=` | `small`, `medium`, `large` | Text size relative to the chord font: `small` 55 %, `large` 90 %. `medium` is the program default (70 % unless changed) and is not written |
+
+```chordpro
+{voicing: colour=0066CC size=small C-E-G (E-G-C) - G-C-E}
+```
+
+**Inserting from the menu:** *Insert → Chord notes / inversion {voicing:}…* opens a dialog that starts from the chords on the line and offers, for each one, the root position and the inversions (up to the 2nd inversion for triads, up to the 3rd for seventh chords). With a slash chord (`C/E`) the proposal starts from the given bass note. Major, minor, diminished, augmented, `sus2`/`sus4`, `6`, `7`, `maj7`, `m7` and `dim7` chords are recognised; extensions beyond the seventh (`9`, `11`, `13`, `add9`) add no notes. With the cursor inside an existing `{voicing:}`, the *Edit directive* command in the context menu reopens the dialog and replaces the value.
+
+**Display in the preview:** the **View → Chord notes {voicing}** item (and the matching View toolbar button) shows or hides the notes in the Songpress++ Page. The choice is remembered between sessions. It only affects the preview: the text of the song does not change. The insert button in the Insert toolbar can be hidden from *Options → Toolbar → Insert*.
+
+> The directive acts only on the next line; it has no effect on more distant lines. To assign notes to several lines, place a `{voicing:}` before each one.
+
+---
+
 ## 7. Text formatting
 
 These commands change the appearance of the sung text from the point where they appear. Values apply for the rest of the song or until a new command of the same type. Used without a value, they **restore the default**.
@@ -1372,6 +1409,7 @@ Accessible from **Format → Tempo indication** (or by clicking the indication i
 | `{tempo_label: ...}` | — | Musical | Textual tempo marking (Allegro, Andante, Lento, …) |
 | `{time: N/D}` | — | Musical | Time signature |
 | `{beats_time: CH=N ...}` | — | Musical | Beat duration of chords on the next line |
+| `{voicing: NOTES ...}` | — | Musical | Chord notes (inversion) written above the chords of the next line; `colour=` and `size=` options |
 | `{textsize: N}` | — | Text | Text font size |
 | `{textfont: ...}` | — | Text | Text font |
 | `{textcolour: ...}` | `{textcolor:}` | Text | Text colour |

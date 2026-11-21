@@ -356,7 +356,15 @@
           <help>Show or hide the beat count above chords ({beats_time:} directive)</help>
           <checkable>1</checkable>
           <checked>1</checked>
-          <bitmap>../img/beats.png</bitmap>
+          <bitmap>../img/beatsShow.png</bitmap>
+        </object>
+        <object class="wxMenuItem" name="showVoicing">
+          <label>Show: "chord notes {voicing}"</label>
+          <accel></accel>
+          <help>Show or hide the chord notes / inversion above chords ({voicing:} directive)</help>
+          <checkable>1</checkable>
+          <checked>1</checked>
+          <bitmap>../img/voicingShow.png</bitmap>
         </object>
         <object class="wxMenuItem" name="showArrows">
           <label>Show: "↑ ↓ arrows (^ and v)"</label>
@@ -372,7 +380,7 @@
           <help>Show or hide comments ({comment:}, {comment_italic:}, {comment_box:}) in the preview</help>
           <checkable>1</checkable>
           <checked>1</checked>
-          <bitmap>../img/comment.png</bitmap>
+          <bitmap>../img/commentShow.png</bitmap>
         </object>
         <object class="wxMenuItem" name="labelVerses">
           <label>_Label verses and chord</label>
@@ -472,6 +480,12 @@
           <accel>Ctrl+Shift+D</accel>
           <help>Insert ChordPro directive to set beat duration of chords (e.g. 1, 2, 4)</help>
            <bitmap>../img/beats.png</bitmap>
+        </object>
+        <object class="wxMenuItem" name="insertVoicing">
+          <label>Chord notes / inversion {voicing:}...</label>
+          <accel></accel>
+          <bitmap>../img/voicing.png</bitmap>
+          <help>Insert directive to write the chord notes (inversion) above chords, e.g. DO-MI-SOL</help>
         </object>
         <object class="separator"/>
         <object class="wxMenuItem" name="insertVerseNum">

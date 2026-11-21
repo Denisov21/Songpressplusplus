@@ -60,6 +60,7 @@ Un file ChordPro è un file di testo in cui gli **accordi** vengono inseriti dir
 | `{tempo_label:Testo}` |            | 🔧  | ⌨️   | Indicazione agogica testuale (es. `{tempo_label:Andante}`, `{tempo_label:Allegro moderato}`); visualizzata come testo accanto alle altre direttive di tempo |
 | `{time:N/M}`        |              | ✅  | ⌨️   | Indicazione di tempo (es. `{time:4/4}`, `{time:3/4}`); visualizzata con simbolo grafico. Dentro una strofa, un ritornello o una griglia vale solo per quel blocco (mostrata di lato al blocco, sotto l'etichetta) e non spezza il blocco |
 | `{beats_time: Acc=N …}` |            | 🔧  | ⌨️   | Durata in battiti degli accordi (es. `{beats_time: Do=2 Sol=1}`); visualizza numero, punti o entrambi sopra gli accordi (configurabile nelle preferenze) |
+| `{voicing: Note …}` |            | 🔧  | ⌨️   | Note dell'accordo (rivolto) scritte sopra gli accordi della riga successiva (es. `{voicing: DO-MI-SOL MI-SOL-DO}`); opzioni `colour=` e `size=` |
 | `{duration:mm:ss}`  |              | ✅  | 🖊    | Durata totale della canzone (es. `{duration:12:45}`); non visualizzata nell'anteprima né in stampa, ma riportata nelle **Statistiche brano** come «Durata» effettiva al posto della stima automatica. Commentando la riga con `#` la durata torna ad essere calcolata automaticamente. |
 | `{sorttitle:Testo}` |              | ✅  | 🖊    | Titolo alternativo usato per l'ordinamento alfabetico (metadato, non visualizzato)        |
 | `{keywords:...}`    |              | ✅  | 🖊    | Parole chiave per la ricerca (metadato, non visualizzato)                                 |
@@ -159,7 +160,7 @@ Con la casella attiva e, ad esempio, `[Am] [F] [G] [C]` nella prima riga utile, 
 | Direttiva        | Alias    | Std | Menu | Descrizione                                      |
 | ---------------- | -------- | --- | ---- | ------------------------------------------------ |
 | `{new_page}`     | `{np}`   | ✅  | ⌨️   | Interruzione di pagina esplicita per la stampa   |
-| `{column_break}` | `{colb}` | ✅  | ⌨️   | Interruzione di colonna (layout a 2 colonne)     |
+| `{column_break}` | `{colb}` | ✅  | ⌨️   | Interruzione di colonna (layout a 2 colonne); la linea e l'etichetta «interruzione di colonna» si possono nascondere in stampa con *Opzioni di stampa → Mostra interruzione di colonna* |
 
 ---
 
@@ -1132,6 +1133,40 @@ Con `rel`, la banda dei numeri **non** viene conteggiata nel passo di riga: gli 
 
 > **Attenzione:** poiché i battiti occupano lo spazio del `linespacing`, un valore di `N` più piccolo dell'altezza dei numeri può farli avvicinare molto al testo della riga superiore. Scegli `N` in modo che contenga comodamente la fascia dei battiti. Sulle righe **senza** `{beats_time}` la modalità `rel` non produce alcuna differenza.
 
+### Note e rivolto degli accordi — `{voicing:}`
+
+**Sintassi:** `{voicing: NOTE NOTE ...}`
+
+Scrive le **note dell'accordo** (rivolto o disposizione) **sopra** ciascun accordo della riga immediatamente successiva, in modo analogo a `{beats_time:}` ma con testo invece dei battiti. L'associazione è **posizionale**: una voce per ogni accordo `[...]` della riga, separate da spazi. Le note di una stessa voce si separano con `-` (o `,`) e possono essere in notazione italiana o inglese, con `#` e `b` (`DO-MI-SOL`, `RE#-FA#-LA#`, `C-E-G`).
+
+```chordpro
+{voicing: DO-MI-SOL MI-SOL-DO - SOL-DO-MI}
+[DO]Nel [DO]mezzo del [FA]cam[DO]mino
+```
+
+Sopra il primo accordo compare `DO MI SOL` (posizione fondamentale), sopra il secondo `MI SOL DO` (primo rivolto), il terzo non riceve nessuna scritta e il quarto mostra `SOL DO MI` (secondo rivolto).
+
+- Una voce formata dal solo `-` (oppure `_` o `.`) significa **nessuna scritta** su quell'accordo.
+- Una voce tra **parentesi tonde**, `(DO-MI-SOL)`, viene mostrata tra **parentesi quadre**, `[DO MI SOL]`, per separare bene le note di accordi vicini. Nel file non si possono scrivere le quadre: dentro una direttiva verrebbero scambiate per accordi.
+- Le note non valide vengono ignorate; una voce che resta senza note equivale a `-`.
+
+**Opzioni** (facoltative, si scrivono prima delle voci):
+
+| Opzione | Valori | Descrizione |
+|---|---|---|
+| `colour=` (anche `color=`) | esadecimale con o senza `#` (`C85A00`) oppure un nome (`red`) | Colore del testo. Senza l'opzione vale il colore predefinito `#C85A00` |
+| `size=` | `small`, `medium`, `large` | Dimensione del testo rispetto al font dell'accordo: `small` 55 %, `large` 90 %. `medium` è quella predefinita del programma (70 % se non modificata) e non va scritta |
+
+```chordpro
+{voicing: colour=0066CC size=small DO-MI-SOL (MI-SOL-DO) - SOL-DO-MI}
+```
+
+**Inserimento dal menu:** *Inserisci → Note e rivolto accordo {voicing:}…* apre una finestra che parte dagli accordi della riga e propone per ciascuno la posizione fondamentale e i rivolti (fino al 2° rivolto per le triadi, fino al 3° per gli accordi di settima). Con un accordo col basso (`DO/MI`) la proposta parte dal basso indicato. Sono riconosciuti accordi maggiori, minori, diminuiti, aumentati, `sus2`/`sus4`, `6`, `7`, `maj7`, `m7` e `dim7`; le estensioni oltre la settima (`9`, `11`, `13`, `add9`) non aggiungono note. Con il cursore dentro una `{voicing:}` esistente, il comando *Modifica direttiva* del menu contestuale riapre la finestra e sostituisce il valore.
+
+**Visualizzazione nell'anteprima:** la voce **Visualizza → Note accordo {voicing}** (e il corrispondente pulsante della barra Visualizza) mostra o nasconde le note nella Pagina Songpress++. La scelta viene ricordata tra una sessione e l'altra. Agisce solo sull'anteprima: il testo del brano non cambia. Il pulsante di inserimento nella barra Inserisci si può nascondere da *Opzioni → Toolbar → Inserisci*.
+
+> La direttiva agisce solo sulla riga successiva; non ha effetto su righe più distanti. Per assegnare le note a più righe, inserire una `{voicing:}` prima di ognuna.
+
 ### Direttiva immagine
 
 ![Songpress++ Inserisci immagine](./img/GUIDE/inserisciImmagine_it.png)
@@ -1370,7 +1405,7 @@ Tutte le principali direttive sono accessibili tramite il menu **Inserisci**, ch
 Le voci sono raggruppate in cinque blocchi, separati da linee:
 
 1. **Intestazione** — Titolo, Sottotitolo, Artista, Compositore, Album, Commento
-2. **Accordi** — Accordo, Accordi di intro, Diteggiatura primo accordo, Tastiera accordo, Diagramma accordo chitarra, Durata accordo
+2. **Accordi** — Accordo, Accordi di intro, Diteggiatura primo accordo, Tastiera accordo, Diagramma accordo chitarra, Durata accordo, Note e rivolto accordo
 3. **Struttura della canzone** — Strofa numerata, Strofa non numerata, Strofa con etichetta personalizzata o senza, Ritornello, Bridge, Griglia
 4. **Tempo e tonalità** — Tempo, Indicazione agogica, Indicazione del tempo, Tonalità
 5. **Immagini e simboli** — Immagine, Immagine Transposer, Simbolo musicale (Unicode)
@@ -2295,7 +2330,7 @@ Sotto, il pannello scorrevole **semplificazione accordi** contiene un cursore pe
 Contiene tre gruppi già descritti in dettaglio nei capitoli *Opzioni Pagina*, *Stampa e anteprima* e *Nessun accordo: blocchi da nascondere*:
 
 - **Pagina Songpress++** — Doppio clic porta il focus all'editor (✓), Dimensione minima pannello 370×520 (✓), Mostra indicatore pagina (✓), Ritarda aggiornamento durante la digitazione — debounce (✓), Sfondo grigio (✓).
-- **Stampa** — Aggiornamento in tempo reale dello stato duplex/colore nell'anteprima ogni 1,5 s (✓), Mantieni l'anteprima di stampa sempre in primo piano (☐), Mostra anteprima di stampa prima di stampare (✓).
+- **Stampa** — Aggiornamento in tempo reale dello stato duplex/colore nell'anteprima ogni 1,5 s (✓), Chiedi quale stampante usare quando apri le impostazioni del driver (✓), Mantieni l'anteprima di stampa sempre in primo piano (☐), Mostra anteprima di stampa prima di stampare (✓).
 - **Nessun accordo: blocchi da nascondere** — Accordi di intro, Bridge, Griglia, Indicazione di tempo `{time}`, Tempo `{tempo_*}`, Simboli musicali `{textsize:N}𝄽{textsize}` (tutti ☐).
 
 ---
@@ -2483,6 +2518,7 @@ I seguenti controlli si trovano nella scheda **Formattazione** delle preferenze 
 | ---------- | ----------- | ----------- |
 | Mostra anteprima di stampa prima di stampare | ✅ attivo | Se attivo, il comando **Stampa** apre prima l'anteprima; se disattivato, apre direttamente il dialogo di stampa del sistema |
 | Aggiornamento in tempo reale dello stato fronte/retro e colore nell'anteprima (ogni 1,5 s) | ✅ attivo | Se attivo, la barra di stato dell'anteprima interroga il driver ogni 1,5 secondi e aggiorna gli indicatori duplex, colore e orientamento in tempo reale, anche mentre il pannello del driver è aperto; se disattivato, la lettura avviene una sola volta all'apertura |
+| Chiedi quale stampante usare quando apri le impostazioni del driver | ✅ attivo | Se attivo, **Impostazioni driver…** chiede prima di quale stampante installata aprire il driver (vedi *Pulsante «Impostazioni driver» nell'anteprima*); se disattivato, apre direttamente il driver della stampante predefinita di Windows, senza chiedere |
 | Mantieni sempre in primo piano la finestra di anteprima di stampa | ☐ disattivo | Se attivo, la finestra di anteprima rimane sopra a tutte le altre finestre (`wx.STAY_ON_TOP`); se disattivato, si comporta come una finestra normale |
 
 ### Opzioni di stampa
@@ -2491,13 +2527,14 @@ Il dialogo **Opzioni di stampa** (pulsante nella barra dell'anteprima) è organi
 
 | Riquadro | Opzione | Descrizione |
 | -------- | ------- | ----------- |
-| **Pagine per foglio** | 1 pagina / 2 pagine | Quante pagine logiche stampare su un foglio fisico. Con **2 pagine** il foglio è diviso a metà (5 mm di spazio centrale, con una linea tratteggiata di separazione) e ogni metà riceve una pagina. Un brano di una sola pagina occupa la metà sinistra e lascia vuota la destra; in un brano più lungo, se l'ultimo foglio ha una sola pagina, questa viene ripetuta anche a destra |
+| **Pagine per foglio** | 1 pagina / 2 pagine | Quante pagine logiche stampare su un foglio fisico. Con **2 pagine** il foglio è diviso a metà (5 mm di spazio centrale, con una linea tratteggiata di separazione) e ogni metà riceve una pagina. Se le pagine sono dispari (o il brano è di una sola pagina) l'ultimo foglio ha la metà destra **vuota**: il testo non viene più ripetuto a destra |
+| | Posizione (Sinistra / Centrale) | Posizione orizzontale del brano nella pagina: contro il margine sinistro (predefinito) oppure centrato. Disponibile solo con **1 colonna** e **1 pagina per foglio**: negli altri casi la casella è disattivata e mostra «Centrale» in grigio; la scelta fatta in precedenza viene ricordata e riappare quando la casella torna attiva |
 | **Colonne per pagina** | 1 colonna / 2 colonne | Distribuisce il testo su una o due colonne (8 mm tra le colonne). Con 2 colonne `{column_break}` forza il passaggio alla colonna successiva |
+| | Mostra interruzione di colonna | Mostra o nasconde la linea tratteggiata tra le due colonne con l'etichetta «interruzione di colonna», in anteprima e in stampa. Disponibile solo con **2 colonne** (con 1 colonna è disattivata e la scelta viene ricordata). Predefinito: attivo. Chiave `colbreak` nella riga `print_options` |
 | **Interruzioni di pagina** | Non spezzare strofe e ritornelli tra le pagine *(evita il taglio in basso)* | Un blocco che non entra in fondo alla pagina passa per intero alla successiva invece di essere tagliato; se il brano sfora di poco si riducono prima i margini. Vedi *Cosa fa «Non spezzare strofe e ritornelli tra le pagine»?*. Predefinito: disattivo |
 | | Margine minimo per recuperare spazio (mm) | Limite sotto il quale i margini non scendono mai (0–20, predefinito 5). Attivo solo se la casella precedente è spuntata |
 | **Opzioni avanzate** | Rimuovi pagine vuote | Rimuove le pagine logiche quasi vuote dall'output di stampa |
 | | Soglia pagina vuota (%) | Percentuale massima di pagina occupata sotto cui la pagina viene rimossa (1–95, predefinito 5). Attivo solo con *Rimuovi pagine vuote* |
-| | Posizione (Sinistra / Centrale) | Posizione orizzontale del brano nella pagina: contro il margine sinistro (predefinito) oppure centrato. Disponibile solo con **1 colonna** e **1 pagina per foglio**: negli altri casi la casella è disattivata e mostra «Centrale» in grigio; la scelta fatta in precedenza viene ricordata e riappare quando la casella torna attiva |
 | **Scala** | Scala (%) | Ingrandisce o riduce l'intero contenuto stampato (50–200%, predefinito 100%) |
 | | Pulsante **100%** | Riporta la scala a 100% |
 | | Pulsante **Adatta** | Imposta la scala più alta (al massimo 100%) con cui il brano entra nelle pagine del foglio senza essere tagliato. Vedi *Cosa fa «Adatta»?* |
@@ -2527,7 +2564,7 @@ La direttiva `{new_page}` nel testo forza una nuova pagina logica durante la sta
 Le impostazioni del dialogo possono essere salvate **dentro il brano**, in una riga di commento come **prima riga** dell'editor:
 
 ```
-# {print_options: pages=1; cols=1; shrink=0; minmargin=0; blank=1; blankthr=5; scale=100; pos=1; kbd=70; paper=3; orient=1; margins=5,5,5,5}
+# {print_options: pages=1; cols=1; shrink=0; minmargin=0; blank=1; blankthr=5; scale=100; pos=1; colbreak=1; kbd=70; paper=3; orient=1; margins=5,5,5,5}
 ```
 
 La riga comincia con `#`, quindi non compare né in anteprima né in stampa. Nella sezione **Impostazioni nel brano** del dialogo, **Salva nell'editor** scrive (o aggiorna) la riga — in un'unica azione, annullabile con *Annulla* — e **Carica dall'editor** rilegge i valori nel dialogo; si applicano premendo **OK**. La riga viene letta **solo se è la prima** del brano. Formato carta, orientamento e margini non hanno controlli nel dialogo: la riga li porta con sé e vengono applicati con **OK** insieme al resto (il pulsante *Adatta* usa già quelli caricati).
@@ -2542,6 +2579,7 @@ La riga comincia con `#`, quindi non compare né in anteprima né in stampa. Nel
 | `blankthr`  | 1–95    | Soglia pagina vuota (%)                                    |
 | `scale`     | 50–200  | Scala (%)                                                  |
 | `pos`       | 0–1     | Posizione del brano: 0 = sinistra, 1 = centrale — **facoltativa** |
+| `colbreak`  | 0–1     | Mostra «interruzione di colonna» (solo con 2 colonne): 0 = nascosta, 1 = mostrata — **facoltativa** |
 | `kbd`       | 50–200  | Dimensione tastiere (%) — **facoltativa**                  |
 | `paper`     | 0–200   | Formato carta                                              |
 | `orient`    | 1–2     | Orientamento (1 = verticale, 2 = orizzontale)              |
@@ -2568,7 +2606,7 @@ La riga comincia con `#`, quindi non compare né in anteprima né in stampa. Nel
 | Chiave sconosciuta (es. la vecchia `fit`) | Avviso |
 | Chiave ripetuta | Avviso |
 | Testo dopo la `}` | Avviso |
-| Chiavi mancanti — tutte tranne le facoltative `kbd`, `pos` e `nomirror` | Avviso |
+| Chiavi mancanti — tutte tranne le facoltative `kbd`, `pos`, `colbreak` e `nomirror` | Avviso |
 | Riga `print_options` che non è la prima del brano («viene ignorata») | Avviso |
 
 ### Persistenza delle opzioni di stampa
@@ -2576,6 +2614,7 @@ La riga comincia con `#`, quindi non compare né in anteprima né in stampa. Nel
 Tutte le impostazioni del dialogo **Opzioni di stampa** e della finestra **Imposta pagina** vengono **salvate automaticamente** e ripristinate al successivo avvio di Songpress++. Il salvataggio avviene in due momenti:
 
 - **Alla conferma con OK** nel dialogo *Opzioni di stampa* (salvataggio immediato, così le impostazioni non vanno perse in caso di chiusura anomala del programma).
+- **Alla conferma con OK** in *Imposta pagina* e dopo le *Impostazioni driver*: formato carta, orientamento e margini scelti lì si ritrovano alla prossima apertura.
 - **Alla chiusura del programma**, insieme alle altre preferenze.
 
 Il ripristino avviene **all'apertura del programma**, prima che la stampa o l'anteprima siano disponibili.
@@ -2592,6 +2631,8 @@ I valori sono memorizzati nella sezione `/PageSetup` della configurazione utente
 | Orientamento             | `orientation`            | Verticale          |
 | Pagine per foglio        | `two_pages_per_sheet`    | 1 pagina           |
 | Colonne per pagina       | `columns_per_page`       | 1 colonna          |
+| Mostra interruzione di colonna | `show_column_break` | attivo             |
+| Stampante scelta in *Impostazioni driver* | `printer_name` | stampante predefinita di Windows |
 | Non spezzare strofe e ritornelli tra le pagine | `shrink_to_fit` | disattivo   |
 | Margine minimo per recuperare spazio (mm) | `min_margin_shrink` | 5 (0–20) |
 | Rimuovi pagine vuote     | `remove_blank_pages`     | disattivo          |
@@ -2603,6 +2644,8 @@ I valori sono memorizzati nella sezione `/PageSetup` della configurazione utente
 > **Eccezione — Scala (%)** — Il valore del campo **Scala** non viene **mai** salvato. Resta attivo per tutta la sessione di lavoro (utile per regolarlo con il dialogo «pinnato» osservando l'anteprima in tempo reale), ma a ogni riavvio di Songpress++ torna sempre a **100%**. Questo evita di ritrovarsi con stampe ingrandite o ridotte senza accorgersene, dopo aver usato la scala per un singolo brano. Anche eventuali valori residui salvati da versioni precedenti vengono rimossi dalla configurazione.
 
 > **Dimensione tastiere (stampa)** — Come la Scala, anche il valore **Dimensione tastiere** del dialogo non viene salvato nella configurazione: a ogni avvio la stampa usa la dimensione delle Preferenze. Per ricordarla per un brano, usa **Salva nell'editor** (chiave `kbd`).
+
+> **Stampante salvata** — La stampante scelta in *Impostazioni driver* viene ricordata e riusata per la stampa. Se al riavvio non è più installata, si torna alla stampante predefinita di Windows. Disattivando la preferenza *Chiedi quale stampante usare…* si torna sempre alla stampante predefinita.
 
 > **Opzioni rimosse** — *Riduci se eccede la pagina* e *Non replicare* non esistono più: gli eventuali valori `fit_to_page` e `no_mirror_right` rimasti nella configurazione di versioni precedenti vengono eliminati.
 
@@ -2622,7 +2665,7 @@ Senza questa opzione la pagina viene tagliata all'altezza utile del foglio, anch
 **Secondo passo** — se i margini non bastano:
 
 - con **1 colonna** non si tocca altro: il blocco che non entra va alla pagina dopo. Solo se un **singolo blocco è più alto di una pagina** i margini vanno al minimo e, se ancora non basta, il testo viene rimpicciolito (fino a metà della dimensione);
-- con **2 colonne** (dove la spezzatura è gestita dal Renderer) si portano i margini al minimo e poi si scala il contenuto quanto basta a non tagliare nulla; il fattore è calcolato per ogni segmento e si applica il più restrittivo.
+- con **2 colonne** (dove la spezzatura è gestita dal Renderer) si recuperano solo i margini, fino al minimo; il carattere **non** viene rimpicciolito da solo. Se il brano continua a non entrare, usa il pulsante **Adatta** (o la casella *Scala*) per rimpicciolire il testo.
 
 Più alto è il margine minimo, meno aggressiva è la compressione dei margini (e prima si arriva alla riduzione del testo). Il controllo del margine è disabilitato quando la casella è disattivata e si riabilita automaticamente quando la si spunta.
 
@@ -2655,7 +2698,11 @@ Il controllo è disabilitato quando la checkbox «Rimuovi pagine vuote» è disa
 
 ### Pulsante «Impostazioni driver» nell'anteprima
 
-La toolbar dell'anteprima include il pulsante **Impostazioni driver…** che apre il pannello nativo del driver di stampa (`DocumentProperties` su Windows). Da questo pannello si possono modificare tutte le impostazioni del driver: orientamento, fronte/retro, colore, numero di copie, formato carta e qualsiasi opzione specifica del modello (es. qualità di stampa, vassoio carta).
+La toolbar dell'anteprima include il pulsante **Impostazioni driver…** che apre il pannello nativo del driver di stampa (`DocumentProperties` su Windows). Da questo pannello si possono modificare tutte le impostazioni del driver: orientamento, fronte/retro, colore, numero di copie, formato carta e qualsiasi opzione specifica del modello (es. qualità di stampa, vassoio carta). Il pannello si apre già sull'**orientamento e sul formato carta** in uso nel programma (scelti in *Imposta pagina*), non su quelli di default del driver.
+
+#### Scelta della stampante
+
+Se è attiva la preferenza **Chiedi quale stampante usare quando apri le impostazioni del driver** (predefinito) e sul computer sono installate più stampanti, un elenco chiede **di quale stampante aprire il driver**; quella in uso è già selezionata. È il modo per raggiungere il pannello completo di una stampante fisica quando la stampante predefinita di Windows è, ad esempio, *Microsoft Print to PDF* (il cui pannello ha solo l'orientamento). La scelta è **ricordata** e usata anche per la stampa. Con la preferenza disattivata il pulsante apre direttamente il driver della stampante predefinita di Windows. L'elenco richiede `pywin32`; senza, il pulsante apre la stampante predefinita.
 
 #### Come funziona internamente
 
@@ -2680,7 +2727,7 @@ Su piattaforme diverse da Windows, o se entrambi i tentativi precedenti fallisco
 
 #### Propagazione delle modifiche
 
-Quando l'utente conferma con OK, Songpress++ propaga automaticamente in `wx.PrintData` i campi che wx espone (orientamento, duplex, colore, copie, formato carta) e aggiorna la barra di stato dell'anteprima. Se l'orientamento è cambiato, l'anteprima viene ricaricata automaticamente per mostrare il foglio nel verso corretto.
+Quando l'utente conferma con OK, Songpress++ propaga automaticamente in `wx.PrintData` i campi che wx espone (orientamento, duplex, colore, copie, formato carta), li **salva** nella configurazione e aggiorna la barra di stato dell'anteprima. Se l'orientamento è cambiato, l'anteprima viene ricaricata automaticamente per mostrare il foglio nel verso corretto.
 
 > **Nota** — Il pulsante **Impostazioni driver…** è disponibile solo nell'anteprima di stampa, non nel menu principale.
 
@@ -2693,11 +2740,11 @@ La barra di stato dell'anteprima di stampa mostra, oltre al numero di pagina, qu
 | **Fronte/retro** | `Fronte/retro: disattivato (solo fronte)` · `ATTIVO — rilegatura lato lungo` · `ATTIVO — rilegatura lato corto` |
 | **Colore** | `Colore: stampa a colori` · `Colore: bianco e nero` |
 | **Ambito di stampa** | `Stampa tutto il documento` (verde) · `Stampa solo la selezione` (ambra) |
-| **Orientamento** | Icona foglio verticale (ritratto) o orizzontale (landscape) |
+| **Orientamento** | Icona vettoriale 16×16: foglio **verticale rosso** (ritratto) oppure foglio **orizzontale azzurro** (landscape). Segue l'orientamento con cui si stampa davvero (quello di *Imposta pagina*) |
 
 **Come funziona il rilevamento (Windows)**
 
-Su Windows fronte/retro, colore e orientamento si leggono dal driver nativo, con due fonti in cascata: la seconda è usata solo se la prima non ha prodotto un risultato. Su macOS e Linux viene usato direttamente il valore restituito da `wx.PrintData`.
+Su Windows fronte/retro e colore si leggono dal driver nativo, con due fonti in cascata: la seconda è usata solo se la prima non ha prodotto un risultato. L'**orientamento** mostrato è sempre quello di `wx.PrintData`, lo stesso usato per impaginare e stampare (il DEVMODE della stampante resta quello di default del driver e non segue *Imposta pagina*). Su macOS e Linux viene usato direttamente il valore restituito da `wx.PrintData`.
 
 | Fonte | API | Quando viene usata |
 | ----- | --- | ------------------ |
@@ -2708,7 +2755,7 @@ Su Windows fronte/retro, colore e orientamento si leggono dal driver nativo, con
 | ----- | ------ |
 | `DEVMODE.dmDuplex` | `1` = solo fronte · `2` = fronte/retro lato lungo · `3` = fronte/retro lato corto |
 | `DEVMODE.dmColor` | `1` = bianco e nero (`DMCOLOR_MONOCHROME`) · `2` = colore (`DMCOLOR_COLOR`) |
-| `DEVMODE.dmOrientation` | `1` = verticale · `2` = orizzontale |
+| `DEVMODE.dmOrientation` | `1` = verticale · `2` = orizzontale (usato solo per aprire il pannello del driver, non per l'icona) |
 
 Con **Aggiornamento in tempo reale** attivo (vedi *Preferenze di stampa*) gli indicatori vengono riletti ogni 1,5 secondi; altrimenti la lettura avviene una sola volta all'apertura e dopo la chiusura delle *Impostazioni driver*.
 

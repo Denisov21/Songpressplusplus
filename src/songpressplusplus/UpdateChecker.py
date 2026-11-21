@@ -8,8 +8,9 @@
 ##############################################################
 """Controlla se su GitHub e' stata pubblicata una versione piu' recente.
 
-Mostra solo un messaggio di avviso (con il pulsante per aprire la pagina
-della release): non scarica ne' installa nulla.
+Mostra una finestra di avviso con le modifiche della nuova versione (le note
+della release) e i pulsanti per scaricare il file o aprire la pagina della
+release: non scarica ne' installa nulla da solo.
 
 La parte di logica (parse_version, compare_versions, fetch_latest_version) non
 dipende da wx e si puo' provare da sola; wx serve solo a check_for_updates(),
@@ -28,6 +29,7 @@ REPO_URL = u"https://github.com/Denisov21/Songpressplusplus"
 RELEASES_API = u"https://api.github.com/repos/Denisov21/Songpressplusplus/releases/latest"
 TAGS_API = u"https://api.github.com/repos/Denisov21/Songpressplusplus/tags"
 TIMEOUT = 10  # secondi
+MAX_NOTES_CHARS = 6000  # le note piu' lunghe vengono accorciate
 
 # Esiti di compare_versions()
 NEWER_AVAILABLE = 'newer_available'   # su GitHub c'e' una versione piu' recente
@@ -122,6 +124,26 @@ def pick_asset(assets, system=None, is_64bit=None):
     return None
 
 
+def clean_release_notes(body):
+    """Rende leggibile come testo semplice il corpo (Markdown) di una release:
+    toglie i simboli dei titoli (#) e del grassetto (**), trasforma i punti
+    elenco in '•', elimina le righe vuote in eccesso e accorcia i testi molto
+    lunghi. Ritorna u'' se non ci sono note."""
+    if not body:
+        return u""
+    text = str(body).replace(u"\r\n", u"\n").replace(u"\r", u"\n")
+    lines = []
+    for line in text.split(u"\n"):
+        line = re.sub(r'^\s{0,3}#{1,6}\s*', u"", line)         # titoli
+        line = re.sub(r'^(\s*)[-*+]\s+', u"\\1\u2022 ", line)   # elenchi
+        line = line.replace(u"**", u"").replace(u"__", u"")
+        lines.append(line.rstrip())
+    text = re.sub(r'\n{3,}', u"\n\n", u"\n".join(lines)).strip()
+    if len(text) > MAX_NOTES_CHARS:
+        text = text[:MAX_NOTES_CHARS].rstrip() + u"\n\u2026"
+    return text
+
+
 def _get_json(url):
     req = urllib.request.Request(url, headers={
         'User-Agent': 'Songpress++ update check',
@@ -130,17 +152,19 @@ def _get_json(url):
         return json.loads(r.read().decode('utf-8'))
 
 
-def fetch_latest_version():
-    """Restituisce (tag, url_pagina, assets) dell'ultima versione pubblicata;
-    `assets` e' la lista dei file allegati alla release ([{'name', 'url'}]).
-    Usa l'ultima release; se il repository non ne ha (404) ripiega sul tag
-    con il numero piu' alto (senza file). Solleva un'eccezione se la rete
-    non risponde."""
+def fetch_latest_release():
+    """Restituisce (tag, url_pagina, assets, note) dell'ultima versione
+    pubblicata; `assets` e' la lista dei file allegati alla release
+    ([{'name', 'url'}]) e `note` il testo delle modifiche (stringa vuota se
+    manca). Usa l'ultima release; se il repository non ne ha (404) ripiega sul
+    tag con il numero piu' alto (senza file e senza note). Solleva un'eccezione
+    se la rete non risponde."""
     try:
         d = _get_json(RELEASES_API)
         assets = [{'name': a.get('name', ''), 'url': a.get('browser_download_url', '')}
                   for a in d.get('assets', []) if a.get('name')]
-        return d['tag_name'], d.get('html_url') or REPO_URL, assets
+        notes = clean_release_notes(d.get('body'))
+        return d['tag_name'], d.get('html_url') or REPO_URL, assets, notes
     except Exception as e:
         if getattr(e, 'code', None) != 404:
             raise
@@ -151,13 +175,20 @@ def fetch_latest_version():
             best = (pv, t['name'])
     if best is None:
         raise ValueError("no versions found")
-    return best[1], REPO_URL, []
+    return best[1], REPO_URL, [], u""
+
+
+def fetch_latest_version():
+    """Come fetch_latest_release(), ma senza le note: (tag, url_pagina,
+    assets). Resta per compatibilita' con il codice che la usava gia'."""
+    tag, url, assets, _notes = fetch_latest_release()
+    return tag, url, assets
 
 
 def get_update_url(installed, result):
     """Indirizzo della pagina da aprire se c'e' una versione piu' recente,
     altrimenti None. `result` e' lo stesso di build_message()."""
-    ok, info, url, _assets = result
+    ok, info, url, _assets = result[:4]
     if ok and compare_versions(installed, info) == NEWER_AVAILABLE:
         return url or REPO_URL
     return None
@@ -167,12 +198,22 @@ def get_download_url(installed, result):
     """Indirizzo diretto del file adatto a questo computer (installer .exe
     o pacchetto .deb) se c'e' una versione piu' recente e la release ha il
     file giusto, altrimenti None."""
-    ok, info, _url, assets = result
+    ok, info, _url, assets = result[:4]
     if ok and compare_versions(installed, info) == NEWER_AVAILABLE:
         asset = pick_asset(assets or [])
         if asset and asset.get('url'):
             return asset['url']
     return None
+
+
+def get_release_notes(installed, result):
+    """Note (modifiche) della nuova versione se ce n'e' una piu' recente e la
+    release ne ha, altrimenti stringa vuota. `result` ha come quinto elemento
+    le note (opzionale)."""
+    ok, info = result[0], result[1]
+    if ok and compare_versions(installed, info) == NEWER_AVAILABLE and len(result) > 4:
+        return result[4] or u""
+    return u""
 
 
 # ----------------------------------------------------------------------
@@ -181,8 +222,10 @@ def get_download_url(installed, result):
 
 def build_message(installed, result):
     """Costruisce (testo, icona_è_warning) per il messaggio da mostrare.
-    `result` e' (True, tag, url, assets) oppure (False, errore, None, None)."""
-    ok, info, url, assets = result
+    `result` e' (True, tag, url, assets[, note]) oppure
+    (False, errore, None, None[, '']). Le note non fanno parte del testo:
+    le mostra la finestra a parte."""
+    ok, info, url, assets = result[:4]
     shown = version_with_architecture(installed)
     if not ok:
         return (_(u"Could not check for updates.\nCheck your Internet connection and try again.")
@@ -205,11 +248,60 @@ def build_message(installed, result):
         cur=shown, new=info, url=url), False
 
 
+def _show_update_dialog(parent, title, text, notes, can_download):
+    """Finestra di aggiornamento: il testo, l'elenco delle modifiche (se la
+    release ne ha) in una casella scorrevole di sola lettura e i pulsanti.
+    Ritorna wx.ID_YES (Scarica), wx.ID_NO (Apri la pagina) oppure
+    wx.ID_CANCEL (Chiudi). Senza file adatto non c'e' il pulsante Scarica:
+    in quel caso Apri la pagina ritorna wx.ID_YES."""
+    import wx
+
+    dlg = wx.Dialog(parent, title=title,
+                    style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+    sizer = wx.BoxSizer(wx.VERTICAL)
+
+    sizer.Add(wx.StaticText(dlg, label=text), 0, wx.ALL, 12)
+
+    if notes:
+        sizer.Add(wx.StaticText(dlg, label=_(u"What's new:")), 0,
+                  wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        box = wx.TextCtrl(dlg, value=notes, style=wx.TE_MULTILINE | wx.TE_READONLY)
+        box.SetMinSize((480, 200))
+        sizer.Add(box, 1, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+
+    buttons = wx.BoxSizer(wx.HORIZONTAL)
+    first = None
+
+    def add_button(button_id, label):
+        btn = wx.Button(dlg, button_id, label)
+        btn.Bind(wx.EVT_BUTTON, lambda evt, i=button_id: dlg.EndModal(i))
+        buttons.Add(btn, 0, wx.LEFT, 8)
+        return btn
+
+    if can_download:
+        first = add_button(wx.ID_YES, _(u"Download"))
+        add_button(wx.ID_NO, _(u"Open the page"))
+    else:
+        first = add_button(wx.ID_YES, _(u"Open the page"))
+    add_button(wx.ID_CANCEL, _(u"Close"))
+    first.SetDefault()
+    dlg.SetEscapeId(wx.ID_CANCEL)
+
+    sizer.Add(buttons, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+    dlg.SetSizerAndFit(sizer)
+    dlg.CentreOnParent()
+    try:
+        return dlg.ShowModal()
+    finally:
+        dlg.Destroy()
+
+
 def check_for_updates(parent, installed_version, status_bar=None):
     """Avvia il controllo in un thread (l'interfaccia non si blocca) e al
     termine mostra un solo messaggio di avviso. Se c'e' una versione piu'
-    recente il messaggio ha il pulsante «Apri la pagina», che apre la pagina
-    della release nel browser."""
+    recente la finestra elenca le modifiche e ha i pulsanti «Scarica» (se c'e'
+    il file giusto per questo computer) e «Apri la pagina», che aprono il file
+    o la pagina della release nel browser."""
     import wx
 
     def show(result):
@@ -223,29 +315,15 @@ def check_for_updates(parent, installed_version, status_bar=None):
         page_url = get_update_url(installed_version, result)
         if page_url:
             file_url = get_download_url(installed_version, result)
+            notes = get_release_notes(installed_version, result)
+            answer = _show_update_dialog(parent, title, text, notes, bool(file_url))
             if file_url:
-                # Tre pulsanti: Scarica (Si') / Apri la pagina (No) / Chiudi (Annulla)
-                dlg = wx.MessageDialog(parent, text, title,
-                                       wx.YES_NO | wx.CANCEL | wx.YES_DEFAULT | wx.ICON_INFORMATION)
-                try:
-                    dlg.SetYesNoCancelLabels(_(u"Download"), _(u"Open the page"), _(u"Close"))
-                except Exception:
-                    pass
                 targets = {wx.ID_YES: file_url, wx.ID_NO: page_url}
             else:
-                dlg = wx.MessageDialog(parent, text, title,
-                                       wx.YES_NO | wx.YES_DEFAULT | wx.ICON_INFORMATION)
-                try:
-                    dlg.SetYesNoLabels(_(u"Open the page"), _(u"Close"))
-                except Exception:
-                    pass
                 targets = {wx.ID_YES: page_url}
-            try:
-                target = targets.get(dlg.ShowModal())
-                if target:
-                    webbrowser.open(target)
-            finally:
-                dlg.Destroy()
+            target = targets.get(answer)
+            if target:
+                webbrowser.open(target)
             return
         wx.MessageBox(text, title,
                       wx.OK | (wx.ICON_WARNING if warning else wx.ICON_INFORMATION),
@@ -253,10 +331,10 @@ def check_for_updates(parent, installed_version, status_bar=None):
 
     def worker():
         try:
-            tag, url, assets = fetch_latest_version()
-            result = (True, tag, url, assets)
+            tag, url, assets, notes = fetch_latest_release()
+            result = (True, tag, url, assets, notes)
         except Exception as e:
-            result = (False, str(e), None, None)
+            result = (False, str(e), None, None, u"")
         wx.CallAfter(show, result)
 
     if status_bar:

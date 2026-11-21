@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Songpress++ ChordProDirectiveHelp\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-17 00:00+0000\n"
-"PO-Revision-Date: 2026-11-17 00:00+0000\n"
+"PO-Revision-Date: 2026-11-20 00:00+0000\n"
 "Last-Translator: Denis\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -630,6 +630,86 @@ msgstr "Segno di interruzione di colonna nascosto."
 #: ChordProDirectiveHelp.py
 msgid "Column break marker shown."
 msgstr "Segno di interruzione di colonna mostrato."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the lyrics font."
+msgstr "Tag di chiusura: ripristina il carattere del testo."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the lyrics size."
+msgstr "Tag di chiusura: ripristina la dimensione del testo."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the lyrics colour."
+msgstr "Tag di chiusura: ripristina il colore del testo."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the chords font."
+msgstr "Tag di chiusura: ripristina il carattere degli accordi."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the chords size."
+msgstr "Tag di chiusura: ripristina la dimensione degli accordi."
+
+#: ChordProDirectiveHelp.py
+msgid "Closing tag: resets the chords colour."
+msgstr "Tag di chiusura: ripristina il colore degli accordi."
+
+#: ChordProDirectiveHelp.py
+msgid "Notes of each chord on the line below (inversion), written above the chords in small text. One entry per chord; '-' = no label; (Do-Mi-Sol) = shown in brackets."
+msgstr "Note di ogni accordo della riga sotto (rivolto), scritte sopra gli accordi in piccolo. Una voce per accordo; '-' = nessuna scritta; (Do-Mi-Sol) = mostrate tra parentesi."
+
+#: ChordProDirectiveHelp.py
+msgid "Colour of the notes: RRGGBB (e.g. colour=C85A00) or a name (e.g. red)."
+msgstr "Colore delle note: RRGGBB (es. colour=C85A00) oppure un nome (es. red)."
+
+#: ChordProDirectiveHelp.py
+msgid "Size of the notes: small, medium (default) or large."
+msgstr "Dimensione delle note: small (piccole), medium (medie, predefinita) o large (grandi)."
+
+#: ChordProDirectiveHelp.py
+msgid "Small notes (55% of the chord size)."
+msgstr "Note piccole (55% della dimensione dell'accordo)."
+
+#: ChordProDirectiveHelp.py
+msgid "Medium notes (default)."
+msgstr "Note medie (predefinito)."
+
+#: ChordProDirectiveHelp.py
+msgid "Large notes (90% of the chord size)."
+msgstr "Note grandi (90% della dimensione dell'accordo)."
+
+#: ChordProDirectiveHelp.py
+msgid "Red notes."
+msgstr "Note di colore rosso."
+
+#: ChordProDirectiveHelp.py
+msgid "Orange notes."
+msgstr "Note di colore arancione."
+
+#: ChordProDirectiveHelp.py
+msgid "Green notes."
+msgstr "Note di colore verde."
+
+#: ChordProDirectiveHelp.py
+msgid "Blue notes."
+msgstr "Note di colore blu."
+
+#: ChordProDirectiveHelp.py
+msgid "Purple notes."
+msgstr "Note di colore viola."
+
+#: ChordProDirectiveHelp.py
+msgid "Brown notes."
+msgstr "Note di colore marrone."
+
+#: ChordProDirectiveHelp.py
+msgid "Gray notes."
+msgstr "Note di colore grigio."
+
+#: ChordProDirectiveHelp.py
+msgid "Black notes."
+msgstr "Note di colore nero."
 
 msgid "Directive hover help"
 msgstr "Guida al passaggio del mouse"

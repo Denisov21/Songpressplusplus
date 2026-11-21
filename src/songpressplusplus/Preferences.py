@@ -1085,6 +1085,7 @@ class Preferences(object):
         self.tbv_pageBreakLines   = _rb('tbv_pageBreakLines')
         self.tbv_columnBreakLines = _rb('tbv_columnBreakLines')
         self.tbv_durationBeats    = _rb('tbv_durationBeats')
+        self.tbv_voicing          = _rb('tbv_voicing')
         self.tbv_arrows           = _rb('tbv_arrows')
         self.tbv_comments         = _rb('tbv_comments')
         # Insert toolbar
@@ -1111,6 +1112,7 @@ class Preferences(object):
         self.tb_insertTime          = _rb('tb_insertTime')
         self.tb_insertKey           = _rb('tb_insertKey')
         self.tb_insertDuration      = _rb('tb_insertDuration')
+        self.tb_insertVoicing       = _rb('tb_insertVoicing')
         self.tb_insertTaste         = _rb('tb_insertTaste')
         self.tb_insertFingering     = _rb('tb_insertFingering')
         self.tb_insertDefine        = _rb('tb_insertDefine')
@@ -1136,7 +1138,7 @@ class Preferences(object):
         # View toolbar
         _w('tbv_preview'); _w('tbv_labelVerses'); _w('tbv_hoverHelp')
         _w('tbv_pageBreakLines'); _w('tbv_columnBreakLines')
-        _w('tbv_durationBeats');  _w('tbv_arrows');  _w('tbv_comments')
+        _w('tbv_durationBeats');  _w('tbv_voicing');  _w('tbv_arrows');  _w('tbv_comments')
         # Insert toolbar
         _w('tb_title');             _w('tb_subtitle')
         _w('tb_artist');            _w('tb_composer');          _w('tb_album');             _w('tb_copyright')
@@ -1148,7 +1150,7 @@ class Preferences(object):
         _w('tb_insertBridge');      _w('tb_insertGrid')
         _w('tb_insertTempo');       _w('tb_insertTempoLabel')
         _w('tb_insertTime');        _w('tb_insertKey')
-        _w('tb_insertDuration')
+        _w('tb_insertDuration');    _w('tb_insertVoicing')
         _w('tb_insertTaste');       _w('tb_insertFingering')
         _w('tb_insertDefine')
         _w('tb_insertImage');       _w('tb_insertTransposerImage')

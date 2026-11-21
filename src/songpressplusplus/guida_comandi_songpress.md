@@ -54,6 +54,7 @@ Songpress++ utilizza il formato **ChordPro** esteso. I comandi sono racchiusi tr
    - [tempo_label](#tempo_label)
    - [time](#time)
    - [beats_time](#beats_time)
+   - [voicing](#voicing)
 7. [Formattazione del testo](#7-formattazione-del-testo)
    - [textsize](#textsize)
    - [textfont](#textfont)
@@ -814,6 +815,42 @@ I valori di durata vengono mostrati nell'anteprima accanto agli accordi (se l'op
 
 ---
 
+### `voicing`
+
+**Sintassi:** `{voicing: NOTE NOTE ...}`
+
+Scrive le **note dell'accordo** (rivolto o disposizione) **sopra** ciascun accordo della riga immediatamente successiva, in modo analogo a `{beats_time:}` ma con testo invece dei battiti. L'associazione è **posizionale**: una voce per ogni accordo `[...]` della riga, separate da spazi. Le note di una stessa voce si separano con `-` (o `,`) e possono essere in notazione italiana o inglese, con `#` e `b` (`DO-MI-SOL`, `RE#-FA#-LA#`, `C-E-G`).
+
+```chordpro
+{voicing: DO-MI-SOL MI-SOL-DO - SOL-DO-MI}
+[DO]Nel [DO]mezzo del [FA]cam[DO]mino
+```
+
+Sopra il primo accordo compare `DO MI SOL` (posizione fondamentale), sopra il secondo `MI SOL DO` (primo rivolto), il terzo non riceve nessuna scritta e il quarto mostra `SOL DO MI` (secondo rivolto).
+
+- Una voce formata dal solo `-` (oppure `_` o `.`) significa **nessuna scritta** su quell'accordo.
+- Una voce tra **parentesi tonde**, `(DO-MI-SOL)`, viene mostrata tra **parentesi quadre**, `[DO MI SOL]`, per separare bene le note di accordi vicini. Nel file non si possono scrivere le quadre: dentro una direttiva verrebbero scambiate per accordi.
+- Le note non valide vengono ignorate; una voce che resta senza note equivale a `-`.
+
+**Opzioni** (facoltative, si scrivono prima delle voci):
+
+| Opzione | Valori | Descrizione |
+|---|---|---|
+| `colour=` (anche `color=`) | esadecimale con o senza `#` (`C85A00`) oppure un nome (`red`) | Colore del testo. Senza l'opzione vale il colore predefinito `#C85A00` |
+| `size=` | `small`, `medium`, `large` | Dimensione del testo rispetto al font dell'accordo: `small` 55 %, `large` 90 %. `medium` è quella predefinita del programma (70 % se non modificata) e non va scritta |
+
+```chordpro
+{voicing: colour=0066CC size=small DO-MI-SOL (MI-SOL-DO) - SOL-DO-MI}
+```
+
+**Inserimento dal menu:** *Inserisci → Note e rivolto accordo {voicing:}…* apre una finestra che parte dagli accordi della riga e propone per ciascuno la posizione fondamentale e i rivolti (fino al 2° rivolto per le triadi, fino al 3° per gli accordi di settima). Con un accordo col basso (`DO/MI`) la proposta parte dal basso indicato. Sono riconosciuti accordi maggiori, minori, diminuiti, aumentati, `sus2`/`sus4`, `6`, `7`, `maj7`, `m7` e `dim7`; le estensioni oltre la settima (`9`, `11`, `13`, `add9`) non aggiungono note. Con il cursore dentro una `{voicing:}` esistente, il comando *Modifica direttiva* del menu contestuale riapre la finestra e sostituisce il valore.
+
+**Visualizzazione nell'anteprima:** la voce **Visualizza → Note accordo {voicing}** (e il corrispondente pulsante della barra Visualizza) mostra o nasconde le note nella Pagina Songpress++. La scelta viene ricordata tra una sessione e l'altra. Agisce solo sull'anteprima: il testo del brano non cambia. Il pulsante di inserimento nella barra Inserisci si può nascondere da *Opzioni → Toolbar → Inserisci*.
+
+> La direttiva agisce solo sulla riga successiva; non ha effetto su righe più distanti. Per assegnare le note a più righe, inserire una `{voicing:}` prima di ognuna.
+
+---
+
 ## 7. Formattazione del testo
 
 Questi comandi modificano l'aspetto del testo cantato a partire dal punto in cui compaiono. I valori si applicano per il resto della canzone o fino a un nuovo comando dello stesso tipo. Usati senza valore, **ripristinano il valore predefinito**.
@@ -1371,6 +1408,7 @@ Accessibile da **Formato → Indicazione di tempo** (o clic sull'indicazione nel
 | `{tempo_label: ...}` | — | Musicale | Indicazione agogica testuale (Allegro, Andante, Lento, …) |
 | `{time: N/D}` | — | Musicale | Metro (indicazione di misura) |
 | `{beats_time: ACC=N ...}` | — | Musicale | Durata in battiti degli accordi della riga successiva |
+| `{voicing: NOTE ...}` | — | Musicale | Note (rivolto) scritte sopra gli accordi della riga successiva; opzioni `colour=` e `size=` |
 | `{textsize: N}` | — | Testo | Dimensione font testo |
 | `{textfont: ...}` | — | Testo | Font del testo |
 | `{textcolour: ...}` | `{textcolor:}` | Testo | Colore del testo |

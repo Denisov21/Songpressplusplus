@@ -52,6 +52,10 @@ _HELP = {
     'beats_time': ("Duration in beats of each chord on the line below, as "
                    "Chord=beats. Shown above the chords in the preview.",
                    "{beats_time: @C@=4 @G@=2 @Am@=2 @F@=4}"),
+    'voicing':    ("Notes of each chord on the line below (inversion), written "
+                   "above the chords in small text. One entry per chord; '-' = no "
+                   "label; (Do-Mi-Sol) = shown in brackets.",
+                   "{voicing: @C@-@E@-@G@ @E@-@G@-@C@}"),
     'keywords':   ("Keywords for searching.", ""),
     'topic':      ("Topic of the song.", ""),
     'collection': ("Collection or songbook the song belongs to.", ""),
@@ -190,6 +194,19 @@ _VALUE_HELP = {
 }
 
 
+# Closing tags: the same directive written WITHOUT a value (e.g. "{textsize}")
+# restores the default, so it ends the effect of the previous one: the hover
+# text must say "up to here", not "from here on".
+_CLOSE_HELP = {
+    'textfont':    "Closing tag: resets the lyrics font.",
+    'textsize':    "Closing tag: resets the lyrics size.",
+    'textcolour':  "Closing tag: resets the lyrics colour.",
+    'chordfont':   "Closing tag: resets the chords font.",
+    'chordsize':   "Closing tag: resets the chords size.",
+    'chordcolour': "Closing tag: resets the chords colour.",
+}
+
+
 # Directive-specific option help. When a directive is listed here ONLY its own
 # table is used (the generic _OPTION_HELP / _VALUE_HELP are not consulted):
 # the same name can mean different things, e.g. 'scale' is a percentage for
@@ -216,6 +233,12 @@ _DIRECTIVE_OPTION_HELP = {
         'orient':    "Orientation: 1 = portrait, 2 = landscape.",
         'margins':   "Page margins in mm: top, bottom, left, right (0-100 each).",
     },
+
+    'voicing': {
+        'colour': "Colour of the notes: RRGGBB (e.g. colour=C85A00) or a name (e.g. red).",
+        'color':  "Colour of the notes: RRGGBB (e.g. colour=C85A00) or a name (e.g. red).",
+        'size':   "Size of the notes: small, medium (default) or large.",
+    },
 }
 
 # {fingering:} numeric keys (1=DO 3=MI ...) are handled in get_option_help;
@@ -226,6 +249,21 @@ _FINGER_HELP = ("Finger number = note. 0=NOTE draws only a dot "
                 "(the key is not coloured).")
 
 _DIRECTIVE_VALUE_HELP = {
+    'voicing': {
+        'colour': {
+                   'red': "Red notes.",
+                   'orange': "Orange notes.",
+                   'green': "Green notes.",
+                   'blue': "Blue notes.",
+                   'purple': "Purple notes.",
+                   'brown': "Brown notes.",
+                   'gray': "Gray notes.",
+                   'black': "Black notes.",
+        },
+        'size': {'small': "Small notes (55% of the chord size).",
+                 'medium': "Medium notes (default).",
+                 'large': "Large notes (90% of the chord size)."},
+    },
     'print_options': {
         'pages':    {'1': "One page per sheet.", '2': "Two pages per sheet."},
         'cols':     {'1': "One column per page.", '2': "Two columns per page."},
@@ -319,6 +357,15 @@ def get_directive_help(name):
     return text
 
 
+def get_directive_help_for(name, args):
+    """Like get_directive_help, but *args* is the text written after the name.
+    A directive of _CLOSE_HELP with no value is a closing tag."""
+    key = _canon(name)
+    if key in _CLOSE_HELP and not (args or '').strip(' \t:'):
+        return wx.GetTranslation(_CLOSE_HELP[key])
+    return get_directive_help(name)
+
+
 # ── Help for the term under the mouse pointer ────────────────────────────────
 # A directive is written "{name: arg arg key=value}" (print_options uses
 # "key=value; key=value"). The text of the line is examined, not the editor.
@@ -353,8 +400,9 @@ def find_help_at(line, col):
             return None
         name = nm.group(1)
         name_start, name_end = base + nm.start(1), base + nm.end(1)
+        rest = inner[nm.end():]                 # text after the name
         if col < name_end:                      # '{', spaces or the name itself
-            text = get_directive_help(name)
+            text = get_directive_help_for(name, rest)
             return (text, name_start, name_end) if text else None
         args_off = base + nm.end()
         for tm in _TOKEN_RE.finditer(inner[nm.end():]):
@@ -364,7 +412,7 @@ def find_help_at(line, col):
             tok = tm.group(0)
             if tok.startswith(':'):             # "{name:arg ..." separator
                 if col == ts:                   # the ':' itself -> the directive
-                    text = get_directive_help(name)
+                    text = get_directive_help_for(name, rest)
                     return (text, name_start, name_end) if text else None
                 tok, ts = tok[1:], ts + 1
             if '=' in tok:

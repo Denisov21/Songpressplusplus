@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: songpress\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-11-07 12:00+0100\n"
+"PO-Revision-Date: 2026-11-18 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -91,3 +91,19 @@ msgid ""
 msgstr ""
 "File da scaricare per il tuo sistema:\n"
 "{file}"
+
+#: UpdateChecker.py
+msgid "What's new:"
+msgstr "Novità:"
+
+#: UpdateChecker.py
+msgid "Download"
+msgstr "Scarica"
+
+#: UpdateChecker.py
+msgid "Open the page"
+msgstr "Apri la pagina"
+
+#: UpdateChecker.py
+msgid "Close"
+msgstr "Chiudi"

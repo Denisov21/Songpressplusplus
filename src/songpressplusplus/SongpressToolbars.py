@@ -723,6 +723,7 @@ class SongpressToolbarsMixin:
         ('insertTime',                        _(u'Time signature {time:}...'),                            'tb_insertTime'),
         ('insertKey',                         _(u'Key {key:}'),                                           'tb_insertKey'),
         ('insertDuration',                    _(u'Duration {beats_time:}...'),                            'tb_insertDuration'),
+        ('insertVoicing',                     _(u'Chord notes / inversion {voicing:}...'),                'tb_insertVoicing'),
         ('insertTaste',                       _(u'Chord keyboard {taste:}...'),                           'tb_insertTaste'),
         ('insertFingering',                   _(u'First chord fingering {fingering:}...'),                'tb_insertFingering'),
         ('insertDefine',                      _(u'Guitar chord diagram {define:}...'),                    'tb_insertDefine'),
@@ -734,7 +735,7 @@ class SongpressToolbarsMixin:
     # Separatori: dopo quale xrc_name inserire un separatore
     _INSERT_TOOLBAR_SEPARATORS_AFTER = {
         'comment', 'insertColumnBreak', 'insertGrid',
-        'insertDuration', 'insertDefine',
+        'insertVoicing', 'insertDefine',
     }
 
     def _ApplyInsertToolBarVisibility(self):
@@ -813,6 +814,7 @@ class SongpressToolbarsMixin:
             'insertTime':                        'img/time.png',
             'insertKey':                         'img/key.png',
             'insertDuration':                    'img/beats.png',
+            'insertVoicing':                     'img/voicing.png',
             'insertTaste':                       'img/taste.png',
             'insertFingering':                   'img/taste2.png',
             'insertDefine':                      'img/guitar.png',
@@ -843,6 +845,7 @@ class SongpressToolbarsMixin:
             'insertTime':                        _(u"Insert a {time:} command"),
             'insertKey':                         _(u"Insert a {key:} command"),
             'insertDuration':                    _(u"Insert a {beats_time:} command"),
+            'insertVoicing':                     _(u"Insert a {voicing:} command"),
             'insertTaste':                       _(u"Insert a chord keyboard {taste:}"),
             'insertFingering':                   _(u"Insert a {fingering:} command"),
             'insertDefine':                      _(u"Insert a {define:} command"),
@@ -873,6 +876,7 @@ class SongpressToolbarsMixin:
         ('showPageBreakLines',   _(u'Page break lines'),   'tbv_pageBreakLines'),
         ('showColumnBreakLines', _(u'Column break lines'), 'tbv_columnBreakLines'),
         ('showDurationBeats',    _(u'Chord duration'),     'tbv_durationBeats'),
+        ('showVoicing',          _(u'Chord notes'),        'tbv_voicing'),
         ('showArrows',           _(u'Show: arrows'),       'tbv_arrows'),
         ('showComments',         _(u'Comments'),           'tbv_comments'),
     ]
@@ -886,12 +890,12 @@ class SongpressToolbarsMixin:
     #: aiuto e (se manca un'icona dedicata) bitmap vengono dalla voce di menu.
     _VIEW_MENU_LABELLED = frozenset((
         'showPageBreakLines', 'showColumnBreakLines',
-        'showDurationBeats', 'showArrows', 'showComments',
+        'showDurationBeats', 'showVoicing', 'showArrows', 'showComments',
     ))
     #: voci che hanno senso solo con il pannello anteprima visibile
     #: (stesso criterio con cui il menu le abilita/disabilita).
     _VIEW_PREVIEW_DEPENDENT = ('showPageBreakLines', 'showColumnBreakLines',
-                               'showDurationBeats', 'showArrows',
+                               'showDurationBeats', 'showVoicing', 'showArrows',
                                'showComments')
 
     @staticmethod
@@ -928,6 +932,8 @@ class SongpressToolbarsMixin:
             return bool(getattr(self, '_showColumnBreakLines', True))
         if xrc_name == 'showDurationBeats':
             return bool(getattr(self, '_showDurationBeats', True))
+        if xrc_name == 'showVoicing':
+            return bool(getattr(self, '_showVoicing', True))
         if xrc_name == 'showComments':
             return bool(getattr(self, '_showComments', True))
         if xrc_name == 'showArrows':
@@ -1118,9 +1124,10 @@ class SongpressToolbarsMixin:
             # PNG) si usa l'icona della voce di menu Visualizza omonima.
             'showPageBreakLines':   'img/showPageBreakLines.png',
             'showColumnBreakLines': 'img/showColumnBreakLines.png',
-            'showDurationBeats':    'img/showDurationBeats.png',
+            'showDurationBeats':    'img/beatsShow.png',
+            'showVoicing':          'img/voicingShow.png',
             'showArrows':           'img/showArrows.png',
-            'showComments':         'img/showComments.png',
+            'showComments':         'img/commentShow.png',
         }
         self._view_toolbar_helps = {
             'preview':    _(u"Show or hide the Songpress++ Page panel"),
