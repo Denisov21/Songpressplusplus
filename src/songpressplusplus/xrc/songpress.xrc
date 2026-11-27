@@ -366,6 +366,14 @@
           <checked>1</checked>
           <bitmap>../img/voicingShow.png</bitmap>
         </object>
+        <object class="wxMenuItem" name="showKeyboards">
+          <label>Show: "keyboards {taste}/{fingering}"</label>
+          <accel></accel>
+          <help>Show or hide the chord keyboards ({taste:} and {fingering:} directives) in the preview</help>
+          <checkable>1</checkable>
+          <checked>1</checked>
+          <bitmap>../img/tastiereShow.png</bitmap>
+        </object>
         <object class="wxMenuItem" name="showArrows">
           <label>Show: "↑ ↓ arrows (^ and v)"</label>
           <accel></accel>

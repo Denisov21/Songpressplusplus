@@ -877,6 +877,7 @@ class SongpressToolbarsMixin:
         ('showColumnBreakLines', _(u'Column break lines'), 'tbv_columnBreakLines'),
         ('showDurationBeats',    _(u'Chord duration'),     'tbv_durationBeats'),
         ('showVoicing',          _(u'Chord notes'),        'tbv_voicing'),
+        ('showKeyboards',        _(u'Keyboards'),          'tbv_keyboards'),
         ('showArrows',           _(u'Show: arrows'),       'tbv_arrows'),
         ('showComments',         _(u'Comments'),           'tbv_comments'),
     ]
@@ -891,12 +892,13 @@ class SongpressToolbarsMixin:
     _VIEW_MENU_LABELLED = frozenset((
         'showPageBreakLines', 'showColumnBreakLines',
         'showDurationBeats', 'showVoicing', 'showArrows', 'showComments',
+        'showKeyboards',
     ))
     #: voci che hanno senso solo con il pannello anteprima visibile
     #: (stesso criterio con cui il menu le abilita/disabilita).
     _VIEW_PREVIEW_DEPENDENT = ('showPageBreakLines', 'showColumnBreakLines',
                                'showDurationBeats', 'showVoicing', 'showArrows',
-                               'showComments')
+                               'showComments', 'showKeyboards')
 
     @staticmethod
     def _MenuItemLabel(menubar, xrc_name, fallback):
@@ -936,6 +938,8 @@ class SongpressToolbarsMixin:
             return bool(getattr(self, '_showVoicing', True))
         if xrc_name == 'showComments':
             return bool(getattr(self, '_showComments', True))
+        if xrc_name == 'showKeyboards':
+            return bool(getattr(self, '_showKeyboards', True))
         if xrc_name == 'showArrows':
             try:
                 return bool(self._ReadArrowVisible('show_arrows'))
@@ -1126,6 +1130,7 @@ class SongpressToolbarsMixin:
             'showColumnBreakLines': 'img/showColumnBreakLines.png',
             'showDurationBeats':    'img/beatsShow.png',
             'showVoicing':          'img/voicingShow.png',
+            'showKeyboards':        'img/tastiereShow.png',
             'showArrows':           'img/showArrows.png',
             'showComments':         'img/commentShow.png',
         }

@@ -338,5 +338,6 @@ msgstr ""
 "Su Debian/Ubuntu installa il pacchetto 'xdg-utils':\n"
 "    sudo apt install xdg-utils"
 
-
-
+#: SongpressToolbars.py VIEW_TOOLBAR_ITEMS (showKeyboards, etichetta di ripiego)
+msgid "Keyboards"
+msgstr "Tastiere"

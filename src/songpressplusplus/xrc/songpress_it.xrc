@@ -366,6 +366,14 @@
           <checked>1</checked>
           <bitmap>../img/voicingShow.png</bitmap>
         </object>
+        <object class="wxMenuItem" name="showKeyboards">
+          <label>Tastiere {taste}/{fingering}</label>
+          <accel></accel>
+          <help>Mostra o nascondi le tastiere degli accordi (direttive {taste:} e {fingering:}) nell&apos;anteprima</help>
+          <checkable>1</checkable>
+          <checked>1</checked>
+          <bitmap>../img/tastiereShow.png</bitmap>
+        </object>
         <object class="wxMenuItem" name="showArrows">
           <label>Mostra: frecce ↑ ↓ (^ e v)</label>
           <accel></accel>

@@ -1227,6 +1227,31 @@ def _make_rename_command_fix(cmd_name: str, line, line_num: int, col: int):
         description=_("Rename '{%s}' to '{%s}'") % (cmd_name, matches[0]))
 
 
+# Comandi di tempo: il valore può essere un numero (75) o un intervallo con
+# trattino (75-85, anche con spazi: 75 - 85).
+_TEMPO_COMMANDS = {"tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp"}
+
+_NUMBER_RANGE_RE = re.compile(r'\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?')
+
+# Misura: numeratore/denominatore, ciascuno intero oppure intervallo con
+# trattino (es. 4/4, 2-4/4, 2 - 4/4).
+_TIME_SIGNATURE_RE = re.compile(
+    r'[1-9][0-9]*(?:\s*-\s*[1-9][0-9]*)?'
+    r'/'
+    r'[1-9][0-9]*(?:\s*-\s*[1-9][0-9]*)?')
+
+
+def _is_number_or_range(value: str) -> bool:
+    """True se `value` è un numero (anche decimale) oppure un intervallo
+    'N-M' con trattino e spazi facoltativi."""
+    value = value.strip()
+    try:
+        float(value)
+        return True
+    except ValueError:
+        return bool(_NUMBER_RANGE_RE.fullmatch(value))
+
+
 def _validate_command(content: str, line_num: int, col: int,
                       result: SyntaxCheckResult, line: str = None):
     if not content:
@@ -1333,10 +1358,12 @@ def _validate_command(content: str, line_num: int, col: int,
 
     if cmd_name in _REQUIRES_TIME_SIGNATURE and cmd_value is not None and cmd_value != "":
         import re as _re
-        if not _re.fullmatch(r'[1-9][0-9]*/[1-9][0-9]*', cmd_value.strip()):
+        # Numeratore e denominatore possono essere un intero oppure un
+        # intervallo con trattino (spazi facoltativi): 4/4, 2-4/4, 2 - 4/4.
+        if not _TIME_SIGNATURE_RE.fullmatch(cmd_value.strip()):
             result.errors.append(SyntaxError(
                 line=line_num, column=col,
-                message=_("Command '{%s:}' requires a time signature (e.g. 4/4), got: '%s'") % (
+                message=_("Command '{%s:}' requires a time signature (e.g. 4/4 or 2-4/4), got: '%s'") % (
                     cmd_name,
                     cmd_value,
                 )
@@ -1380,10 +1407,8 @@ def _validate_command(content: str, line_num: int, col: int,
             mode_part = mode_part.strip()
 
             # ── Validazione BPM ─────────────────────────────
-            try:
-                float(bpm_part)
-
-            except ValueError:
+            # (accetta anche un intervallo con trattino, es. 75-85)
+            if not _is_number_or_range(bpm_part):
                 result.errors.append(SyntaxError(
                     line=line_num,
                     column=col,
@@ -1422,10 +1447,18 @@ def _validate_command(content: str, line_num: int, col: int,
         # ── Validazione numerica standard ─────────────────
         if value_to_check is not None:
 
-            try:
-                float(value_to_check)
+            # I comandi di tempo accettano anche un intervallo con trattino
+            # (es. {tempo_s: 75-85}); gli altri solo un numero.
+            if cmd_name in _TEMPO_COMMANDS:
+                is_ok = _is_number_or_range(value_to_check)
+            else:
+                try:
+                    float(value_to_check)
+                    is_ok = True
+                except ValueError:
+                    is_ok = False
 
-            except ValueError:
+            if not is_ok:
                 result.errors.append(SyntaxError(
                     line=line_num,
                     column=col,

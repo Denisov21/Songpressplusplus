@@ -192,14 +192,6 @@ msgstr "Una strofa o un ritornello che non entra in fondo alla pagina passa inte
 msgid "Skip pages that are empty or contain only whitespace, based on the threshold below"
 msgstr "Salta le pagine vuote o che contengono solo spazi, in base alla soglia impostata"
 
-# ── Fallback dialogo impostazioni driver ─────────────────────────────────────
-
-msgid "The printer driver settings panel is not available on this platform.\n\nUse the print preview toolbar to change orientation, paper size and margins."
-msgstr "Il pannello delle impostazioni del driver di stampa non è disponibile su questa piattaforma.\n\nUtilizza la barra degli strumenti dell'anteprima di stampa per modificare orientamento, formato carta e margini."
-
-msgid "Driver settings unavailable"
-msgstr "Impostazioni driver non disponibili"
-
 # ── Sezione Diagnostica ───────────────────────────────────────────────────────
 
 msgid "Diagnostics"
@@ -298,8 +290,8 @@ msgstr "Posizione orizzontale del brano nella pagina: contro il margine sinistro
 msgid "Fit"
 msgstr "Adatta"
 
-msgid "Set the largest scale (up to 100%) at which the song fits in the pages of the sheet (1, or 2 with 2 pages per sheet) without being cut. Takes columns and page size into account. Beat numbers stay above their chord."
-msgstr "Imposta la scala più alta (fino al 100%) con cui il brano entra nelle pagine del foglio (1, oppure 2 con 2 pagine per foglio) senza essere tagliato. Tiene conto di colonne e formato della pagina. I numeri dei battiti restano sopra il proprio accordo."
+msgid "Set the largest scale (up to 100%) at which the song fits in the pages of the sheet (1, or 2 with 2 pages per sheet) without being cut. Takes columns and page size into account. Beat numbers stay above their chord. The keyboard size is not changed."
+msgstr "Imposta la scala più alta (fino al 100%) con cui il brano entra nelle pagine del foglio (1, oppure 2 con 2 pagine per foglio) senza essere tagliato. Tiene conto di colonne e formato della pagina. I numeri dei battiti restano sopra il proprio accordo. La dimensione delle tastiere non viene modificata."
 
 msgid "Unable to compute the scale."
 msgstr "Impossibile calcolare la scala."

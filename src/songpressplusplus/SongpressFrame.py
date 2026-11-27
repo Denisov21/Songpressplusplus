@@ -1114,6 +1114,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._showDurationBeats = True
         self._showComments = self._ReadArrowVisible('show_comments')
         self._showVoicing = self._ReadArrowVisible('show_voicing')
+        self._showKeyboards = self._ReadArrowVisible('show_keyboards')
         self._watermarkMenuId = xrc.XRCID('watermark')
         self._showPageBreakLinesMenuId = xrc.XRCID('showPageBreakLines')
         self._showColumnBreakLinesMenuId = xrc.XRCID('showColumnBreakLines')
@@ -1121,6 +1122,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._showVoicingMenuId = xrc.XRCID('showVoicing')
         self._showArrowsMenuId = xrc.XRCID('showArrows')
         self._showCommentsMenuId = xrc.XRCID('showComments')
+        self._showKeyboardsMenuId = xrc.XRCID('showKeyboards')
         self._SyncArrowMenuChecks()
         self._showHoverHelpMenuId = xrc.XRCID('showHoverHelp')
         self._SyncHoverHelpUI()
@@ -1976,6 +1978,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         Bind(self.OnToggleVoicing, 'showVoicing')
         Bind(self.OnToggleArrows, 'showArrows')
         Bind(self.OnToggleComments, 'showComments')
+        Bind(self.OnToggleKeyboards, 'showKeyboards')
         Bind(self.OnToggleHoverHelp, 'showHoverHelp')
         Bind(self.OnTranspose, 'transpose')
         Bind(self.OnSimplifyChords, 'simplifyChords')
@@ -7954,6 +7957,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             text = self._strip_comment_directives(text)
         if not getattr(self, '_showVoicing', True):
             text = self._strip_voicing_directives(text)
+        if not getattr(self, '_showKeyboards', True):
+            text = self._strip_keyboard_directives(text)
         if getattr(self.pref.format, 'showChords', 2) == 0:
             text = self._strip_nochords_blocks(text)
         return text
@@ -7965,6 +7970,25 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         direttiva viene eliminata; altrimenti si toglie solo la direttiva."""
         import re
         pat = re.compile(r'\{\s*voicing\s*(?::[^}]*)?\}', re.IGNORECASE)
+        out = []
+        for line in text.split('\n'):
+            new = pat.sub('', line)
+            if new != line:
+                if not new.strip():
+                    continue
+                line = new
+            out.append(line)
+        return '\n'.join(out)
+
+    @staticmethod
+    def _strip_keyboard_directives(text):
+        """Rimuove le direttive {taste: ...} e {fingering: ...} dal testo
+        mostrato nell'anteprima (le tastiere spariscono). Una riga formata solo
+        da queste direttive viene eliminata; altrimenti si tolgono solo le
+        direttive. Sono indipendenti dalle opzioni 'Nessun accordo'
+        (hideTaste/hideFingering)."""
+        import re
+        pat = re.compile(r'\{\s*(?:taste|fingering)\s*(?::[^}]*)?\}', re.IGNORECASE)
         out = []
         for line in text.split('\n'):
             new = pat.sub('', line)
@@ -13422,6 +13446,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._SyncViewToggles()
         self.previewCanvas.Refresh(self._get_display_text())
 
+    def OnToggleKeyboards(self, evt):
+        """Mostra/nasconde le tastiere {taste}/{fingering} nella Pagina
+        Songpress++ (solo anteprima, come note accordo e commenti)."""
+        self._showKeyboards = not getattr(self, '_showKeyboards', True)
+        self._WriteArrowVisible('show_keyboards', self._showKeyboards)
+        self._SyncViewToggles()
+        self.previewCanvas.Refresh(self._get_display_text())
+
     def OnToggleComments(self, evt):
         """Mostra/nasconde i commenti nella Pagina Songpress++ (solo anteprima)."""
         self._showComments = not getattr(self, '_showComments', True)
@@ -13476,6 +13508,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self.menuBar.Enable(self._showVoicingMenuId, preview_visible)
         self.menuBar.Enable(self._showArrowsMenuId, preview_visible)
         self.menuBar.Enable(self._showCommentsMenuId, preview_visible)
+        self.menuBar.Enable(self._showKeyboardsMenuId, preview_visible)
         self._EnableViewPreviewTools(preview_visible)
 
     def _ApplyPreviewMinSize(self):
@@ -13641,6 +13674,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.menuBar.Enable(self._showVoicingMenuId, False)
             self.menuBar.Enable(self._showArrowsMenuId, False)
             self.menuBar.Enable(self._showCommentsMenuId, False)
+            self.menuBar.Enable(self._showKeyboardsMenuId, False)
             self._EnableViewPreviewTools(False)
             wx.CallAfter(self._SyncPreviewToggleButton)
         else:

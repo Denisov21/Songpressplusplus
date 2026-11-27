@@ -255,8 +255,8 @@ msgstr "Il comando '{%s:}' richiede un valore numerico, trovato: '%s'"
 #. Time-signature command given a malformed value
 #. First %s = command name, second %s = invalid value
 #: SyntaxChecker.py
-msgid "Command '{%s:}' requires a time signature (e.g. 4/4), got: '%s'"
-msgstr "Il comando '{%s:}' richiede una misura (es. 4/4), trovato: '%s'"
+msgid "Command '{%s:}' requires a time signature (e.g. 4/4 or 2-4/4), got: '%s'"
+msgstr "Il comando '{%s:}' richiede una misura (es. 4/4 oppure 2-4/4), trovato: '%s'"
 
 #. {tempo:} BPM part (before comma) is not numeric
 #. First %s = command name (tempo), second %s = invalid BPM string

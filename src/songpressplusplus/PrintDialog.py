@@ -44,6 +44,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 
 import wx
@@ -716,6 +717,89 @@ _PAPER_SIZE_MM = {
     wx.PAPER_EXECUTIVE: (184.1, 266.7),
 }
 
+class _BusySpinner(wx.Panel):
+    """Rotella «in corso» disegnata a codice (12 raggi che sfumano), colore
+    arancione. wx.ActivityIndicator non permette di scegliere il colore (su
+    GTK è il GtkSpinner del tema) e, se la finestra è disabilitata, viene
+    disegnato sbiadito; questo controllo si disegna da solo e ha lo stesso
+    aspetto su Windows, Linux e macOS.
+
+    Stessa interfaccia essenziale di wx.ActivityIndicator: Start() / Stop();
+    Show() / Hide() sono quelli di wx.Window. L'animazione è guidata da un
+    wx.Timer, quindi gira solo se il ciclo eventi viene servito (lo fa
+    _fit_tick di PrintOptionsDialog)."""
+
+    _SPOKES  = 12
+    _TICK_MS = 70
+    COLOUR   = wx.Colour(235, 120, 0)        # arancione
+
+    def __init__(self, parent, size=24, colour=None):
+        wx.Panel.__init__(self, parent, size=wx.Size(size, size),
+                          style=wx.BORDER_NONE)
+        self.SetMinSize(wx.Size(size, size))
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self._colour = colour if colour is not None else self.COLOUR
+        self._step   = 0
+        self._timer  = wx.Timer(self)
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ERASE_BACKGROUND, lambda e: None)
+        self.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
+
+    def Start(self):
+        if not self._timer.IsRunning():
+            self._timer.Start(self._TICK_MS)
+
+    def Stop(self):
+        if self._timer.IsRunning():
+            self._timer.Stop()
+
+    def _on_destroy(self, evt):
+        self.Stop()
+        evt.Skip()
+
+    def _current_step(self):
+        # Posizione legata al TEMPO, non ai tick del timer: se il calcolo
+        # blocca il ciclo eventi per un po', al prossimo disegno la rotella
+        # salta alla posizione giusta invece di riprendere da dov'era.
+        return int(time.monotonic() * 1000.0 / self._TICK_MS) % self._SPOKES
+
+    def Tick(self):
+        """Ridisegna subito (da chiamare ogni volta che si cede il controllo)."""
+        self.Refresh()
+        self.Update()
+
+    def _on_timer(self, evt):
+        self.Tick()
+
+    def _on_paint(self, evt):
+        dc = wx.PaintDC(self)
+        dc.SetBackground(wx.Brush(self.GetParent().GetBackgroundColour()))
+        dc.Clear()
+        try:
+            gc = wx.GraphicsContext.Create(dc)
+        except Exception:
+            return
+        if gc is None:
+            return
+        w, h  = self.GetClientSize()
+        cx, cy = w / 2.0, h / 2.0
+        r_out = max(2.0, min(w, h) / 2.0 - 1.0)
+        r_in  = r_out * 0.5
+        n     = self._SPOKES
+        r, g, b = self._colour.Red(), self._colour.Green(), self._colour.Blue()
+        step = self._current_step()
+        for i in range(n):
+            age   = (step - i) % n                # 0 = raggio in testa
+            alpha = max(40, int(255 * (1.0 - age / float(n))))
+            pen   = wx.Pen(wx.Colour(r, g, b, alpha), max(2, int(r_out / 5)))
+            pen.SetCap(wx.CAP_ROUND)
+            gc.SetPen(pen)
+            a = 2.0 * math.pi * i / n
+            gc.StrokeLine(cx + r_in  * math.sin(a), cy - r_in  * math.cos(a),
+                          cx + r_out * math.sin(a), cy - r_out * math.cos(a))
+
+
 _PAPER_SIZE_CACHE = {}    # paper_id -> (w, h) già risolti fuori tabella
 
 
@@ -826,6 +910,9 @@ class SongpressPrintout(wx.Printout):
         self._page_h_du         = None
         # Cache dei render per (segmento, scala, limite tastiere): vedi _seg_info.
         self._render_cache      = {}
+        # Callback facoltativa (senza argomenti) richiamata prima di ogni
+        # render pesante: «Adatta» la usa per far girare la rotella.
+        self._progress          = None
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -960,7 +1047,7 @@ class SongpressPrintout(wx.Printout):
     @_with_kbd_scale
     def compute_fit_scale(self, columns, paper_mm, margins_mm,
                           block_aware=False, ppi=600, shrink=None,
-                          min_margin_mm=5.0):
+                          min_margin_mm=5.0, progress=None):
         """Scala (frazione di 1.0) da impostare nella casella Scala perché il
         brano entri nelle pagine del foglio senza essere tagliato, tenendo
         conto di «pagine per foglio», «colonne per pagina» e di «Non spezzare
@@ -1025,6 +1112,8 @@ class SongpressPrintout(wx.Printout):
 
         def measure(E):
             """(wmax, hmax, pagine_necessarie) alla scala effettiva E."""
+            if progress is not None:
+                progress()      # lascia girare la rotella di «Adatta»
             self._scale_x = self._scale_y = ppi / self._SCREEN_PPI * E
             mdc = self._scaled_mdc()
             limit = int(math.ceil(usable_w_mm * px / E))
@@ -1400,6 +1489,9 @@ class SongpressPrintout(wx.Printout):
             return info
         prev = info or {'ys': None, 'guards': None}
 
+        if self._progress is not None:
+            self._progress()
+
         r = self._make_renderer()
         vc, lc, cc = self._seg_verse_start.get(seg_idx, (0, 0, 0))
         r.initialVerseCount  = vc
@@ -1637,6 +1729,8 @@ class SongpressPrintout(wx.Printout):
 
         verse_count = label_count = chorus_count = 0
         for seg_idx, seg_text in enumerate(self._segments):
+            if self._progress is not None:
+                self._progress()
             r = self._make_renderer()
             r.initialVerseCount  = verse_count
             r.initialLabelCount  = label_count
@@ -2571,6 +2665,22 @@ class PrintOptionsDialog:
         _scale_btns.Add(self.btn_scale_reset, 0, wx.ALIGN_CENTER_VERTICAL)
         _scale_btns.AddSpacer(PAD)
         _scale_btns.Add(self.btn_scale_fit, 0, wx.ALIGN_CENTER_VERTICAL)
+        # Rotella arancione «in corso» accanto ad «Adatta» (disegnata a codice,
+        # vedi _BusySpinner). Nascosta ma con lo spazio riservato, così il
+        # dialogo non cambia misura quando compare.
+        self.fit_spinner = None
+        self._fit_busy = None
+        self._fit_last_tick = 0.0
+        try:
+            self.fit_spinner = _BusySpinner(dlg, 24)
+            self.fit_spinner.Hide()
+            _scale_btns.AddSpacer(PAD)
+            _scale_btns.Add(self.fit_spinner, 0,
+                            wx.ALIGN_CENTER_VERTICAL
+                            | wx.RESERVE_SPACE_EVEN_IF_HIDDEN)
+        except Exception:
+            _dbg_exc('fit_spinner')
+            self.fit_spinner = None
 
         grid_scale.Add(lbl_scale, 0, wx.ALIGN_CENTER_VERTICAL)
         grid_scale.Add(self.spin_font_scale, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -2784,7 +2894,54 @@ class PrintOptionsDialog:
         # Riporta la scala a 100% aggiornando anche la casella (SpinCtrl).
         self.spin_font_scale.SetValue(100)
 
+    # ── «Adatta»: indicatore di attività ──────────────────────────────────────
+    # Il calcolo gira nel thread della GUI (wx.MemoryDC e il Renderer non sono
+    # thread-safe), quindi la rotella gira solo se si cede ogni tanto il
+    # controllo al ciclo eventi: lo fa _fit_tick(), chiamato fra un passo e
+    # l'altro del calcolo e al massimo ~20 volte al secondo.
+
+    def _fit_busy_begin(self):
+        self.btn_scale_fit.Disable()
+        try:
+            self._fit_busy = wx.BusyCursor()
+        except Exception:
+            self._fit_busy = None
+        if self.fit_spinner is not None:
+            self.fit_spinner.Show()
+            self.fit_spinner.Start()
+        self._fit_last_tick = 0.0
+        self._fit_tick()            # fa disegnare subito la rotella
+
+    def _fit_busy_end(self):
+        """Ferma rotella e cursore di attesa (si può chiamare più volte)."""
+        if self.fit_spinner is not None and self.fit_spinner.IsShown():
+            self.fit_spinner.Stop()
+            self.fit_spinner.Hide()
+        self._fit_busy = None       # distrugge il wx.BusyCursor
+        self.btn_scale_fit.Enable()
+
+    def _fit_tick(self):
+        now = time.monotonic()
+        if now - self._fit_last_tick < 0.03:
+            return
+        self._fit_last_tick = now
+        if self.fit_spinner is not None:
+            self.fit_spinner.Tick()
+        try:
+            # SafeYield(None, ...) disabilita l'input di tutte le finestre
+            # durante lo yield: niente OK/Annulla premuti a metà calcolo.
+            wx.SafeYield(None, True)
+        except Exception:
+            pass
+
     def _on_scale_fit(self, evt):
+        self._fit_busy_begin()
+        try:
+            self._do_scale_fit()
+        finally:
+            self._fit_busy_end()
+
+    def _do_scale_fit(self):
         """Imposta la Scala sul valore più alto (max 100%) con cui il brano
         entra nelle pagine del foglio. Usa le impostazioni mostrate ORA nel
         dialogo (pagine per foglio, colonne, dimensione tastiere, formato e
@@ -2840,10 +2997,12 @@ class PrintOptionsDialog:
                 printout = SongpressPrintout(
                     o, "fit", two_pages_per_sheet=two, font_scale=100,
                     kbd_scale=None if kbd == pref else kbd)
+                printout._progress = self._fit_tick
                 (fs, eff, n_avail, n_used, e_w, e_h,
                  h_ok, h_max) = printout.compute_fit_scale(
                     cols, (w_mm, h_mm), (mt, mb, ml, mr), shrink=shrink,
-                    min_margin_mm=min_m, ppi=ppi_fit)
+                    min_margin_mm=min_m, ppi=ppi_fit,
+                    progress=self._fit_tick)
                 pct = min(100, int(math.floor(fs * 100.0 + 1e-6)))
                 _dbg('fit_scale pages=%s cols=%s paper=%.0fx%.0f margins=%s '
                      'block=%s kbd=%s fs=%.4f eff=%.4f avail=%s used=%s '
@@ -2857,6 +3016,7 @@ class PrintOptionsDialog:
                     # Verifica con l'impaginazione vera; scende finché entra.
                     p = pct
                     while p >= lo:
+                        self._fit_tick()
                         n_real = printout.pages_at_scale(
                             p, (w_mm, h_mm), (mt, mb, ml, mr), cols, shrink,
                             min_m, ppis=ppis)
@@ -2870,6 +3030,7 @@ class PrintOptionsDialog:
                     break           # entra a scala piena: tastiere sufficienti
         except Exception:
             _dbg_exc('fit_scale')
+            self._fit_busy_end()        # niente cursore di attesa sul messaggio
             wx.MessageBox(_("Unable to compute the scale."),
                           _("Error"), wx.OK | wx.ICON_ERROR, self.dlg)
             return
@@ -2883,6 +3044,7 @@ class PrintOptionsDialog:
 
         if verified is None:
             self.spin_font_scale.SetValue(lo)
+            self._fit_busy_end()        # niente cursore di attesa sul messaggio
             wx.MessageBox(
                 _("The song does not fit in the pages of the sheet even at "
                   "50%. The scale was set to 50%; the rest continues on the "
@@ -3938,7 +4100,7 @@ class PrintManager:
                 if entry:
                     text_fn, colour = entry
                     return text_fn(), colour
-                return _("Duplex: unknown (mode {})".format(mode)), wx.Colour(180, 80, 0)
+                return _("Duplex: unknown (mode {})").format(mode), wx.Colour(180, 80, 0)
 
             def _label_color(self, mode):
                 """Restituisce (text, colour) per la modalità colore `mode`."""

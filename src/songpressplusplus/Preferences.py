@@ -1086,6 +1086,7 @@ class Preferences(object):
         self.tbv_columnBreakLines = _rb('tbv_columnBreakLines')
         self.tbv_durationBeats    = _rb('tbv_durationBeats')
         self.tbv_voicing          = _rb('tbv_voicing')
+        self.tbv_keyboards        = _rb('tbv_keyboards')
         self.tbv_arrows           = _rb('tbv_arrows')
         self.tbv_comments         = _rb('tbv_comments')
         # Insert toolbar
@@ -1138,7 +1139,7 @@ class Preferences(object):
         # View toolbar
         _w('tbv_preview'); _w('tbv_labelVerses'); _w('tbv_hoverHelp')
         _w('tbv_pageBreakLines'); _w('tbv_columnBreakLines')
-        _w('tbv_durationBeats');  _w('tbv_voicing');  _w('tbv_arrows');  _w('tbv_comments')
+        _w('tbv_durationBeats');  _w('tbv_voicing');  _w('tbv_keyboards');  _w('tbv_arrows');  _w('tbv_comments')
         # Insert toolbar
         _w('tb_title');             _w('tb_subtitle')
         _w('tb_artist');            _w('tb_composer');          _w('tb_album');             _w('tb_copyright')
