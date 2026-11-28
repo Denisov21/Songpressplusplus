@@ -275,6 +275,12 @@ class MyPreferencesDialog(PreferencesDialog):
         else:
             self.tbIconSizeSmall.SetValue(True)
 
+        # Dimensione icone anteprima di stampa
+        if getattr(self.pref, 'printPreviewIconMode', 'fixed') == 'toolbar':
+            self.pvIconSizeToolbar.SetValue(True)
+        else:
+            self.pvIconSizeFixed.SetValue(True)
+
         # Icona finestra "Verifica dipendenze"
         if getattr(self.pref, 'depIconMode', 'native') == 'image':
             self.depIconImage.SetValue(True)
@@ -2269,6 +2275,8 @@ class MyPreferencesDialog(PreferencesDialog):
             self.pref.toolbarIconSize = 'medium'
         else:
             self.pref.toolbarIconSize = 'small'
+        # Dimensione icone anteprima di stampa (vale dalla prossima apertura)
+        self.pref.printPreviewIconMode = 'toolbar' if self.pvIconSizeToolbar.GetValue() else 'fixed'
         # Icona finestra "Verifica dipendenze"
         if self.depIconImage.GetValue():
             self.pref.depIconMode = 'image'

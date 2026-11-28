@@ -431,6 +431,19 @@ class PreferencesDialog(wx.Dialog):
         bSizerTbIconSize.Add(self.tbIconSizeXLarge, 0, wx.ALIGN_CENTER_VERTICAL)
         grpGeneral.Add(bSizerTbIconSize, 0, wx.EXPAND | wx.ALL, 5)
 
+        # ── Dimensione icone anteprima di stampa ─────────────────────
+        bSizerPvIconSize = wx.BoxSizer(wx.HORIZONTAL)
+        self.labelPvIconSize = wx.StaticText(_boxGeneral, wx.ID_ANY, _(u"Print preview icon size"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.labelPvIconSize.Wrap(-1)
+        bSizerPvIconSize.Add(self.labelPvIconSize, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        self.pvIconSizeFixed = wx.RadioButton(_boxGeneral, wx.ID_ANY, _(u"Fixed (24×24)"), wx.DefaultPosition, wx.DefaultSize, wx.RB_GROUP)
+        self.pvIconSizeToolbar = wx.RadioButton(_boxGeneral, wx.ID_ANY, _(u"Same as toolbar"))
+        self.pvIconSizeFixed.SetToolTip(_(u"The print preview icons are always 24×24 pixels."))
+        self.pvIconSizeToolbar.SetToolTip(_(u"The print preview icons use the size selected in 'Toolbar icon size'. The change applies the next time the print preview is opened."))
+        bSizerPvIconSize.Add(self.pvIconSizeFixed, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        bSizerPvIconSize.Add(self.pvIconSizeToolbar, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpGeneral.Add(bSizerPvIconSize, 0, wx.EXPAND | wx.ALL, 5)
+
         # ── Icona finestra "Verifica dipendenze" ─────────────────────
         bSizerDepIcon = wx.BoxSizer(wx.HORIZONTAL)
         self.labelDepIcon = wx.StaticText(_boxGeneral, wx.ID_ANY, _(u"'Dependency check...' icon"), wx.DefaultPosition, wx.DefaultSize, 0)

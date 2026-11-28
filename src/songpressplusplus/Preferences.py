@@ -224,6 +224,7 @@ class Preferences(object):
         self._LoadHtmlIncludeFavicon()
         self._LoadToolbarVis()
         self._LoadToolbarIconSize()
+        self._LoadPrintPreviewIconMode()
         self._LoadChordUppercase()
         self._LoadDepIconMode()
         self._LoadRulerModeButtons()
@@ -566,6 +567,7 @@ class Preferences(object):
         self._SaveHtmlIncludeFavicon()
         self._SaveToolbarVis()
         self._SaveToolbarIconSize()
+        self._SavePrintPreviewIconMode()
         self._SaveChordUppercase()
         self._SaveDepIconMode()
         self._SaveRulerModeButtons()
@@ -1259,7 +1261,7 @@ class Preferences(object):
 
     @property
     def toolbarIconPx(self):
-        """Restituisce la dimensione in pixel delle icone toolbar (16, 19 o 21)."""
+        """Restituisce la dimensione in pixel delle icone toolbar (16, 19, 21 o 32)."""
         sz = getattr(self, 'toolbarIconSize', 'small')
         if sz == 'medium':
             return 19
@@ -1268,6 +1270,28 @@ class Preferences(object):
         if sz == 'xlarge':
             return 32
         return 16
+
+    # Icone della barra dell'anteprima di stampa: 'fixed' = misura fissa,
+    # 'toolbar' = stessa misura scelta per le barre degli strumenti.
+    PRINT_PREVIEW_FIXED_ICON_PX = 24
+
+    def _LoadPrintPreviewIconMode(self):
+        self.config.SetPath('/Print')
+        v = self.config.Read('previewIconMode')
+        self.printPreviewIconMode = v if v in ('fixed', 'toolbar') else 'fixed'
+        self.config.SetPath('/')
+
+    def _SavePrintPreviewIconMode(self):
+        self.config.SetPath('/Print')
+        self.config.Write('previewIconMode', getattr(self, 'printPreviewIconMode', 'fixed'))
+        self.config.SetPath('/')
+
+    @property
+    def printPreviewIconPx(self):
+        """Dimensione in pixel delle icone dell'anteprima di stampa."""
+        if getattr(self, 'printPreviewIconMode', 'fixed') == 'toolbar':
+            return self.toolbarIconPx
+        return self.PRINT_PREVIEW_FIXED_ICON_PX
 
     def SanitizeFilename(self, path):
         """Se l'opzione 'replaceSpacesInFilenames' è attiva, sostituisce ogni

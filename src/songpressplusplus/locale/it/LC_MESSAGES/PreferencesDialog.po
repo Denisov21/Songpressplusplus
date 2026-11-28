@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: songpress\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-05-16 10:51+0200\n"
+"PO-Revision-Date: 2026-11-28 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -363,6 +363,9 @@ msgstr "Associazioni file aggiornate con successo."
 msgid "File associations"
 msgstr "Associazioni file"
 
+msgid "Fixed (24×24)"
+msgstr "Fisse (24×24)"
+
 msgid "Finger number colour"
 msgstr "Colore numeri diteggiatura"
 
@@ -564,6 +567,9 @@ msgstr "Spaziatura semplice  —  C   G   Am  F"
 msgid "Position"
 msgstr "Posizione"
 
+msgid "Print preview icon size"
+msgstr "Dimensione icone anteprima di stampa"
+
 msgid "Preview"
 msgstr "Anteprima"
 
@@ -590,6 +596,9 @@ msgstr "Sostituisci gli spazi con '_' nei nomi dei file salvati"
 
 msgid "Right"
 msgstr "Destra"
+
+msgid "Same as toolbar"
+msgstr "Come la barra degli strumenti"
 
 msgid "SMP symbol quality — Linux only (1-4):"
 msgstr "Qualità simbolo SMP — solo Linux (1-4):"
@@ -791,6 +800,12 @@ msgstr "Scritte"
 
 msgid "The file contains no preferences."
 msgstr "Il file non contiene opzioni."
+
+msgid "The print preview icons use the size selected in 'Toolbar icon size'. The change applies the next time the print preview is opened."
+msgstr "Le icone dell'anteprima di stampa usano la misura scelta in 'Dimensione icone barra degli strumenti'. La modifica vale dalla prossima apertura dell'anteprima."
+
+msgid "The print preview icons are always 24×24 pixels."
+msgstr "Le icone dell'anteprima di stampa sono sempre di 24×24 pixel."
 
 msgid "Theme changed: press \"Load\" to apply it."
 msgstr "Tema cambiato: premi \"Carica\" per applicarlo."

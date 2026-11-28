@@ -440,21 +440,14 @@ def _set_button_icon(btn, name, size=16, margins=(4, 0)):
     return True
 
 
-def _set_toolbar_icon(btn, name, size, custom_png_paths):
-    """Icona `name` su un pulsante della barra dell'anteprima.
-
-    L'SVG viene rasterizzato a `size` fissi; se manca si usa il PNG, che va
-    registrato in `custom_png_paths` per essere ridimensionato più tardi
-    insieme agli altri pulsanti. True se un'icona è stata applicata."""
-    bmp, png = _icon_svg_png(name, size)
-    if bmp is not None:
-        safe_set_bitmap(btn, bmp, wx.LEFT)
-        return True
-    if png:
-        custom_png_paths[btn] = png
-        safe_set_bitmap(btn, wx.Bitmap(wx.Image(png, wx.BITMAP_TYPE_PNG)), wx.LEFT)
-        return True
-    return False
+def _set_toolbar_icon(btn, name, size):
+    """Icona `name` (SVG, ripiego PNG), portata a size x size, su un pulsante
+    della barra dell'anteprima. True se un'icona è stata applicata."""
+    bmp = _icon_bitmap(name, size)
+    if bmp is None or not bmp.IsOk():
+        return False
+    safe_set_bitmap(btn, bmp, wx.LEFT)
+    return True
 
 
 def _open_driver_settings(print_data, parent_hwnd=None):
@@ -703,7 +696,7 @@ def _open_driver_settings(print_data, parent_hwnd=None):
 # ── Costanti ──────────────────────────────────────────────────────────────────
 
 _GAP = 8          # margine interno dialogo (px)
-_ZOOM_ICON_SIZE = 24   # lato (px) delle icone della barra dell'anteprima
+_PREVIEW_ICON_SIZE = 24   # lato (px) predefinito delle icone dell'anteprima
 
 _PAPER_SIZE_MM = {
     wx.PAPER_A3:        (297.0, 420.0),
@@ -3880,24 +3873,23 @@ class PrintManager:
             if btn_print is not None:
                 btn_print.SetLabel(_("Print..."))
 
-            # Registro dei percorsi icona dei bottoni personalizzati:
-            # verranno ridimensionati tutti alla stessa misura più avanti.
-            _custom_icon_paths = {}
+            # Misura di tutte le icone della barra: fissa oppure uguale a
+            # quella delle barre degli strumenti, secondo le preferenze.
+            _icon_px = getattr(getattr(self, 'pref', None),
+                               'printPreviewIconPx', _PREVIEW_ICON_SIZE)
 
             # Icona per il bottone «Stampa» nativo della preview bar
-            # Grafica VETTORIALE (img/print_icon.svg) rasterizzata a 24x24 fissi,
-            # esclusa dal ridimensionamento uniforme. Ripiega sul PNG se l'SVG
-            # manca o wxPython è troppo vecchio.
+            # Grafica VETTORIALE (img/vector/print_icon.svg). Ripiega sul PNG
+            # se l'SVG manca o wxPython è troppo vecchio.
             if btn_print is not None:
-                _set_toolbar_icon(btn_print, 'print_icon', _ZOOM_ICON_SIZE,
-                                  _custom_icon_paths)
+                _set_toolbar_icon(btn_print, 'print_icon', _icon_px)
 
             # Icone per i bottoni nativi di zoom (- e +) della preview bar,
             # e per le frecce verdi native Precedente/Successiva/
             # Prima/Ultima pagina. Sono tutti wx.BitmapButton SENZA
             # etichetta testuale: vanno identificati tramite gli ID nativi
             # assegnati da wxWidgets alla control bar, non per label.
-            # Zoom − / +: grafica VETTORIALE (SVG) rasterizzata a 24x24.
+            # Zoom − / +: grafica VETTORIALE (SVG) rasterizzata a _icon_px.
             # Se l'SVG manca o wxPython è troppo vecchio, ripiega sui PNG.
             _zoom_in_id  = getattr(wx, 'ID_PREVIEW_ZOOM_IN', 9)
             _zoom_out_id = getattr(wx, 'ID_PREVIEW_ZOOM_OUT', 10)
@@ -3924,19 +3916,17 @@ class PrintManager:
             for child in _iter_descendants(ctrl_bar):
                 if not isinstance(child, wx.AnyButton):
                     continue
-                # Zoom − / +, frecce di navigazione pagine: SVG a 24x24 fissi,
-                # esclusi dal ridimensionamento uniforme (_custom_icon_paths).
+                # Zoom − / + e frecce di navigazione pagine.
                 _icon_name = _nav_icon_by_id.get(child.GetId())
                 if _icon_name:
-                    _set_toolbar_icon(child, _icon_name, _ZOOM_ICON_SIZE,
-                                      _custom_icon_paths)
+                    _set_toolbar_icon(child, _icon_name, _icon_px)
 
             # Bottone «Impostazioni driver»
             btn_driver = wx.Button(ctrl_bar, wx.ID_ANY, _("Driver settings..."))
-            if not _set_toolbar_icon(btn_driver, 'option_printer',
-                                     _ZOOM_ICON_SIZE, _custom_icon_paths):
+            if not _set_toolbar_icon(btn_driver, 'option_printer', _icon_px):
                 # Icona di fallback: stampante dal catalogo wxArtProvider
-                bmp = wx.ArtProvider.GetBitmap(wx.ART_PRINT, wx.ART_BUTTON, wx.Size(16, 16))
+                bmp = wx.ArtProvider.GetBitmap(wx.ART_PRINT, wx.ART_BUTTON,
+                                               wx.Size(_icon_px, _icon_px))
                 if bmp.IsOk():
                     safe_set_bitmap(btn_driver, bmp, wx.LEFT)
 
@@ -4007,14 +3997,12 @@ class PrintManager:
 
             # Bottone «Opzioni di stampa»
             btn_options = wx.Button(ctrl_bar, wx.ID_ANY, _("Print options..."))
-            _set_toolbar_icon(btn_options, 'print_icon2', _ZOOM_ICON_SIZE,
-                              _custom_icon_paths)
+            _set_toolbar_icon(btn_options, 'print_icon2', _icon_px)
             btn_options.Bind(wx.EVT_BUTTON, lambda e: self._show_print_options(pf))
 
             # Bottone «Impostazione pagina»
             btn_page_setup  = wx.Button(ctrl_bar, wx.ID_ANY, _("Page setup..."))
-            _set_toolbar_icon(btn_page_setup, 'file-black-icon', _ZOOM_ICON_SIZE,
-                              _custom_icon_paths)
+            _set_toolbar_icon(btn_page_setup, 'file-black-icon', _icon_px)
 
             def on_page_setup_preview(e):
                 # Se confermato, l'anteprima va ricreata con i nuovi dati.
@@ -4026,8 +4014,7 @@ class PrintManager:
 
             # Bottone «Chiudi»
             btn_close = wx.Button(ctrl_bar, wx.ID_ANY, _("Close"))
-            _set_toolbar_icon(btn_close, 'close_print_dialog', _ZOOM_ICON_SIZE,
-                              _custom_icon_paths)
+            _set_toolbar_icon(btn_close, 'close_print_dialog', _icon_px)
             btn_close.Bind(wx.EVT_BUTTON, lambda e: pf.Close())
 
             # Rimuove il bottone «Chiudi» nativo della preview control bar
@@ -4094,51 +4081,37 @@ class PrintManager:
                             return h
                 return btn_options.GetBestSize().height
 
+            _custom_btns = (btn_page_setup, btn_driver, btn_options, btn_close)
+
+            def _fit_bar_height():
+                # Con icone grandi la barra deve alzarsi (e con icone piccole
+                # abbassarsi): si ricalcola la sua altezza minima e si
+                # reimpagina la finestra di anteprima.
+                ctrl_bar.InvalidateBestSize()
+                if sizer:
+                    ctrl_bar.SetMinSize(wx.Size(-1, sizer.CalcMin().height))
+                pf.Layout()
+                ctrl_bar.Layout()
+
             ref_h = _native_ref_height()
-
-            # Ridimensiona tutte le icone dei bottoni custom alla stessa
-            # misura, ricavata dall'altezza dei bottoni nativi (con un
-            # margine per il bordo del bottone). Rilegge sempre dal file
-            # sorgente per non accumulare perdite di qualità.
-            _icon_cache = {}
-
-            def _apply_uniform_icons(btn_h):
-                icon_sz = int(btn_h) - 8
-                if icon_sz < 8:
-                    icon_sz = 8
-                if icon_sz > 24:
-                    icon_sz = 24
-                if _icon_cache.get('sz') == icon_sz:
-                    return
-                _icon_cache['sz'] = icon_sz
-                for _b, _p in _custom_icon_paths.items():
-                    try:
-                        im = wx.Image(_p, wx.BITMAP_TYPE_PNG)
-                        if im.GetWidth() != icon_sz or im.GetHeight() != icon_sz:
-                            im = im.Scale(icon_sz, icon_sz, wx.IMAGE_QUALITY_HIGH)
-                        _b.SetBitmap(wx.Bitmap(im))
-                        _b.SetBitmapPosition(wx.LEFT)
-                    except Exception:
-                        pass
-
-            _apply_uniform_icons(ref_h)
-            for btn in (btn_page_setup, btn_driver, btn_options, btn_close):
-                btn.SetMinSize(wx.Size(btn.GetBestSize().width, ref_h))
-            ctrl_bar.Layout()
+            for btn in _custom_btns:
+                best = btn.GetBestSize()
+                btn.SetMinSize(wx.Size(best.width, max(ref_h, best.height)))
+            _fit_bar_height()
 
             def _equalize_heights():
                 try:
                     h = _native_ref_height()
                     if h < 4:
                         return
-                    _apply_uniform_icons(h)
-                    for btn in (btn_page_setup, btn_driver, btn_options, btn_close):
-                        bw = btn.GetBestSize().width
-                        btn.SetMinSize(wx.Size(bw, h))
-                        btn.SetSize(wx.Size(bw, h))
-                    ctrl_bar.Layout()
+                    for btn in _custom_btns:
+                        best = btn.GetBestSize()
+                        bh = max(h, best.height)
+                        btn.SetMinSize(wx.Size(best.width, bh))
+                        btn.SetSize(wx.Size(best.width, bh))
+                    _fit_bar_height()
                 except Exception:
-                    pass
+                    _dbg_exc('preview: equalize_heights')
             wx.CallAfter(_equalize_heights)
 
         pf.Show()
