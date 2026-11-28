@@ -15,6 +15,7 @@ from typing import List, Optional
 import wx
 
 from .ChordArrow import split_arrow
+from .KlavierRenderer import _MIDDLE_C_MODES
 from . import Voicing as _Voicing
 
 def _(s):
@@ -272,8 +273,9 @@ _NON_CHORD_TOKENS = {'n.c.', 'nc', 'tacet', '%', '|', '||', '*'}
 _WHITE_SEMITONES = {0, 2, 4, 5, 7, 9, 11}   # Do Re Mi Fa Sol La Si
 # Valori ammessi per octave=
 _OCTAVE_VALUES = {'both', 'one', 'single', 'first'}
-# Valori ammessi per middlec= (puntino sul Do centrale)
-_MIDDLEC_VALUES = {'show', 'hide'}
+# Valori ammessi per middlec= (segno sul Do centrale): sono quelli della tabella
+# usata per disegnare le tastiere (KlavierRenderer.py), sinonimi compresi
+_MIDDLEC_VALUES = frozenset(_MIDDLE_C_MODES)
 
 
 def _validate_kbd_option(token: str, line_num: int, col: int,
@@ -283,7 +285,8 @@ def _validate_kbd_option(token: str, line_num: int, col: int,
     Valida un token opzione della tastiera comune a {taste:} e {fingering:}:
         start=<nota naturale>   → nota di partenza (Do..Si / C..B)
         octave=<both|one>       → evidenziazione dell'ottava (layout a 8 tasti)
-        middlec=<show|hide>     → puntino sul Do centrale
+        middlec=<valore>        → segno sul Do centrale (show = puntino,
+                                  label = scritta, both = entrambi, hide, ...)
 
     Restituisce True se il token È un'opzione riconosciuta (start=/octave=/middlec=),
     così il chiamante non lo tratta come accordo/nota; False altrimenti.
@@ -329,7 +332,7 @@ def _validate_kbd_option(token: str, line_num: int, col: int,
                 ) % (directive, val)))
         return True
 
-    # ── middlec=<show|hide> ───────────────────────────────────────
+    # ── middlec=<valore> ──────────────────────────────────────────
     m = re.match(r'^middlec=(.*)$', token, re.IGNORECASE)
     if m:
         if 'middlec' in seen:
@@ -337,12 +340,22 @@ def _validate_kbd_option(token: str, line_num: int, col: int,
                 line=line_num, column=col,
                 message=_("%s: 'middlec' specified more than once") % directive))
         seen.add('middlec')
+        # Il disegno delle tastiere riconosce il nome solo in minuscolo:
+        # scritto diversamente (es. MiddleC=) l'opzione viene ignorata.
+        key = token.partition('=')[0]
+        if key != 'middlec':
+            result.errors.append(SyntaxError(
+                line=line_num, column=col,
+                message=_(
+                    "%s: '%s' must be written in lowercase ('middlec'), "
+                    "otherwise it is ignored"
+                ) % (directive, key)))
         val = m.group(1)
         if val.lower() not in _MIDDLEC_VALUES:
             result.errors.append(SyntaxError(
                 line=line_num, column=col,
                 message=_(
-                    "%s: 'middlec' must be show or hide, got '%s'"
+                    "%s: 'middlec' must be show, label, both or hide, got '%s'"
                 ) % (directive, val)))
         return True
 
@@ -565,11 +578,14 @@ PRINT_OPTIONS_SPEC = {
     'paper':     (0, 200),
     'orient':    (1, 2),
     'kbd':       (50, 200),   # dimensione tastiere (%), facoltativa
+    'pagenum':   (0, 3),      # numero di pagina: 0 nessuno, 1 sx, 2 centro, 3 dx; facoltativa
+    'pagestart': (1, 9999),   # primo numero di pagina; facoltativa
 }
 # Opzioni facoltative: la loro assenza non genera l'avviso «Missing option(s)».
 # 'fit': opzione facoltativa scritta dal dialogo di stampa; accettata con
 # qualunque valore (nessun controllo di intervallo).
-PRINT_OPTIONS_OPTIONAL = ('kbd', 'pos', 'colbreak', 'nomirror', 'fit')
+PRINT_OPTIONS_OPTIONAL = ('kbd', 'pos', 'colbreak', 'nomirror', 'fit',
+                          'pagenum', 'pagestart')
 PRINT_OPTIONS_FREE = ('fit',)
 PRINT_OPTIONS_MARGINS_RANGE = (0, 100)
 _PRINT_HEAD_RE = re.compile(r'^\s*#\s*\{\s*print_options\b', re.IGNORECASE)

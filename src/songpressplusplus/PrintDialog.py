@@ -877,8 +877,14 @@ class SongpressPrintout(wx.Printout):
 
     def __init__(self, frame_obj, title="Song", two_pages_per_sheet=False,
                  font_scale=100, force_full=False, kbd_scale=None,
-                 h_center=False):
+                 h_center=False, page_pos=0, page_start=1):
         wx.Printout.__init__(self, title)
+        # Numero di pagina (facoltativo), in basso: 0 = nessuno, 1 = a
+        # sinistra, 2 = al centro, 3 = a destra. Si numerano le pagine
+        # LOGICHE (con «2 pagine per foglio» ogni metà ha il suo numero);
+        # il primo numero è `page_start`.
+        self._page_pos          = int(page_pos or 0)
+        self._page_start        = int(page_start or 1)
         # Posizione orizzontale del contenuto: False = a sinistra (margine),
         # True = centrato nella pagina/colonna. Solo con 1 colonna di testo.
         # Con «2 pagine per foglio» la posizione non si applica (resta a sinistra).
@@ -1102,7 +1108,8 @@ class SongpressPrintout(wx.Printout):
         text_w_logical = text_w_mm * px
         # Margini che la stampa può recuperare (solo con «Non spezzare…» attiva):
         # alto e basso, ciascuno fino a min_margin_mm.
-        red_mm = (max(0.0, mt - min_margin_mm) + max(0.0, mb - min_margin_mm)) \
+        red_mm = (max(0.0, mt - min_margin_mm)
+                  + max(0.0, mb - self._min_bottom_mm(min_margin_mm))) \
             if shrink else 0.0
         red_logical = red_mm * px
         self._col_h_px = usable_h_logical if columns >= 2 else 0
@@ -1800,7 +1807,8 @@ class SongpressPrintout(wx.Printout):
             min_margin_du = self._mm_to_du(min_margin_mm, ppi_y)
 
             red_top_max = max(0, mt - min_margin_du)
-            red_bot_max = max(0, mb - min_margin_du)
+            red_bot_max = max(0, mb - self._mm_to_du(
+                self._min_bottom_mm(min_margin_mm), ppi_y))
             reducible_du = red_top_max + red_bot_max   # totale disponibile
             _dbg_reducible_du, _dbg_min_margin_mm = reducible_du, min_margin_mm
 
@@ -1972,6 +1980,68 @@ class SongpressPrintout(wx.Printout):
         dc = self.GetDC()
         if dc:
             self._ensure_layout(dc)
+
+    # Con il numero di pagina attivo il margine inferiore non scende sotto
+    # questo valore (mm) quando «Non spezzare…» recupera spazio: il numero sta
+    # dentro il margine e non deve finire sul testo.
+    _PAGENUM_MIN_BOTTOM_MM = 12.0
+
+    def _min_bottom_mm(self, min_margin_mm):
+        """Margine inferiore minimo (mm) recuperabile da «Non spezzare…»."""
+        if self._page_pos:
+            return max(float(min_margin_mm), self._PAGENUM_MIN_BOTTOM_MM)
+        return float(min_margin_mm)
+
+    def _draw_page_number(self, dc, logical_idx, origin_x, col_w_du):
+        """Scrive il numero della pagina logica `logical_idx` in basso, nel
+        margine inferiore, a sinistra / al centro / a destra della pagina (o
+        della colonna, con «2 pagine per foglio»).
+
+        Stesso schema del separatore centrale: si disegna nel frame device
+        nativo (scala utente e origine azzerate) con la correzione
+        `_preview_fit_scale` per l'anteprima wxGTK. Le posizioni sono
+        calcolate in unità logiche, così il fattore di anteprima si
+        semplifica e il numero resta al suo posto; in stampa reale e su
+        Windows/macOS kx = ky = 1. Il carattere ha dimensione fissa (10 pt),
+        indipendente dalla scala del brano."""
+        if not self._page_pos:
+            return
+        _sx0, _sy0 = dc.GetUserScale()
+        _org0      = dc.GetDeviceOrigin()
+        try:
+            ppi_x, ppi_y = dc.GetPPI()
+            kx, ky = self._preview_fit_scale(dc)
+            sx = ppi_x / float(self._SCREEN_PPI)
+            sy = ppi_y / float(self._SCREEN_PPI)
+            ml, mt, mr, mb = self._margin_du
+            ph = self._page_h_du
+            text = str(self._page_start + logical_idx)
+
+            dc.SetUserScale(sx * kx, sy * ky)
+            dc.SetDeviceOrigin(0, 0)
+            dc.SetFont(wx.Font(10, wx.FONTFAMILY_SWISS,
+                               wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL))
+            dc.SetTextForeground(wx.Colour(0, 0, 0))
+            tw, th = dc.GetTextExtent(text)          # unità logiche
+
+            if self._page_pos == 1:                  # sinistra
+                x = origin_x / sx
+            elif self._page_pos == 3:                # destra
+                x = (origin_x + col_w_du) / sx - tw
+            else:                                    # centro
+                x = (origin_x + col_w_du / 2.0) / sx - tw / 2.0
+            # Centro verticale: a metà del margine inferiore (al massimo a
+            # 7,5 mm dal bordo), ma mai a meno di 2 mm dal bordo.
+            half_h_du = th * sy / 2.0
+            cen_du = max(min(mb / 2.0, self._mm_to_du(7.5, ppi_y)),
+                         half_h_du + self._mm_to_du(2.0, ppi_y))
+            y = (ph - cen_du) / sy - th / 2.0
+            dc.DrawText(text, int(round(x)), int(round(y)))
+        except Exception:
+            _dbg_exc('draw_page_number idx=%s' % logical_idx)
+        finally:
+            dc.SetUserScale(_sx0, _sy0)
+            dc.SetDeviceOrigin(_org0.x, _org0.y)
 
     def _preview_fit_scale(self, dc):
         """Fattore di adattamento per l'ANTEPRIMA wxGTK.
@@ -2331,13 +2401,16 @@ class SongpressPrintout(wx.Printout):
                 dc.SetDeviceOrigin(_org0.x, _org0.y)
 
             self._render_logical_page(dc, left_idx,  left_x,  mt)
+            self._draw_page_number(dc, left_idx, left_x, self._col_w_du)
             if right_idx is not None:
                 self._render_logical_page(dc, right_idx, right_x, mt)
+                self._draw_page_number(dc, right_idx, right_x, self._col_w_du)
         else:
             page_idx = page - 1
             if page_idx >= len(self._page_offsets):
                 return False
             self._render_logical_page(dc, page_idx, ml, mt)
+            self._draw_page_number(dc, page_idx, ml, self._usable_w_du)
 
         return True
 
@@ -2612,6 +2685,34 @@ class PrintOptionsDialog:
         self.lbl_blank_threshold.Enable(owner._remove_blank_pages)
         self.spin_blank_threshold.Enable(owner._remove_blank_pages)
 
+        # Numero di pagina (facoltativo), in basso: nessuno / sinistra /
+        # centro / destra. «Parti da» serve per numerare di seguito a un
+        # libro di canti (stampando un brano alla volta).
+        self.lbl_pagenum = wx.StaticText(dlg, label=_("Page number:"))
+        self.ch_pagenum = wx.Choice(dlg, choices=[
+            _("None"), _("Bottom left"), _("Bottom center"), _("Bottom right")])
+        self.ch_pagenum.SetSelection(
+            min(3, max(0, int(getattr(owner, '_print_page_pos', 0)))))
+        _pn_tip = _(
+            "Prints the page number at the bottom of each page, inside the "
+            "bottom margin (keep it at least 12 mm). With 2 pages per sheet "
+            "each half gets its own number.")
+        self.lbl_pagenum.SetToolTip(_pn_tip)
+        self.ch_pagenum.SetToolTip(_pn_tip)
+        box_adv.Add(_spin_row(self.lbl_pagenum, self.ch_pagenum),
+                    0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD)
+
+        self.lbl_pagenum_start = wx.StaticText(dlg, label=_("Start numbering from:"))
+        self.spin_pagenum_start = self._make_spin(
+            dlg, 1, 9999, max(1, int(getattr(owner, '_print_page_start', 1))))
+        _ps_tip = _("Number of the first page printed (e.g. the page of the "
+                    "song in the songbook).")
+        self.lbl_pagenum_start.SetToolTip(_ps_tip)
+        self.spin_pagenum_start.SetToolTip(_ps_tip)
+        box_adv.Add(_spin_row(self.lbl_pagenum_start, self.spin_pagenum_start, INDENT),
+                    0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD)
+        self._update_pagenum_enabled()
+
         left.Add(box_adv, 1, wx.EXPAND)
 
         # ══ Colonna destra · Scala + Impostazioni nel brano ═══════════════
@@ -2822,6 +2923,7 @@ class PrintOptionsDialog:
         self.rb_col2.Bind(wx.EVT_TOGGLEBUTTON, self._on_col2)
         self.cb_shrink.Bind(wx.EVT_CHECKBOX, self._on_shrink_changed)
         self.cb_remove_blank.Bind(wx.EVT_CHECKBOX, self._on_remove_blank_changed)
+        self.ch_pagenum.Bind(wx.EVT_CHOICE, self._on_pagenum_changed)
         self.btn_pin.Bind(wx.EVT_BUTTON, self._on_pin)
         self.btn_scale_reset.Bind(wx.EVT_BUTTON, self._on_scale_reset)
         self.btn_scale_fit.Bind(wx.EVT_BUTTON, self._on_scale_fit)
@@ -2996,7 +3098,8 @@ class PrintOptionsDialog:
             for kbd in (cur,):
                 printout = SongpressPrintout(
                     o, "fit", two_pages_per_sheet=two, font_scale=100,
-                    kbd_scale=None if kbd == pref else kbd)
+                    kbd_scale=None if kbd == pref else kbd,
+                    page_pos=self.ch_pagenum.GetSelection())
                 printout._progress = self._fit_tick
                 (fs, eff, n_avail, n_used, e_w, e_h,
                  h_ok, h_max) = printout.compute_fit_scale(
@@ -3114,6 +3217,16 @@ class PrintOptionsDialog:
         self.spin_min_margin.Enable(enabled)
         evt.Skip()
 
+    def _update_pagenum_enabled(self):
+        """«Parti da» ha senso solo se il numero di pagina è attivo."""
+        on = self.ch_pagenum.GetSelection() > 0
+        self.lbl_pagenum_start.Enable(on)
+        self.spin_pagenum_start.Enable(on)
+
+    def _on_pagenum_changed(self, evt):
+        self._update_pagenum_enabled()
+        evt.Skip()
+
     def _on_remove_blank_changed(self, evt):
         enabled = self.cb_remove_blank.GetValue()
         self.lbl_blank_threshold.Enable(enabled)
@@ -3161,6 +3274,12 @@ class PrintOptionsDialog:
         if self.cb_save_kbd.IsEnabled() and self.cb_save_kbd.GetValue():
             _i = [k for k, _v in settings].index('paper')
             settings.insert(_i, ('kbd', self.spin_kbd_scale.GetValue()))
+        # 'pagenum' / 'pagestart' sono facoltative: si scrivono solo se il
+        # numero di pagina è attivo. Vanno prima di 'paper'.
+        if self.ch_pagenum.GetSelection() > 0:
+            _i = [k for k, _v in settings].index('paper')
+            settings.insert(_i, ('pagenum', self.ch_pagenum.GetSelection()))
+            settings.insert(_i + 1, ('pagestart', self.spin_pagenum_start.GetValue()))
         return settings
 
     def _first_line(self, stc):
@@ -3268,6 +3387,14 @@ class PrintOptionsDialog:
         v = _int('kbd', 50, 200)
         self.spin_kbd_scale.SetValue(v if v is not None else self._pref_kbd_scale())
         self.cb_save_kbd.SetValue(v is not None)
+        # 'pagenum' / 'pagestart' sono facoltative: se mancano il brano non ha
+        # numero di pagina (e si riparte da 1), per non portarsi dietro la
+        # scelta di un altro brano.
+        v = _int('pagenum', 0, 3)
+        self.ch_pagenum.SetSelection(v if v is not None else 0)
+        v = _int('pagestart', 1, 9999)
+        self.spin_pagenum_start.SetValue(v if v is not None else 1)
+        self._update_pagenum_enabled()
         # Formato carta, orientamento e margini non hanno controlli in questo
         # dialogo: vengono applicati con OK insieme al resto.
         pend = {}
@@ -3327,6 +3454,8 @@ class PrintOptionsDialog:
         o._remove_blank_pages   = self.cb_remove_blank.GetValue()
         o._blank_page_threshold = self.spin_blank_threshold.GetValue()
         o._print_font_scale     = self.spin_font_scale.GetValue()
+        o._print_page_pos       = self.ch_pagenum.GetSelection()
+        o._print_page_start     = self.spin_pagenum_start.GetValue()
         if self.ch_position.IsEnabled():
             o._print_h_center   = (self.ch_position.GetSelection() == 1)
         # (se disattivata resta la scelta salvata: la voce mostra «Centrale»
@@ -3392,6 +3521,8 @@ class PrintManager:
         self._min_margin_shrink    = 5
         self._print_font_scale     = 100
         self._print_h_center       = False  # Posizione: False = sinistra, True = centrale
+        self._print_page_pos       = 0      # numero di pagina: 0 nessuno, 1 sx, 2 centro, 3 dx
+        self._print_page_start     = 1      # primo numero di pagina
         self._print_kbd_scale      = None   # None = dimensione tastiere delle preferenze
         self._print_options_pinned = False
         self._print_debug          = False
@@ -3426,6 +3557,8 @@ class PrintManager:
             self.config.Write('print_options_pinned', '1' if self._print_options_pinned else '0')
             self.config.Write('print_debug',          '1' if self._print_debug else '0')
             self.config.Write('print_h_center',       '1' if self._print_h_center else '0')
+            self.config.Write('print_page_pos',       str(self._print_page_pos))
+            self.config.Write('print_page_start',     str(self._print_page_start))
             # Scala volutamente NON salvata (reset a 100 ad ogni riapertura).
             self.config.DeleteEntry('print_font_scale', False)
             # Opzione «Riduci se eccede» rimossa: si elimina il valore rimasto.
@@ -3494,6 +3627,8 @@ class PrintManager:
             self._blank_page_threshold = _ri('blank_page_threshold', self._blank_page_threshold, 1, 95)
             self._print_options_pinned = _rb('print_options_pinned', self._print_options_pinned)
             self._print_h_center       = _rb('print_h_center',       self._print_h_center)
+            self._print_page_pos       = _ri('print_page_pos',       self._print_page_pos, 0, 3)
+            self._print_page_start     = _ri('print_page_start',     self._print_page_start, 1, 9999)
             global PRINT_DEBUG
             self._print_debug = _rb('print_debug', self._print_debug)
             PRINT_DEBUG = self._print_debug
@@ -3531,6 +3666,8 @@ class PrintManager:
             font_scale=getattr(self, '_print_font_scale', 100),
             kbd_scale=getattr(self, '_print_kbd_scale', None),
             h_center=getattr(self, '_print_h_center', False),
+            page_pos=getattr(self, '_print_page_pos', 0),
+            page_start=getattr(self, '_print_page_start', 1),
         )
 
     # ── Azioni ────────────────────────────────────────────────────────────────

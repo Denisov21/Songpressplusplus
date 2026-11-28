@@ -16,6 +16,8 @@
 #   🔧  SPPLUSPLUS  – direttiva esclusiva Songpress++
 ###############################################################
 
+import re
+
 
 # ── Direttive senza valore ────────────────────────────────────────────────────
 # Queste direttive vengono chiuse con '}' direttamente, senza inserire ':|}'.
@@ -40,6 +42,7 @@ SPPLUSPLUS_DIRECTIVES = {
     'keywords', 'topic', 'collection',        # S++ – non in spec ufficiale
     'language',                                # S++ – non in spec ufficiale
     'watermark',                               # S++ – filigrana per-documento
+    'liturgical_season', 'mass_moment',        # S++ – uso liturgico (forma diretta di {meta:})
     # Varianti tempo proprietarie
     'tempo_label',                             # S++ – indicazione agogica
     'tempo_m', 'tempo_s', 'tempo_sp',
@@ -77,6 +80,7 @@ DIRECTIVES = [
     'ccli',                                            # non in spec
     'keywords', 'topic', 'collection', 'language',    # non in spec
     'watermark',                                       # S++ – filigrana per-documento
+    'liturgical_season', 'mass_moment',                # S++ – uso liturgico
     'tempo_m', 'tempo_s', 'tempo_sp', 'tempo_c', 'tempo_cp',
     'tempo_label',                                     # S++ – indicazione agogica
     # ── Struttura ufficiale ChordPro ✅ ───────────────────────────────────────
@@ -154,6 +158,8 @@ DIRECTIVE_OPTIONS = {
     'linespacing': [
         ('rel', None),
     ],
+    # {meta: campo valore} non e' qui: nomi di campo e valori dipendono dalla
+    # lingua dell'interfaccia e arrivano da MetaFields (vedi _meta_context).
     # {voicing: Do-Mi-Sol ...}: colore e dimensione delle note sopra gli accordi
     'voicing': [
         ('colour', ['red', 'orange', 'green', 'blue', 'purple', 'brown', 'gray', 'black']),
@@ -186,6 +192,83 @@ def option_values(directive, option):
     return []
 
 
+# ── {meta: campo valore[, valore...]} ────────────────────────────────────────
+def _meta_context(args, text_after, ctx):
+    """Completamento dentro {meta: ...}.
+
+    Sul primo token propone i nomi dei campi nella lingua dell'interfaccia;
+    dopo il nome propone solo i valori di quel campo, anche piu' di uno
+    (separati da virgola), escludendo quelli gia' scritti.
+    """
+    from .MetaFields import _meta_fields, _meta_canonical_key, _meta_value_tr
+
+    fields = _meta_fields()           # (chiave, nome, etichetta, [(en, tradotto)])
+    args = args.lstrip()
+    m = re.match(r'([^\s:]+)(?::\s*|\s+)(.*)$', args, re.DOTALL)
+    if not m:                         # nome del campo ancora in digitazione
+        low = args.lower()
+        items = [f[1] for f in fields if f[1].lower().startswith(low)]
+        if items:
+            ctx.update(kind='option', prefix=args, items=items)
+        return ctx
+
+    key = _meta_canonical_key(m.group(1))
+    values = []
+    for f in fields:
+        if f[0] == key:
+            values = [t for _c, t in f[3]]
+    if not values:                    # campo libero o senza valori predefiniti
+        return ctx
+
+    def norm(v):
+        v = v.strip()
+        return (_meta_value_tr(v) if v else v).lower()
+
+    parts = m.group(2).split(',')
+    done = parts[:-1]
+    current = parts[-1].lstrip()
+
+    rest = (text_after or '').split('}')[0]
+    after = rest.split(',')
+    if current and rest and not rest[0].isspace():
+        after = after[1:]             # il primo pezzo continua il token corrente
+    present = {norm(v) for v in done + after if v.strip()}
+
+    def matching(prefix):
+        low = prefix.lower()
+        return [v for v in values
+                if v.lower().startswith(low) and v.lower() not in present]
+
+    # "Avvento |" o "Avvento Nat|": valore completo senza virgola dopo.
+    # I valori piu' lunghi hanno la precedenza (nomi composti da piu' parole).
+    if current and not [v for v in matching(current)
+                        if v.lower() != current.lower()]:
+        for v in sorted(values, key=len, reverse=True):
+            tail = current[len(v):]
+            if (current.lower().startswith(v.lower())
+                    and (not tail or tail[0].isspace())):
+                present.add(v.lower())
+                current = tail.lstrip()
+                break
+
+    items = matching(current)
+    if items:
+        ctx.update(kind='value', option=key, prefix=current, items=items)
+    return ctx
+
+
+def meta_value_separator(head):
+    """Separatore da mettere prima di un valore di {meta:} appena inserito.
+
+    head : testo della riga che precede il valore. Ritorna la coppia
+    (testo senza spazi finali, separatore).
+    """
+    base = head.rstrip()
+    args = base[base.rfind('{') + 1:]
+    first_value = re.match(r'\s*meta\s*:\s*[^\s:,]+\s*:?$', args, re.IGNORECASE)
+    return base, ' ' if first_value or base.endswith(',') else ', '
+
+
 def directive_context(text_before, text_after=''):
     """Analizza la posizione del cursore dentro una direttiva già scritta.
 
@@ -201,7 +284,6 @@ def directive_context(text_before, text_after=''):
         prefix    parte già digitata, da sostituire (len = typed_len)
         items     voci da mostrare nel popup (vuoto se kind 'none')
     """
-    import re
     brace = text_before.rfind('{')
     if brace == -1 or '}' in text_before[brace + 1:]:
         return None
@@ -212,6 +294,10 @@ def directive_context(text_before, text_after=''):
     name = m.group(1).lower()
     spec = _option_spec(name)
     ctx = {'kind': 'none', 'directive': name, 'option': '', 'prefix': '', 'items': []}
+    if name == 'meta':
+        args = inner[m.end() - 1:]
+        args = args[1:] if args[:1] == ':' else args
+        return _meta_context(args, text_after, ctx)
     if not spec:
         return ctx
 

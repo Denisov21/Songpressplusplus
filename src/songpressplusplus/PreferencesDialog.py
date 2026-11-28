@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import os
 import wx
 
 from .FontComboBox import FontComboBox
@@ -21,6 +22,14 @@ _SPIN_EXTRA_WIDTH = 0 if wx.Platform == '__WXMSW__' else 46
 class PreferencesDialog(wx.Dialog):
 
     def __init__(self, parent, pref=None):
+        # Linux/GTK3: di norma le barre di scorrimento sono "sovrapposte",
+        # cioe' invisibili finche' non si muove il mouse sopra. La variabile va
+        # impostata prima di creare i pannelli e deve restare finche' il
+        # dialogo e' aperto, perche' GTK la rilegge quando lo mostra. Il valore
+        # di prima torna quando il dialogo viene chiuso (_OnShowScrollPages).
+        if '__WXGTK__' in wx.PlatformInfo:
+            self._oldOverlay = os.environ.get('GTK_OVERLAY_SCROLLING')
+            os.environ['GTK_OVERLAY_SCROLLING'] = '0'
         wx.Dialog.__init__(self, parent, id=wx.ID_ANY, title=_(u"Songpress++ options"), pos=wx.DefaultPosition,
                                              size=wx.Size(760, 860), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         if pref is not None:
@@ -506,7 +515,7 @@ class PreferencesDialog(wx.Dialog):
 
         self.general2.SetSizer(bSizer11b)
         self.general2.Layout()
-        bSizer11b.Fit(self.general2)
+        bSizer11b.FitInside(self.general2)
         self.notebook.AddPage(self.general2, _(u"General"), True)
         self.notebook.AddPage(self.general, _(u"Editor"), False)
 
@@ -1074,7 +1083,123 @@ class PreferencesDialog(wx.Dialog):
         )
         grpPreview.Add(self.greyBackgroundCB, 0, wx.ALL, 5)
 
+        self.metaDisplayCB = wx.CheckBox(
+            _boxPreview, wx.ID_ANY,
+            _(u"Show metadata in the page and in print {meta:}")
+        )
+        self.metaDisplayCB.SetToolTip(
+            _(u"When enabled, the {meta:} directives (liturgical season, Mass moment) "
+              u"are shown as a line under the title in the preview, in printing and "
+              u"in exports. When disabled they stay in the file but are hidden. "
+              u"The same option is in the Insert > Metadata dialog.")
+        )
+        grpPreview.Add(self.metaDisplayCB, 0, wx.ALL, 5)
+
         bSizerSongpress.Add(grpPreview, 0, wx.EXPAND | wx.ALL, 8)
+
+        # Gruppo: Stile dei metadati {meta:}
+        grpMeta = wx.StaticBoxSizer(
+            wx.StaticBox(self.songpressPanel, wx.ID_ANY, _(u"Metadata style")),
+            wx.VERTICAL)
+        _boxMeta = grpMeta.GetStaticBox()
+
+        def _meta_hex_row(label, hexattr, btnattr, swattr, default, tip):
+            row = wx.BoxSizer(wx.HORIZONTAL)
+            lbl = wx.StaticText(_boxMeta, wx.ID_ANY, label)
+            row.Add(lbl, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+            hx = wx.TextCtrl(_boxMeta, wx.ID_ANY, default, wx.DefaultPosition, wx.Size(80, -1), 0)
+            hx.SetToolTip(tip)
+            row.Add(hx, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+            btn = wx.Button(_boxMeta, wx.ID_ANY, _(u"Pick…"), wx.DefaultPosition, wx.Size(60, -1), 0)
+            row.Add(btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+            sw = wx.Panel(_boxMeta, wx.ID_ANY, wx.DefaultPosition, wx.Size(24, 24), wx.BORDER_SIMPLE)
+            row.Add(sw, 0, wx.ALIGN_CENTER_VERTICAL)
+            setattr(self, hexattr, hx)
+            setattr(self, btnattr, btn)
+            setattr(self, swattr, sw)
+            setattr(self, hexattr.replace('HexCtrl', 'Label'), lbl)
+            grpMeta.Add(row, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Riga 1: colore dell'etichetta
+        _meta_hex_row(_(u"Label colour"), 'metaLabelHexCtrl', 'metaLabelColourBtn',
+                      'metaLabelColourSwatch', u"#6E6E6E",
+                      _(u"Colour of the field name (e.g. \"Liturgical season:\")"))
+
+        # Riga 2: dimensione dell'etichetta
+        bSizerMetaSize = wx.BoxSizer(wx.HORIZONTAL)
+        lblMetaSize = wx.StaticText(_boxMeta, wx.ID_ANY, _(u"Label size (% of subtitle font)"))
+        bSizerMetaSize.Add(lblMetaSize, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.metaLabelSizeSpin = wx.SpinCtrl(
+            _boxMeta, wx.ID_ANY, "85", wx.DefaultPosition,
+            wx.Size(70 + _SPIN_EXTRA_WIDTH, -1), wx.SP_ARROW_KEYS, 50, 120, 85)
+        self.metaLabelSizeSpin.SetToolTip(
+            _(u"Size of the field name as a percentage of the subtitle font (default: 85%)"))
+        bSizerMetaSize.Add(self.metaLabelSizeSpin, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpMeta.Add(bSizerMetaSize, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Riga 3: grassetto / corsivo del valore
+        bSizerMetaStyle = wx.BoxSizer(wx.HORIZONTAL)
+        lblMetaStyle = wx.StaticText(_boxMeta, wx.ID_ANY, _(u"Value style"))
+        bSizerMetaStyle.Add(lblMetaStyle, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.metaValueBoldCB = wx.CheckBox(_boxMeta, wx.ID_ANY, _(u"Bold"))
+        self.metaValueItalicCB = wx.CheckBox(_boxMeta, wx.ID_ANY, _(u"Italic"))
+        bSizerMetaStyle.Add(self.metaValueBoldCB, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        bSizerMetaStyle.Add(self.metaValueItalicCB, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpMeta.Add(bSizerMetaStyle, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Riga 4: carattere del valore
+        bSizerMetaFace = wx.BoxSizer(wx.HORIZONTAL)
+        lblMetaFace = wx.StaticText(_boxMeta, wx.ID_ANY, _(u"Value font"))
+        bSizerMetaFace.Add(lblMetaFace, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.metaValueFaceCombo = wx.ComboBox(
+            _boxMeta, wx.ID_ANY, u"", wx.DefaultPosition, wx.Size(180, -1), [],
+            wx.CB_DROPDOWN)
+        self.metaValueFaceCombo.SetToolTip(
+            _(u"Font of the value. Leave empty to use the subtitle font."))
+        bSizerMetaFace.Add(self.metaValueFaceCombo, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpMeta.Add(bSizerMetaFace, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Riga 5: modalita' colore del valore (fisso / per tempo liturgico)
+        bSizerMetaMode = wx.BoxSizer(wx.HORIZONTAL)
+        lblMetaMode = wx.StaticText(_boxMeta, wx.ID_ANY, _(u"Value colour"))
+        bSizerMetaMode.Add(lblMetaMode, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.metaColourFixed = wx.RadioButton(
+            _boxMeta, wx.ID_ANY, _(u"Fixed"), style=wx.RB_GROUP)
+        self.metaColourFixed.SetToolTip(_(u"Use the same colour for every metadata value"))
+        self.metaColourSeason = wx.RadioButton(
+            _boxMeta, wx.ID_ANY, _(u"By liturgical season"))
+        self.metaColourSeason.SetToolTip(
+            _(u"Violet for Advent and Lent, green for Ordinary Time, gold for "
+              u"Christmas and Easter, light blue for Marian songs. It applies only "
+              u"to the \"Liturgical season\" field; the other fields use the "
+              u"fixed colour."))
+        bSizerMetaMode.Add(self.metaColourFixed, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        bSizerMetaMode.Add(self.metaColourSeason, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpMeta.Add(bSizerMetaMode, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Riga 6: colore fisso del valore
+        _meta_hex_row(_(u"Fixed colour"), 'metaValueHexCtrl', 'metaValueColourBtn',
+                      'metaValueColourSwatch', u"",
+                      _(u"Colour of the value. Leave empty to use the subtitle colour."))
+
+        # Righe 7-10: i quattro colori del tempo liturgico (+ ripristino)
+        self._metaSeasonRows = [
+            ('violet', _(u"Advent, Lent"), u"#7B2D8E"),
+            ('green',  _(u"Ordinary Time"), u"#2E7D32"),
+            ('gold',   _(u"Christmas, Easter"), u"#B8860B"),
+            ('blue',   _(u"Marian"), u"#2A8BD6"),
+        ]
+        for _k, _lbl, _dflt in self._metaSeasonRows:
+            _meta_hex_row(_lbl, 'metaSeason_%s_HexCtrl' % _k,
+                          'metaSeason_%s_Btn' % _k, 'metaSeason_%s_Swatch' % _k,
+                          _dflt, _(u"Colour used when the liturgical season is shown by colour"))
+        self.metaSeasonResetBtn = wx.Button(
+            _boxMeta, wx.ID_ANY, _(u"Restore default colours"))
+        self.metaSeasonResetBtn.SetToolTip(
+            _(u"Restore the four liturgical season colours to their defaults"))
+        grpMeta.Add(self.metaSeasonResetBtn, 0, wx.ALL, 5)
+
+        bSizerSongpress.Add(grpMeta, 0, wx.EXPAND | wx.ALL, 8)
 
         # Gruppo: Stampa
         _boxPrint = wx.StaticBox(self.songpressPanel, wx.ID_ANY, _(u"Print"))
@@ -1264,7 +1389,7 @@ class PreferencesDialog(wx.Dialog):
 
         self.songpressPanel.SetSizer(bSizerSongpress)
         self.songpressPanel.Layout()
-        bSizerSongpress.Fit(self.songpressPanel)
+        bSizerSongpress.FitInside(self.songpressPanel)
         self.notebook.AddPage(self.songpressPanel, _(u"Songpress++ Page"), False)
         # --- Fine Tab "Songpress" ---
 
@@ -1305,7 +1430,7 @@ class PreferencesDialog(wx.Dialog):
 
         self.guidePanel.SetSizer(bSizerGuide)
         self.guidePanel.Layout()
-        bSizerGuide.Fit(self.guidePanel)
+        bSizerGuide.FitInside(self.guidePanel)
         self.notebook.AddPage(self.guidePanel, _(u"Quick guide"), False)
         # --- Fine Tab "Guida rapida" ---
 
@@ -1370,7 +1495,10 @@ class PreferencesDialog(wx.Dialog):
         self.cmCopyTextOnly.SetToolTip(_(u"Show the 'Copy text only' command in the right-click context menu (copies lyrics without chords)."))
         self.cmEditDirective         = wx.CheckBox(_boxSpecial, wx.ID_ANY, _(u"Edit directive"))
         self.cmEditDirective.SetToolTip(_(u"Show the 'Edit directive' command in the right-click context menu when you click on a directive that has its own dialog (e.g. {taste:}, {fingering:}, {key:}). It reopens the dialog that created it."))
+        self.cmMetadata              = wx.CheckBox(_boxSpecial, wx.ID_ANY, _(u"Metadata"))
+        self.cmMetadata.SetToolTip(_(u"Show the 'Metadata' item in the right-click context menu when you click on a {meta:}, {tempo:}, {time:} or {key:} directive."))
         grpSpecial.Add(self.cmEditDirective,         0, wx.ALL, 4)
+        grpSpecial.Add(self.cmMetadata,              0, wx.ALL, 4)
         grpSpecial.Add(self.cmPasteChords,           0, wx.ALL, 4)
         grpSpecial.Add(self.cmPropagateVerseChords,  0, wx.ALL, 4)
         grpSpecial.Add(self.cmPropagateChorusChords, 0, wx.ALL, 4)
@@ -1395,7 +1523,7 @@ class PreferencesDialog(wx.Dialog):
 
         self.contextMenuPanel.SetSizer(bSizerCM)
         self.contextMenuPanel.Layout()
-        bSizerCM.Fit(self.contextMenuPanel)
+        bSizerCM.FitInside(self.contextMenuPanel)
         self.notebook.AddPage(self.contextMenuPanel, _(u"Context menu"), False)
         # --- Fine Tab "Context menu" ---
 
@@ -1464,7 +1592,7 @@ class PreferencesDialog(wx.Dialog):
 
         self.fileAssocPanel.SetSizer(bSizerFA)
         self.fileAssocPanel.Layout()
-        bSizerFA.Fit(self.fileAssocPanel)
+        bSizerFA.FitInside(self.fileAssocPanel)
         self.notebook.AddPage(self.fileAssocPanel, _(u"File associations"), False)
         # --- Fine Tab "File associations" ---
 
@@ -1478,6 +1606,19 @@ class PreferencesDialog(wx.Dialog):
         self.klavierOctaveHexCtrl.Bind(wx.EVT_TEXT, self._OnKlavierOctaveHexChanged)
         self.tempoIconColourBtn.Bind(wx.EVT_BUTTON, self.OnTempoIconColourPickColour)
         self.tempoIconColourHexCtrl.Bind(wx.EVT_TEXT, self.OnTempoIconColourHexChanged)
+        self.metaLabelColourBtn.Bind(wx.EVT_BUTTON, self.OnMetaLabelPickColour)
+        self.metaLabelHexCtrl.Bind(wx.EVT_TEXT, self.OnMetaLabelHexChanged)
+        self.metaValueColourBtn.Bind(wx.EVT_BUTTON, self.OnMetaValuePickColour)
+        self.metaValueHexCtrl.Bind(wx.EVT_TEXT, self.OnMetaValueHexChanged)
+        for _k, _l, _d in self._metaSeasonRows:
+            _hx = getattr(self, 'metaSeason_%s_HexCtrl' % _k)
+            _sw = getattr(self, 'metaSeason_%s_Swatch' % _k)
+            getattr(self, 'metaSeason_%s_Btn' % _k).Bind(
+                wx.EVT_BUTTON, lambda e, h=_hx, s=_sw: self._MetaPickColour(h, s))
+            _hx.Bind(wx.EVT_TEXT, lambda e, h=_hx, s=_sw: (self._MetaHexChanged(h, s), e.Skip()))
+        self.metaSeasonResetBtn.Bind(wx.EVT_BUTTON, self.OnMetaSeasonReset)
+        self.metaColourFixed.Bind(wx.EVT_RADIOBUTTON, self.OnMetaColourModeChanged)
+        self.metaColourSeason.Bind(wx.EVT_RADIOBUTTON, self.OnMetaColourModeChanged)
         self.durationBeatsColourBtn.Bind(wx.EVT_BUTTON, self.OnDurationBeatsPickColour)
         self.durationBeatsHexCtrl.Bind(wx.EVT_TEXT, self.OnDurationBeatsHexChanged)
         self.decoBarColourBtn.Bind(wx.EVT_BUTTON, self.OnDecoBarPickColour)
@@ -1540,6 +1681,16 @@ class PreferencesDialog(wx.Dialog):
         self.showDebugMsgCB.Bind(wx.EVT_CHECKBOX, self.OnShowDebugMsgChanged)
         self.cmConfirmDelete.Bind(wx.EVT_CHECKBOX, self.OnCmConfirmDeleteChanged)
         self.cmShowIcons.Bind(wx.EVT_CHECKBOX, self.OnCmShowIconsChanged)
+
+    def _RestoreOverlayScrolling(self):
+        """Rimette GTK_OVERLAY_SCROLLING com'era, cosi' il resto del
+        programma non cambia."""
+        if '__WXGTK__' not in wx.PlatformInfo:
+            return
+        if self._oldOverlay is None:
+            os.environ.pop('GTK_OVERLAY_SCROLLING', None)
+        else:
+            os.environ['GTK_OVERLAY_SCROLLING'] = self._oldOverlay
 
     # ── Pagine scorrevoli ────────────────────────────────────────────
     # Su Linux/GTK le dimensioni reali di molti controlli (caselle numeriche,
@@ -1610,26 +1761,34 @@ class PreferencesDialog(wx.Dialog):
                     continue
                 invalidate(pg)
                 sz.SetMinSize(wx.Size(0, 0))
+                if wx.Platform != '__WXMSW__':
+                    self._ShrinkSizerWindows(sz)
+                # Azzera anche l'area virtuale precedente: altrimenti, dopo aver
+                # rimpicciolito la finestra, i controlli restano larghi come
+                # prima e compare una barra orizzontale inutile.
+                pg.SetVirtualSize(pg.GetClientSize())
                 pg.Layout()
                 # Fondo reale di TUTTI i controlli, anche quelli dentro i
                 # riquadri con titolo (figli dello StaticBox, non della
                 # pagina): posizioni sullo schermo riportate alla pagina.
-                right = bottom = 0
+                bottom = 0
                 origin = pg.GetScreenPosition()
                 vx, vy = pg.GetViewStart()
                 ux, uy = pg.GetScrollPixelsPerUnit()
-                offX, offY = vx * ux, vy * uy
+                offY = vy * uy
                 stack = list(pg.GetChildren())
                 while stack:
                     child = stack.pop()
                     if not child.IsShown():
                         continue
                     r = child.GetScreenRect()
-                    right = max(right, r.x - origin.x + offX + r.width)
                     bottom = max(bottom, r.y - origin.y + offY + r.height)
                     stack.extend(child.GetChildren())
                 calc = sz.CalcMin()
-                need = wx.Size(max(calc.width, right),
+                # In larghezza basta il sizer: le posizioni sullo schermo GTK
+                # le aggiorna in ritardo e dopo aver ristretto la finestra
+                # darebbero ancora la larghezza vecchia (barra inutile).
+                need = wx.Size(calc.width,
                                max(calc.height, bottom) + self._SCROLL_BOTTOM_MARGIN)
                 sz.SetMinSize(need)
                 pg._scrollNeed = need
@@ -1649,6 +1808,29 @@ class PreferencesDialog(wx.Dialog):
             self._FitPageInNotebook()
         finally:
             self._refitting = False
+
+    @classmethod
+    def _ShrinkSizerWindows(cls, sizer):
+        """Su GTK un riquadro con titolo calcola la propria larghezza minima
+        dalla posizione dei controlli che contiene. Dopo aver ingrandito la
+        finestra, quelli spinti a destra (es. i campi colore di «Indicatori
+        della barra di stato») lo terrebbero largo, lasciando una barra
+        orizzontale inutile. I controlli vengono quindi rimpiccioliti e
+        riportati a sinistra; il Layout() successivo li rimette a posto."""
+        for item in sizer.GetChildren():
+            win = item.GetWindow()
+            if win is not None:
+                if win.GetSizer() is not None:
+                    cls._ShrinkSizerWindows(win.GetSizer())
+                win.SetSize(0, 0, 1, 1)
+                win.InvalidateBestSize()
+            sub = item.GetSizer()
+            if sub is not None:
+                if isinstance(sub, wx.StaticBoxSizer):
+                    box = sub.GetStaticBox()
+                    box.SetSize(wx.Size(1, 1))
+                    box.InvalidateBestSize()
+                cls._ShrinkSizerWindows(sub)
 
     def _WatchPageSizes(self):
         """Ogni pagina del notebook (anche quelle aggiunte dopo, es. Toolbar)
@@ -1755,6 +1937,7 @@ class PreferencesDialog(wx.Dialog):
             wx.CallAfter(self._SafeRefit)
             self._ScheduleRefit(250)
         else:
+            self._RestoreOverlayScrolling()
             timer = getattr(self, '_refitTimer', None)
             if timer is not None:
                 try:

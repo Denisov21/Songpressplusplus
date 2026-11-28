@@ -27,6 +27,10 @@ It can be used in two ways:
      with folder selection, a radio-button extension chooser and
      "Generate DOCX" / "Generate PDF" buttons.
 
+  Optionally the index can be split into sections by a metadata field
+  ({meta: liturgical_season Advent}, {meta: mass_moment Entrance}, notes or a
+  custom field): one section per value, songs without it at the end.
+
   2) From inside Songpress++: File menu -> "Create Index PDF...".
      See `showCreateIndexDialog(parent)` at the bottom of this file.
 
@@ -48,6 +52,9 @@ _ = wx.GetTranslation
 # On GTK (Linux) the up/down (+/-) buttons of wx.SpinCtrl take more room,
 # so a narrow field clips the "+". Give the spin controls extra width there.
 _SPIN_W = 96 if sys.platform.startswith('linux') else 70
+
+# Size (px) shared by the info icons shown in the dialog.
+_INFO_ICON_SIZE = 16
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +335,115 @@ def _wm_wildcard():
         _(u"Images"), pats, pats, _(u"All files"))
 
 
+# ---------------------------------------------------------------------------
+#  METADATA  {meta: field value}  (liturgical use) — used to split the index
+# ---------------------------------------------------------------------------
+
+# The field/value definitions live in MetaFields.py, shared with Songpress++
+# (package import first, plain import when CreaIndice.py is run stand-alone).
+try:
+    from .MetaFields import (_meta_fields, _META_DIRECT, _meta_key_names,
+                             _meta_canonical_key, _meta_label)
+except ImportError:
+    from MetaFields import (_meta_fields, _META_DIRECT, _meta_key_names,
+                            _meta_canonical_key, _meta_label)
+
+
+def resolve_meta_field(text):
+    """Turn what the user picked/typed in the "Split by" box into a field
+    descriptor {'key', 'label', 'names', 'direct'}, or None if it is empty.
+
+    `text` may be a translated label ("Liturgical season"), a field id in any
+    of its spellings, or a free custom field name."""
+    text = (text or u"").strip()
+    if not text:
+        return None
+    key = None
+    for k, ident, label, vals in _meta_fields():
+        if text.lower() == label.lower():
+            key = k
+            break
+    if key is None:
+        key = _meta_canonical_key(text)
+    return {'key': key, 'label': _meta_label(key),
+            'names': _meta_key_names(key), 'direct': key in _META_DIRECT}
+
+
+def extract_meta_values(text, field):
+    """Return the list of values the song `text` gives to `field`.
+
+    Reads {meta: field value} (and, for the liturgical fields, the direct
+    form {field: value}); several values separated by commas and several
+    directives are merged, duplicates removed."""
+    alt = u'|'.join(re.escape(n) for n in field['names'])
+    sep = r'(?:\s*:\s*|\s+)'
+    if field['direct']:
+        pat = (r'\{\s*(?:meta\s*:\s*(?:%s)%s|(?:%s)\s*:\s*)([^}]*)\}'
+               % (alt, sep, alt))
+    else:
+        pat = r'\{\s*meta\s*:\s*(?:%s)%s([^}]*)\}' % (alt, sep)
+    out, seen = [], set()
+    for raw in re.findall(pat, text, re.IGNORECASE):
+        for part in raw.split(u','):
+            part = part.strip()
+            if part and part.casefold() not in seen:
+                seen.add(part.casefold())
+                out.append(part)
+    return out
+
+
+def assign_pages(songs, first_page):
+    """Give every song its page in the songbook: `first_page` for the first
+    song of the (sorted) list, then one page per song. Assumes the book has
+    one song per page, in the same order as the index. A song listed in
+    several sections keeps the same page everywhere."""
+    for i, s in enumerate(songs):
+        s['page'] = int(first_page) + i
+
+
+def group_songs(songs, field):
+    """Split `songs` (already sorted) into [(group title, [songs])].
+
+    Groups follow the order of the known values of the field (Advent,
+    Christmas, …); other values come next, alphabetically; songs with no
+    value for the field form the last group. A song with several values
+    appears once in each of its groups. Within a group the song order is
+    kept (by number)."""
+    known = []
+    for k, ident, label, vals in _meta_fields():
+        if k == field['key']:
+            known = vals
+    lookup = {}
+    for idx, (en, tr) in enumerate(known):
+        lookup[en.casefold()] = (idx, tr)
+        lookup[tr.casefold()] = (idx, tr)
+
+    groups = {}      # sort key -> [title, [songs]]
+    unassigned = []
+    for s in songs:
+        vals = s.get('meta') or []
+        if not vals:
+            unassigned.append(s)
+            continue
+        placed = set()
+        for v in vals:
+            hit = lookup.get(v.casefold())
+            if hit:
+                gk, title = (0, hit[0], u""), hit[1]
+            else:
+                gk, title = (1, 0, v.casefold()), v
+            if gk in placed:
+                continue
+            placed.add(gk)
+            groups.setdefault(gk, [title, []])[1].append(s)
+
+    ordered = [(g[0], g[1]) for _k, g in sorted(groups.items(),
+                                                key=lambda kv: kv[0])]
+    if unassigned:
+        ordered.append((_(u"Not specified"), unassigned))
+    return ordered
+
+
 def _walk_files(folder, recursive):
     """Yield (root, filename) for every *file* under `folder`.
 
@@ -390,13 +506,17 @@ _WATERMARK_BYTES_RE = re.compile(rb'\{\s*watermark', re.IGNORECASE)
 
 
 def extract_song_info(path):
-    """Extract (number, title) from a ChordPro file.
+    """Extract (number, title) from a ChordPro file."""
+    return _song_info_from_text(_read_text(path), path)
+
+
+def _song_info_from_text(text, path):
+    """Extract (number, title) from the already-read `text` of file `path`.
 
     - number: int if found in a subtitle such as "Canto numero: 22",
               otherwise None.
     - title: the first {title:...} directive; if absent, the file name.
     """
-    text = _read_text(path)
 
     # --- title ---
     m = _TITLE_RE.search(text)
@@ -422,9 +542,13 @@ def extract_song_info(path):
     return number, title
 
 
-def collect_songs(folder, extension, recursive=True, exclude_watermark=False):
+def collect_songs(folder, extension, recursive=True, exclude_watermark=False,
+                  meta_field=None):
     """Walk the folder and return a sorted list of dicts:
-        {'number': int|None, 'title': str, 'path': str}
+        {'number': int|None, 'title': str, 'path': str[, 'meta': [str, ...]]}
+
+    If `meta_field` (see resolve_meta_field) is given, each song also carries
+    'meta': the values it has for that metadata field (possibly empty).
 
     `extension` may be:
         - a string with or without a dot ('.cho', 'cho'),
@@ -449,8 +573,12 @@ def collect_songs(folder, extension, recursive=True, exclude_watermark=False):
         path = os.path.join(root, name)
         if exclude_watermark and file_contains_watermark(path):
             continue  # skip files carrying a watermark keyword
-        number, title = extract_song_info(path)
-        songs.append({'number': number, 'title': title, 'path': path})
+        text = _read_text(path)
+        number, title = _song_info_from_text(text, path)
+        song = {'number': number, 'title': title, 'path': path}
+        if meta_field:
+            song['meta'] = extract_meta_values(text, meta_field)
+        songs.append(song)
 
     # numbered first (by number, then title), then unnumbered (by title)
     songs.sort(key=lambda s: (
@@ -554,8 +682,14 @@ def _make_watermark(path, opacity, angle, grayscale=False):
 # ---------------------------------------------------------------------------
 
 def build_index_pdf(songs, out_path, heading=None, watermark=None, note=None,
-                    show_count=False):
-    """Create the two-column (number | title) PDF at `out_path`.
+                    show_count=False, groups=None, show_page=False):
+    """Create the (number | title [| page]) PDF at `out_path`.
+
+    `show_page`: add a third column with song['page'] (see assign_pages).
+
+    `groups`, if given, is a list of (group title, [songs]) (see group_songs):
+    the index is then split into sections, one table under each group title.
+    `songs` stays the flat list (used for the totals).
 
     `watermark`, if given, is a dict {'path', 'opacity', 'angle', 'size'}; the
     image is drawn behind the text on every page. `note`, if given, is a text
@@ -573,7 +707,7 @@ def build_index_pdf(songs, out_path, heading=None, watermark=None, note=None,
         from reportlab.lib import colors
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle,
-                                        Paragraph, Spacer)
+                                        Paragraph, Spacer, CondPageBreak)
         from reportlab.lib.enums import TA_LEFT
         from reportlab.lib.utils import ImageReader
     except ImportError as e:
@@ -612,44 +746,72 @@ def build_index_pdf(songs, out_path, heading=None, watermark=None, note=None,
     head_style = ParagraphStyle('IdxHead', parent=styles['Normal'],
                                 fontName='Helvetica-Bold', fontSize=11,
                                 textColor=colors.white)
+    from reportlab.lib.enums import TA_CENTER
+    page_style = ParagraphStyle('IdxPage', parent=txt_style,
+                                alignment=TA_CENTER)
+    page_head_style = ParagraphStyle('IdxPageHead', parent=head_style,
+                                     alignment=TA_CENTER)
 
     doc = SimpleDocTemplate(out_path, pagesize=A4,
                             leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=18 * mm, bottomMargin=18 * mm,
                             title=heading)
 
-    data = [[Paragraph(_(u"No."), head_style),
-             Paragraph(_(u"Title"), head_style)]]
-    n_with_number = 0
-    for s in songs:
-        if s['number'] is not None:
-            num_cell = Paragraph(str(s['number']), num_style)
-            n_with_number += 1
-        else:
-            num_cell = Paragraph(u"\u2014", num_style)  # em dash
-        data.append([num_cell, Paragraph(_escape(s['title']), txt_style)])
+    n_with_number = sum(1 for s in songs if s['number'] is not None)
 
-    # usable width ~170mm: narrow number column, title takes the rest
-    table = Table(data, colWidths=[18 * mm, 152 * mm], repeatRows=1)
-    style = [
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#404040')),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('ALIGN', (0, 0), (0, -1), 'CENTER'),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-        ('LINEBELOW', (0, 0), (-1, 0), 0.75, colors.HexColor('#404040')),
-        ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cccccc')),
-    ]
-    if wm_img is None:
-        # opaque zebra only without a watermark, so the image can show through
-        style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1),
-                      [colors.white, colors.HexColor('#f2f2f2')]))
-    table.setStyle(TableStyle(style))
+    def make_table(rows):
+        head = [Paragraph(_(u"No."), head_style),
+                Paragraph(_(u"Title"), head_style)]
+        if show_page:
+            head.append(Paragraph(_(u"Page"), page_head_style))
+        data = [head]
+        for s in rows:
+            if s['number'] is not None:
+                num_cell = Paragraph(str(s['number']), num_style)
+            else:
+                num_cell = Paragraph(u"\u2014", num_style)  # em dash
+            row = [num_cell, Paragraph(_escape(s['title']), txt_style)]
+            if show_page:
+                row.append(Paragraph(str(s.get('page', u"")), page_style))
+            data.append(row)
 
-    story = [Paragraph(_escape(heading), title_style), table,
-             Spacer(1, 6 * mm)]
+        # usable width ~170mm: narrow number column, title takes the rest
+        widths = [18 * mm, 134 * mm, 18 * mm] if show_page \
+            else [18 * mm, 152 * mm]
+        table = Table(data, colWidths=widths, repeatRows=1)
+        style = [
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#404040')),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+            ('LINEBELOW', (0, 0), (-1, 0), 0.75, colors.HexColor('#404040')),
+            ('LINEBELOW', (0, 1), (-1, -1), 0.25, colors.HexColor('#cccccc')),
+        ]
+        if wm_img is None:
+            # opaque zebra only without a watermark, so the image can show through
+            style.append(('ROWBACKGROUNDS', (0, 1), (-1, -1),
+                          [colors.white, colors.HexColor('#f2f2f2')]))
+        table.setStyle(TableStyle(style))
+        return table
+
+    story = [Paragraph(_escape(heading), title_style)]
+    if groups:
+        group_style = ParagraphStyle('IdxGroup', parent=styles['Normal'],
+                                     fontName='Helvetica-Bold', fontSize=13,
+                                     leading=16, spaceBefore=4 * mm,
+                                     spaceAfter=2 * mm,
+                                     textColor=colors.HexColor('#404040'))
+        for gtitle, gsongs in groups:
+            # never leave a group title alone at the bottom of a page
+            story.append(CondPageBreak(35 * mm))
+            story.append(Paragraph(_escape(gtitle), group_style))
+            story.append(make_table(gsongs))
+    else:
+        story.append(make_table(songs))
+    story.append(Spacer(1, 6 * mm))
 
     if show_count:
         count_style = ParagraphStyle('IdxCount', parent=styles['Normal'],
@@ -777,8 +939,14 @@ def _docx_add_bg_watermark(doc, pil_img, orig_w, size_pct):
 
 
 def build_index_docx(songs, out_path, heading=None, watermark=None, note=None,
-                     show_count=False):
-    """Create the two-column (number | title) Word document at `out_path`.
+                     show_count=False, groups=None, show_page=False):
+    """Create the (number | title [| page]) Word document at `out_path`.
+
+    `show_page`: add a third column with song['page'] (see assign_pages).
+
+    `groups`, if given, is a list of (group title, [songs]) (see group_songs):
+    the index is then split into sections, one table under each group title.
+    `songs` stays the flat list (used for the totals).
 
     `watermark`, if given, is a dict {'path', 'opacity', 'angle', 'size'}; the
     image is placed behind the text on every page. `note`, if given, is a text
@@ -814,31 +982,52 @@ def build_index_docx(songs, out_path, heading=None, watermark=None, note=None,
     hr.bold = True
     hr.font.size = Pt(20)
 
-    col_num_mm, col_title_mm = 18, 152
+    col_num_mm, col_title_mm, col_page_mm = (18, 134, 18) if show_page \
+        else (18, 152, 0)
     white = RGBColor(0xFF, 0xFF, 0xFF)
-    table = doc.add_table(rows=1, cols=2)
-    table.allow_autofit = False
+    n_with_number = sum(1 for s in songs if s['number'] is not None)
 
-    hdr = table.rows[0].cells
-    _docx_cell(hdr[0], _(u"No."), width_mm=col_num_mm, bold=True,
-               fill='404040', color=white, align=WD_ALIGN_PARAGRAPH.CENTER)
-    _docx_cell(hdr[1], _(u"Title"), width_mm=col_title_mm, bold=True,
-               fill='404040', color=white)
+    def add_table(rows):
+        table = doc.add_table(rows=1, cols=3 if show_page else 2)
+        table.allow_autofit = False
 
-    n_with_number = 0
-    for i, s in enumerate(songs):
-        row = table.add_row().cells
-        if s['number'] is not None:
-            num = str(s['number'])
-            n_with_number += 1
-        else:
-            num = u"\u2014"  # em dash
-        # opaque zebra only without a watermark, so the image can show through
-        fill = None if (watermark and watermark.get('path')) \
-            else ('F2F2F2' if i % 2 else None)
-        _docx_cell(row[0], num, width_mm=col_num_mm, bold=True, fill=fill,
-                   align=WD_ALIGN_PARAGRAPH.CENTER)
-        _docx_cell(row[1], s['title'], width_mm=col_title_mm, fill=fill)
+        hdr = table.rows[0].cells
+        _docx_cell(hdr[0], _(u"No."), width_mm=col_num_mm, bold=True,
+                   fill='404040', color=white, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _docx_cell(hdr[1], _(u"Title"), width_mm=col_title_mm, bold=True,
+                   fill='404040', color=white)
+        if show_page:
+            _docx_cell(hdr[2], _(u"Page"), width_mm=col_page_mm, bold=True,
+                       fill='404040', color=white,
+                       align=WD_ALIGN_PARAGRAPH.CENTER)
+
+        for i, s in enumerate(rows):
+            row = table.add_row().cells
+            num = str(s['number']) if s['number'] is not None else u"\u2014"
+            # opaque zebra only without a watermark, so the image can show through
+            fill = None if (watermark and watermark.get('path')) \
+                else ('F2F2F2' if i % 2 else None)
+            _docx_cell(row[0], num, width_mm=col_num_mm, bold=True, fill=fill,
+                       align=WD_ALIGN_PARAGRAPH.CENTER)
+            _docx_cell(row[1], s['title'], width_mm=col_title_mm, fill=fill)
+            if show_page:
+                _docx_cell(row[2], str(s.get('page', u"")),
+                           width_mm=col_page_mm, fill=fill,
+                           align=WD_ALIGN_PARAGRAPH.CENTER)
+
+    if groups:
+        for gtitle, gsongs in groups:
+            gp = doc.add_paragraph()
+            gp.paragraph_format.space_before = Pt(14)
+            gp.paragraph_format.space_after = Pt(4)
+            gp.paragraph_format.keep_with_next = True  # stay with its table
+            gr = gp.add_run(gtitle)
+            gr.bold = True
+            gr.font.size = Pt(13)
+            gr.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+            add_table(gsongs)
+    else:
+        add_table(songs)
 
     if show_count:
         cp = doc.add_paragraph()
@@ -900,7 +1089,7 @@ class IndexPanel(wx.Panel):
                                     _(u"Requirements for the songs"))
         sb_req = box_req.GetStaticBox()
         req_row = wx.BoxSizer(wx.HORIZONTAL)
-        req_bmp = _info_icon_bitmap(16, sb_req)
+        req_bmp = _info_icon_bitmap(_INFO_ICON_SIZE, sb_req)
         if req_bmp is not None:
             req_row.Add(wx.StaticBitmap(sb_req, bitmap=req_bmp),
                         0, wx.ALIGN_TOP | wx.ALL, 6)
@@ -950,7 +1139,8 @@ class IndexPanel(wx.Panel):
             label=_(u"Add a note at the end of the index about excluded songs"))
         self.noteWmCb.SetValue(_config().ReadBool(u"wm_note", False))
         noteRow.Add(self.noteWmCb, 0, wx.ALIGN_CENTER_VERTICAL)
-        note_bmp = _info_icon_bitmap(12, box_dir.GetStaticBox())
+        note_bmp = _info_icon_bitmap(_INFO_ICON_SIZE,
+                                     box_dir.GetStaticBox())
         if note_bmp is not None:
             self.noteIcon = wx.StaticBitmap(box_dir.GetStaticBox(),
                                             bitmap=note_bmp)
@@ -977,6 +1167,28 @@ class IndexPanel(wx.Panel):
         _set_tip(self.showCountCb,
                  _(u"Add a line at the end of the index with the total "
                    u"number of songs it contains."))
+        # optional "Page" column: pages are computed from the position of each
+        # song (one song per page), only the first page is typed by hand
+        pageRow = wx.BoxSizer(wx.HORIZONTAL)
+        self.pageCb = wx.CheckBox(
+            box_dir.GetStaticBox(),
+            label=_(u"Add a page column, first song on page:"))
+        self.pageCb.SetValue(_config().ReadBool(u"page_on", False))
+        pageRow.Add(self.pageCb, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        self.pageSpin = wx.SpinCtrl(box_dir.GetStaticBox(), min=1, max=9999,
+                                    initial=_config().ReadInt(u"page_first", 1),
+                                    size=(_SPIN_W, -1))
+        pageRow.Add(self.pageSpin, 0, wx.ALIGN_CENTER_VERTICAL)
+        box_dir.Add(pageRow, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 4)
+        _page_tip = _(u"Adds a Page column. Assumes the songbook has one song "
+                      u"per page, in the same order as this index: the first "
+                      u"song is on the page you type, the next ones follow.")
+        _set_tip(self.pageCb, _page_tip)
+        _set_tip(self.pageSpin, _page_tip)
+        self.pageCb.Bind(wx.EVT_CHECKBOX, self._on_page_changed)
+        self.pageSpin.Bind(wx.EVT_SPINCTRL, self._on_page_changed)
+        self.pageSpin.Bind(wx.EVT_TEXT, self._on_page_changed)
+        self.pageSpin.Enable(self.pageCb.GetValue())
         _set_tip(self.dirPicker, _(u"Folder that contains the song files."))
         _set_tip(self.recursiveCb,
                  _(u"Also scan the subfolders of the main folder."))
@@ -1042,6 +1254,41 @@ class IndexPanel(wx.Panel):
         self.excludeWmCb.Bind(wx.EVT_CHECKBOX, self._on_exclude_changed)
 
         outer.Add(box_ext, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        # --- split the index by a metadata field (optional) ---
+        box_grp = wx.StaticBoxSizer(wx.VERTICAL, self,
+                                    _(u"Split by metadata (optional)"))
+        sbg = box_grp.GetStaticBox()
+        grow = wx.BoxSizer(wx.HORIZONTAL)
+        self.groupCb = wx.CheckBox(sbg, label=_(u"Split the songs by:"))
+        self.groupCb.SetValue(_config().ReadBool(u"group_on", False))
+        grow.Add(self.groupCb, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        labels = [f[2] for f in _meta_fields()]
+        saved = _config().Read(u"group_field", u"")
+        # editable combo, like the Songpress++ "Metadata" dialog: pick one of
+        # the known fields or type a custom one
+        self.groupField = wx.ComboBox(
+            sbg, value=_meta_label(saved) if saved else labels[0],
+            choices=labels, style=wx.CB_DROPDOWN)
+        grow.Add(self.groupField, 1, wx.ALIGN_CENTER_VERTICAL)
+        box_grp.Add(grow, 0, wx.EXPAND | wx.ALL, 4)
+        box_grp.Add(wx.StaticText(
+            sbg, label=_(u"Each value of the field becomes a section of the "
+                         u"index, e.g. {meta: liturgical_season Advent}.") +
+                       u"\n" +
+                       _(u"Songs without the field are listed last.")),
+            0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        _set_tip(self.groupCb,
+                 _(u"Group the index into sections, one for each value of the "
+                   u"chosen metadata field."))
+        _set_tip(self.groupField,
+                 _(u"Metadata field to split by. Choose one from the list or "
+                   u"type a custom field."))
+        self.groupCb.Bind(wx.EVT_CHECKBOX, self._on_group_changed)
+        self.groupField.Bind(wx.EVT_COMBOBOX, self._on_group_changed)
+        self.groupField.Bind(wx.EVT_TEXT, self._on_group_changed)
+        self._update_group_enabled()
+        outer.Add(box_grp, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # --- background watermark (optional) ---
         box_wm = wx.StaticBoxSizer(wx.VERTICAL, self,
@@ -1215,6 +1462,30 @@ class IndexPanel(wx.Panel):
         cfg = _config()
         cfg.WriteBool(u"wm_note", self.noteWmCb.GetValue())
         cfg.Flush()
+
+    def _update_group_enabled(self):
+        """The field chooser is only usable while splitting is switched on."""
+        self.groupField.Enable(self.groupCb.GetValue())
+
+    def _on_group_changed(self, _evt):
+        """Remember the splitting choice (the field is stored by its stable
+        English id, so it survives a change of interface language)."""
+        self._update_group_enabled()
+        cfg = _config()
+        cfg.WriteBool(u"group_on", self.groupCb.GetValue())
+        fld = resolve_meta_field(self.groupField.GetValue())
+        if fld is not None:
+            cfg.Write(u"group_field", fld['key'])
+        cfg.Flush()
+        _evt.Skip()
+
+    def _on_page_changed(self, _evt):
+        self.pageSpin.Enable(self.pageCb.GetValue())
+        cfg = _config()
+        cfg.WriteBool(u"page_on", self.pageCb.GetValue())
+        cfg.WriteInt(u"page_first", self.pageSpin.GetValue())
+        cfg.Flush()
+        _evt.Skip()
 
     def _on_show_count_changed(self, _evt):
         cfg = _config()
@@ -1396,14 +1667,29 @@ class IndexPanel(wx.Panel):
         note = _exclusion_note() if (self.excludeWmCb.GetValue()
                                      and self.noteWmCb.GetValue()) else None
 
+        # optional split by a metadata field
+        meta_field = None
+        if self.groupCb.GetValue():
+            meta_field = resolve_meta_field(self.groupField.GetValue())
+            if meta_field is None:
+                wx.MessageBox(_(u"Choose or type the metadata field to split by."),
+                              _(u"Warning"), wx.OK | wx.ICON_WARNING, self)
+                return
+
         self.status.SetLabel(_(u"Scanning files\u2026"))
         wx.BeginBusyCursor()
         try:
             songs = collect_songs(
                 folder, ext, recursive=recursive,
-                exclude_watermark=self.excludeWmCb.GetValue())
+                exclude_watermark=self.excludeWmCb.GetValue(),
+                meta_field=meta_field)
         finally:
             wx.EndBusyCursor()
+        show_page = self.pageCb.GetValue()
+        if show_page and songs:
+            assign_pages(songs, self.pageSpin.GetValue())
+        groups = group_songs(songs, meta_field) if (meta_field and songs) \
+            else None
 
         if not songs:
             self.status.SetLabel("")
@@ -1430,7 +1716,8 @@ class IndexPanel(wx.Panel):
         try:
             total, with_num = builder(songs, out_path, heading=heading,
                                       watermark=watermark, note=note,
-                                      show_count=self.showCountCb.GetValue())
+                                      show_count=self.showCountCb.GetValue(),
+                                      groups=groups, show_page=show_page)
         except RuntimeError as e:
             wx.EndBusyCursor()
             self.status.SetLabel("")
@@ -1449,6 +1736,8 @@ class IndexPanel(wx.Panel):
 
         without = total - with_num
         msg = _(u"Created the index with %d songs") % total
+        if groups:
+            msg += _(u" split into %d sections") % len(groups)
         if without:
             msg += _(u" (%d without a number, placed at the end)") % without
         msg += ".\n\n%s" % out_path

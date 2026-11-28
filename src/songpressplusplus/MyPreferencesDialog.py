@@ -124,6 +124,7 @@ class MyPreferencesDialog(PreferencesDialog):
         self.cmPropagateChorusChords.SetValue(getattr(self.pref, 'cmPropagateChorusChords', True))
         self.cmCopyTextOnly.SetValue(self.pref.cmCopyTextOnly)
         self.cmEditDirective.SetValue(getattr(self.pref, 'cmEditDirective', True))
+        self.cmMetadata.SetValue(getattr(self.pref, 'cmMetadata', True))
         self.cmSelectAll.SetValue(self.pref.cmSelectAll)
         self.cmShowIcons.SetValue(getattr(self.pref, 'cmShowIcons', True))
 
@@ -317,6 +318,35 @@ class MyPreferencesDialog(PreferencesDialog):
         self.liveDriverPollCB.SetValue(getattr(self.pref, 'liveDriverPoll', True))
         self.askDriverPrinterCB.SetValue(getattr(self.pref, 'askDriverPrinter', True))
         self.printPreviewAlwaysOnTopCB.SetValue(getattr(self.pref, 'printPreviewAlwaysOnTop', False))
+        self.metaDisplayCB.SetValue(getattr(self.pref, 'metaDisplay', False))
+
+        # Stile dei metadati {meta:}
+        _ml = getattr(self.pref, 'metaLabelColourHex', '#6E6E6E')
+        self.metaLabelHexCtrl.SetValue(_ml)
+        self.metaLabelColourSwatch.SetBackgroundColour(self._hex_to_colour(_ml))
+        self.metaLabelSizeSpin.SetValue(int(getattr(self.pref, 'metaLabelSizePct', 85)))
+        self.metaValueBoldCB.SetValue(getattr(self.pref, 'metaValueBold', True))
+        self.metaValueItalicCB.SetValue(getattr(self.pref, 'metaValueItalic', True))
+        try:
+            _faces = sorted(set(wx.FontEnumerator().GetFacenames()), key=lambda f: f.lower())
+        except Exception:
+            _faces = []
+        self.metaValueFaceCombo.Set([u""] + _faces)
+        self.metaValueFaceCombo.SetValue(getattr(self.pref, 'metaValueFace', ''))
+        _mv = getattr(self.pref, 'metaValueColourHex', '')
+        self.metaValueHexCtrl.SetValue(_mv)
+        self.metaValueColourSwatch.SetBackgroundColour(
+            self._hex_to_colour(_mv) if _mv else wx.NullColour)
+        _sc = getattr(self.pref, 'metaSeasonColours', None) or {}
+        for _k, _l, _d in self._metaSeasonRows:
+            _h = _sc.get(_k, _d)
+            getattr(self, 'metaSeason_%s_HexCtrl' % _k).SetValue(_h)
+            getattr(self, 'metaSeason_%s_Swatch' % _k).SetBackgroundColour(
+                self._hex_to_colour(_h))
+        _mode = getattr(self.pref, 'metaColourMode', 'fixed')
+        self.metaColourFixed.SetValue(_mode != 'season')
+        self.metaColourSeason.SetValue(_mode == 'season')
+        self._UpdateMetaColourEnable()
 
         # Nessun accordo: blocchi da nascondere
         self.hideIntroChordCB.SetValue(getattr(self.pref, 'hideIntroChord', False))
@@ -671,6 +701,65 @@ class MyPreferencesDialog(PreferencesDialog):
             sw.SetBackgroundColour(chosen)
             sw.Refresh()
         dlg.Destroy()
+
+    # ── Stile dei metadati {meta:} ─────────────────────────────────────────
+    def _UpdateMetaColourEnable(self):
+        """Il colore fisso e' usato solo in modalita' «fisso» (in modalita'
+        «per tempo liturgico» vale solo per i campi diversi dal tempo)."""
+        # Resta attivo anche in modalita' stagione: serve ai campi non liturgici
+        # e ai tempi non riconosciuti. Si limita a evidenziare la differenza.
+        season = self.metaColourSeason.GetValue()
+        for _k, _l, _d in self._metaSeasonRows:
+            for _s in ('HexCtrl', 'Btn', 'Swatch'):
+                getattr(self, 'metaSeason_%s_%s' % (_k, _s)).Enable(season)
+        self.metaSeasonResetBtn.Enable(season)
+        self.metaValueColourBtn.SetToolTip(
+            _(u"Colour used for the other fields and for unrecognised seasons")
+            if season else
+            _(u"Colour of the value. Leave empty to use the subtitle colour."))
+
+    def OnMetaSeasonReset(self, evt):
+        for _k, _l, _d in self._metaSeasonRows:
+            getattr(self, 'metaSeason_%s_HexCtrl' % _k).SetValue(_d)
+
+    def OnMetaColourModeChanged(self, evt):
+        self._UpdateMetaColourEnable()
+        evt.Skip()
+
+    def _MetaHexChanged(self, hexctrl, swatch):
+        txt = hexctrl.GetValue().strip()
+        swatch.SetBackgroundColour(self._hex_to_colour(txt) if txt else wx.NullColour)
+        swatch.Refresh()
+
+    def _MetaPickColour(self, hexctrl, swatch):
+        current = self._hex_to_colour(hexctrl.GetValue())
+        data = wx.ColourData()
+        data.SetColour(current)
+        data.SetChooseFull(True)
+        self._apply_custom_colours(data, 'customColoursMeta')
+        dlg = wx.ColourDialog(self, data)
+        if dlg.ShowModal() == wx.ID_OK:
+            result_data = dlg.GetColourData()
+            chosen = result_data.GetColour()
+            self._read_custom_colours(result_data, 'customColoursMeta')
+            hexctrl.SetValue(self._colour_to_hex(chosen))
+            swatch.SetBackgroundColour(chosen)
+            swatch.Refresh()
+        dlg.Destroy()
+
+    def OnMetaLabelHexChanged(self, evt):
+        self._MetaHexChanged(self.metaLabelHexCtrl, self.metaLabelColourSwatch)
+        evt.Skip()
+
+    def OnMetaLabelPickColour(self, evt):
+        self._MetaPickColour(self.metaLabelHexCtrl, self.metaLabelColourSwatch)
+
+    def OnMetaValueHexChanged(self, evt):
+        self._MetaHexChanged(self.metaValueHexCtrl, self.metaValueColourSwatch)
+        evt.Skip()
+
+    def OnMetaValuePickColour(self, evt):
+        self._MetaPickColour(self.metaValueHexCtrl, self.metaValueColourSwatch)
 
     def OnTempoIconColourHexChanged(self, evt):
         c = self._hex_to_colour(self.tempoIconColourHexCtrl.GetValue())
@@ -2207,6 +2296,21 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.liveDriverPoll    = self.liveDriverPollCB.GetValue()
         self.pref.askDriverPrinter  = self.askDriverPrinterCB.GetValue()
         self.pref.printPreviewAlwaysOnTop = self.printPreviewAlwaysOnTopCB.GetValue()
+        self.pref.metaDisplay = self.metaDisplayCB.GetValue()
+        # Stile dei metadati (Save() lo salva e lo applica al Renderer)
+        _lh = self.metaLabelHexCtrl.GetValue().strip()
+        self.pref.metaLabelColourHex = self.pref._ValidHex(_lh, '#6E6E6E')
+        self.pref.metaLabelSizePct = max(50, min(120, int(self.metaLabelSizeSpin.GetValue())))
+        self.pref.metaValueBold = self.metaValueBoldCB.GetValue()
+        self.pref.metaValueItalic = self.metaValueItalicCB.GetValue()
+        self.pref.metaValueFace = self.metaValueFaceCombo.GetValue().strip()
+        _vh = self.metaValueHexCtrl.GetValue().strip()
+        self.pref.metaValueColourHex = self.pref._ValidHex(_vh, '') if _vh else ''
+        self.pref.metaColourMode = 'season' if self.metaColourSeason.GetValue() else 'fixed'
+        self.pref.metaSeasonColours = {
+            _k: self.pref._ValidHex(
+                getattr(self, 'metaSeason_%s_HexCtrl' % _k).GetValue(), _d)
+            for _k, _l, _d in self._metaSeasonRows}
         # Viewer guida rapida
         _viewer_keys = ['auto', 'markdown', 'mistune', 'builtin']
         sel = self.guideViewerCh.GetSelection()
@@ -2291,6 +2395,7 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.cmPropagateChorusChords = self.cmPropagateChorusChords.GetValue()
         self.pref.cmCopyTextOnly          = self.cmCopyTextOnly.GetValue()
         self.pref.cmEditDirective         = self.cmEditDirective.GetValue()
+        self.pref.cmMetadata              = self.cmMetadata.GetValue()
         self.pref.cmSelectAll    = self.cmSelectAll.GetValue()
         self.pref.cmShowIcons    = self.cmShowIcons.GetValue()
         # Visibilità icone toolbar Inserisci

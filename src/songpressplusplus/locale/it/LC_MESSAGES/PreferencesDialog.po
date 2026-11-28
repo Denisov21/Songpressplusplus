@@ -495,6 +495,9 @@ msgstr "Medie (19×19)"
 msgid "Medium toolbar icon size (19×19 pixels, 1.2× larger)."
 msgstr "Icone medie nella barra degli strumenti (19×19 pixel, 1,2× più grandi)."
 
+msgid "Metadata"
+msgstr "Metadato"
+
 msgid "Mode buttons"
 msgstr "Pulsanti modalità"
 
@@ -674,6 +677,9 @@ msgstr "Mostra il comando 'Elimina' nel menu contestuale (tasto destro)."
 
 msgid "Show the 'Edit directive' command in the right-click context menu when you click on a directive that has its own dialog (e.g. {taste:}, {fingering:}, {key:}). It reopens the dialog that created it."
 msgstr "Mostra il comando 'Modifica direttiva' nel menu contestuale (clic destro) quando si clicca su una direttiva che ha una propria finestra (es. {taste:}, {fingering:}, {key:}). Riapre la finestra che l'ha creata."
+
+msgid "Show the 'Metadata' item in the right-click context menu when you click on a {meta:}, {tempo:}, {time:} or {key:} directive."
+msgstr "Mostra la voce 'Metadato' nel menu contestuale (clic destro) quando si clicca su una direttiva {meta:}, {tempo:}, {time:} o {key:}."
 
 msgid "Show the 'Paste chords' command in the right-click context menu."
 msgstr "Mostra il comando 'Incolla accordi' nel menu contestuale (tasto destro)."
@@ -1019,3 +1025,81 @@ msgstr ""
 "chiede prima il driver di quale stampante installata aprire. Se disattivo, "
 "apre il driver della stampante predefinita di Windows (ad esempio "
 "\"Microsoft Print to PDF\"), senza chiedere."
+
+msgid "Advent, Lent"
+msgstr "Avvento, Quaresima"
+
+msgid "By liturgical season"
+msgstr "Per tempo liturgico"
+
+msgid "Christmas, Easter"
+msgstr "Natale, Pasqua"
+
+msgid "Colour of the field name (e.g. \"Liturgical season:\")"
+msgstr "Colore del nome del campo (es. «Tempo liturgico:»)"
+
+msgid "Colour of the value. Leave empty to use the subtitle colour."
+msgstr "Colore del valore. Lascia vuoto per usare quello del sottotitolo."
+
+msgid "Colour used when the liturgical season is shown by colour"
+msgstr "Colore usato quando il tempo liturgico è mostrato a colori"
+
+msgid "Colour used for the other fields and for unrecognised seasons"
+msgstr "Colore usato per gli altri campi e per i tempi non riconosciuti"
+
+msgid "Fixed"
+msgstr "Fisso"
+
+msgid "Fixed colour"
+msgstr "Colore fisso"
+
+msgid "Font of the value. Leave empty to use the subtitle font."
+msgstr "Carattere del valore. Lascia vuoto per usare quello del sottotitolo."
+
+msgid "Italic"
+msgstr "Corsivo"
+
+msgid "Label colour"
+msgstr "Colore etichetta"
+
+msgid "Label size (% of subtitle font)"
+msgstr "Dimensione etichetta (% del carattere del sottotitolo)"
+
+msgid "Marian"
+msgstr "Mariano"
+
+msgid "Metadata style"
+msgstr "Stile dei metadati"
+
+msgid "Ordinary Time"
+msgstr "Tempo ordinario"
+
+msgid "Restore default colours"
+msgstr "Ripristina colori predefiniti"
+
+msgid "Restore the four liturgical season colours to their defaults"
+msgstr "Ripristina i quattro colori dei tempi liturgici ai valori predefiniti"
+
+msgid "Show metadata in the page and in print {meta:}"
+msgstr "Mostra i metadati nella pagina e in stampa {meta:}"
+
+msgid "Size of the field name as a percentage of the subtitle font (default: 85%)"
+msgstr "Dimensione del nome del campo in percentuale del carattere del sottotitolo (predefinito: 85%)"
+
+msgid "Use the same colour for every metadata value"
+msgstr "Usa lo stesso colore per tutti i valori dei metadati"
+
+msgid "Value colour"
+msgstr "Colore del valore"
+
+msgid "Value font"
+msgstr "Carattere del valore"
+
+msgid "Value style"
+msgstr "Stile del valore"
+
+msgid "Violet for Advent and Lent, green for Ordinary Time, gold for Christmas and Easter, light blue for Marian songs. It applies only to the \"Liturgical season\" field; the other fields use the fixed colour."
+msgstr "Viola per Avvento e Quaresima, verde per il Tempo ordinario, oro per Natale e Pasqua, azzurro per i brani mariani. Vale solo per il campo «Tempo liturgico»; gli altri campi usano il colore fisso."
+
+msgid "When enabled, the {meta:} directives (liturgical season, Mass moment) are shown as a line under the title in the preview, in printing and in exports. When disabled they stay in the file but are hidden. The same option is in the Insert > Metadata dialog."
+msgstr "Se attivo, le direttive {meta:} (tempo liturgico, momento della Messa) vengono mostrate come riga sotto il titolo nell'anteprima, in stampa e nelle esportazioni. Se disattivo restano nel file ma sono nascoste. La stessa opzione è nella finestra Inserisci > Metadato."

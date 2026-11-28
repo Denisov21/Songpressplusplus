@@ -557,6 +557,12 @@
           <bitmap>../img/key.png</bitmap>
           <help>Insert ChordPro directive to set song key (e.g. Am, C, G)</help>
         </object>
+        <object class="wxMenuItem" name="insertMeta">
+          <label>_Metadata {meta:}...</label>
+          <accel></accel>
+          <help>Insert the ChordPro {meta:} directive with a custom metadata field (e.g. tempo_liturgico, momento)</help>
+          <bitmap>../img/metadata.png</bitmap>
+        </object>
         <object class="separator"/>
         <object class="wxMenuItem" name="insertImage">
           <label>_Image {image:}...</label>

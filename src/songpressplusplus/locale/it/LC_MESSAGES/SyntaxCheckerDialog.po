@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Songpress++ 1.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-04-02 00:00+0000\n"
-"PO-Revision-Date: 2026-11-20 12:00+0100\n"
+"PO-Revision-Date: 2026-11-27 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -495,8 +495,14 @@ msgid "%s: 'middlec' specified more than once"
 msgstr "%s: 'middlec' specificato più di una volta"
 
 #: SyntaxChecker.py
-msgid "%s: 'middlec' must be show or hide, got '%s'"
-msgstr "%s: 'middlec' deve essere show o hide, trovato '%s'"
+msgid "%s: 'middlec' must be show, label, both or hide, got '%s'"
+msgstr "%s: 'middlec' deve essere show, label, both o hide, trovato '%s'"
+
+#. The option name is not all lowercase (e.g. MiddleC=), so it is ignored
+#. First %s = directive, second %s = option name as written
+#: SyntaxChecker.py
+msgid "%s: '%s' must be written in lowercase ('middlec'), otherwise it is ignored"
+msgstr "%s: '%s' va scritto in minuscolo ('middlec'), altrimenti viene ignorato"
 
 # -----------------------------------------------------------------------
 # Opzione {linespacing: N rel} (modalità relativa, esclude i beats_time)

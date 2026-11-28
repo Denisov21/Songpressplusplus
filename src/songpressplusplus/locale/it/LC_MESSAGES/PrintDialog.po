@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Songpress++ PrintDialog\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-05-04 00:00+0000\n"
-"PO-Revision-Date: 2026-05-11 20:30+0200\n"
+"PO-Revision-Date: 2026-11-23 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -321,3 +321,29 @@ msgstr "Scegli la stampante di cui aprire le impostazioni del driver:"
 
 msgid "Driver settings"
 msgstr "Impostazioni driver"
+
+# ── Numero di pagina («Opzioni avanzate») ─────────────────────────────────────
+
+msgid "Page number:"
+msgstr "Numero di pagina:"
+
+msgid "None"
+msgstr "Nessuno"
+
+msgid "Bottom left"
+msgstr "In basso a sinistra"
+
+msgid "Bottom center"
+msgstr "In basso al centro"
+
+msgid "Bottom right"
+msgstr "In basso a destra"
+
+msgid "Prints the page number at the bottom of each page, inside the bottom margin (keep it at least 12 mm). With 2 pages per sheet each half gets its own number."
+msgstr "Stampa il numero di pagina in fondo a ogni pagina, dentro il margine inferiore (tienilo di almeno 12 mm). Con 2 pagine per foglio ogni metà ha il suo numero."
+
+msgid "Start numbering from:"
+msgstr "Parti dal numero:"
+
+msgid "Number of the first page printed (e.g. the page of the song in the songbook)."
+msgstr "Numero della prima pagina stampata (ad es. la pagina del brano nel libro di canti)."

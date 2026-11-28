@@ -507,6 +507,134 @@ class Renderer(object):
         self.format = self.sf.subtitle
         self.AddText(title, SongText.subtitle)
 
+    # ── Riga dei metadati ({meta_show: Campo: valore}) ────────────────────────
+    # Stile: etichetta («Tempo liturgico:») piccola e grigia, valore
+    # («Avvento») in evidenza. Per cambiare l'aspetto basta modificare questi
+    # valori: nessun altro punto del codice li usa.
+    META_LABEL_COLOUR = (110, 110, 110)  # grigio (None = colore del sottotitolo)
+    META_LABEL_SCALE  = 0.85             # corpo dell'etichetta rispetto al sottotitolo
+    META_VALUE_BOLD   = True
+    META_VALUE_ITALIC = True
+    META_VALUE_FACE   = None             # nome del carattere (es. u"Georgia"); None = quello del sottotitolo
+    META_VALUE_COLOUR = None             # (r, g, b) oppure None = colore del sottotitolo
+
+    @classmethod
+    def SetMetaStyle(cls, label_colour_hex=None, label_size_pct=None,
+                     value_bold=None, value_italic=None, value_face=None,
+                     value_colour_hex=None, colour_mode=None,
+                     season_colours=None):
+        """Imposta lo stile della riga dei metadati (le opzioni di Songpress++).
+        Vale per tutti i Renderer (anteprima, stampa, esportazioni). Un
+        argomento None lascia invariato il valore corrente; una stringa vuota
+        per colore o carattere significa «come il sottotitolo»."""
+        def _rgb(h):
+            h = (h or u'').strip().lstrip(u'#')
+            if len(h) == 6:
+                try:
+                    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+                except ValueError:
+                    pass
+            return None
+        if label_colour_hex is not None:
+            cls.META_LABEL_COLOUR = _rgb(label_colour_hex)
+        if label_size_pct is not None:
+            cls.META_LABEL_SCALE = max(0.3, min(2.0, float(label_size_pct) / 100.0))
+        if value_bold is not None:
+            cls.META_VALUE_BOLD = bool(value_bold)
+        if value_italic is not None:
+            cls.META_VALUE_ITALIC = bool(value_italic)
+        if value_face is not None:
+            cls.META_VALUE_FACE = value_face.strip() or None
+        if value_colour_hex is not None:
+            cls.META_VALUE_COLOUR = _rgb(value_colour_hex)
+        if season_colours:
+            cols = dict(cls.META_SEASON_COLOURS)
+            for grp, h in season_colours.items():
+                rgb = _rgb(h)
+                if grp in cols and rgb:
+                    cols[grp] = rgb
+            cls.META_SEASON_COLOURS = cols
+        if colour_mode is not None:
+            cls.META_COLOUR_MODE = u'season' if colour_mode == u'season' else u'fixed'
+
+    # Colore del valore in base al tempo liturgico (modalita' 'season'):
+    # vale solo per il campo «Tempo liturgico»; gli altri usano il colore fisso.
+    META_COLOUR_MODE = u'fixed'
+    # Quattro colori (gruppi); ogni tempo appartiene a un gruppo.
+    META_SEASON_COLOURS = {
+        u"violet": (123, 45, 142), u"green": (46, 125, 50),
+        u"gold": (184, 134, 11), u"blue": (42, 139, 214),
+    }
+    META_SEASON_GROUP = {
+        u"Advent": u"violet", u"Lent": u"violet",
+        u"Ordinary Time": u"green",
+        u"Christmas": u"gold", u"Easter": u"gold", u"Easter Triduum": u"gold",
+        u"Marian": u"blue",
+    }
+
+    @classmethod
+    def _meta_season_colour(cls, label, value):
+        """(r,g,b) del tempo liturgico indicato da «label: value», o None se
+        il campo non e' il tempo liturgico o il valore non e' riconosciuto."""
+        try:
+            try:
+                from .MetaFields import _meta_fields
+            except ImportError:
+                from MetaFields import _meta_fields
+            for key, ident, lab, vals in _meta_fields():
+                if key != u"liturgical_season":
+                    continue
+                if label.strip().lower() not in (lab.lower(), u"liturgical season"):
+                    return None
+                for part in value.split(u","):
+                    p = part.strip().lower()
+                    for canon, tr in vals:
+                        if p in (canon.lower(), tr.lower()):
+                            return cls.META_SEASON_COLOURS.get(
+                                cls.META_SEASON_GROUP.get(canon))
+        except Exception:
+            pass
+        return None
+
+    def AddMetaLine(self, text):
+        """Riga sotto il titolo per un metadato «Campo: valore»: due testi
+        sulla stessa riga, l'etichetta discreta e il valore in evidenza.
+        Se il testo non ha la forma «Campo: valore» si comporta come un
+        normale sottotitolo."""
+        label, sep, value = text.partition(u': ')
+        if not sep or not value.strip():
+            self.AddSubTitle(text)
+            return
+        if self.currentBlock is None or self.currentBlock.type != SongBlock.title:
+            self.BeginBlock(SongBlock.title)
+        self.format = self.sf.subtitle
+        self.BeginLine()
+        fmt = self.format
+
+        lab_font = wx.Font(fmt.wxFont)
+        lab_font.SetPointSize(max(1, int(round(
+            lab_font.GetPointSize() * self.META_LABEL_SCALE))))
+        lab_col = wx.Colour(*self.META_LABEL_COLOUR) \
+            if self.META_LABEL_COLOUR else fmt.color
+        self.currentLine.AddBox(
+            SongText(label + u': ', lab_font, SongText.subtitle, lab_col))
+
+        val_font = self._styled_font(fmt.wxFont, self.META_VALUE_BOLD,
+                                     self.META_VALUE_ITALIC, False)
+        if self.META_VALUE_FACE:
+            if val_font is fmt.wxFont:
+                val_font = wx.Font(val_font)
+            val_font.SetFaceName(self.META_VALUE_FACE)
+        season = self._meta_season_colour(label, value) \
+            if self.META_COLOUR_MODE == u'season' else None
+        if season:
+            val_col = wx.Colour(*season)
+        else:
+            val_col = wx.Colour(*self.META_VALUE_COLOUR) \
+                if self.META_VALUE_COLOUR else fmt.color
+        self.currentLine.AddBox(
+            SongText(value.strip(), val_font, SongText.subtitle, val_col))
+
     def BeginLine(self):
         if self.currentLine is None:
             if self.song.drawWholeSong or self.fromLine <= self.lineCount <= self.toLine:
@@ -828,6 +956,16 @@ class Renderer(object):
                     elif cmd == 'end_of_part' or cmd == 'eop':
                         if state == SongBlock.verse:
                             self.EndBlock()
+                    elif cmd == 'meta_show':
+                        # Metadato {meta: campo valore} da mostrare in pagina
+                        # (es. tempo liturgico). Direttiva interna: la scrive
+                        # SongpressFrame._render_meta_directives con il testo gia'
+                        # tradotto ("Tempo liturgico: Avvento") quando 'Metadata'
+                        # e' disattivato. E' una riga sotto il titolo, come
+                        # {album:} o {capo:}, non un commento tra parentesi.
+                        a = self.GetAttribute()
+                        if a is not None and a.strip() != '':
+                            self.AddMetaLine(a.strip())
                     # Metadati estesi (ChordPro 6) — trattati come puri metadati:
                     # non visualizzati nell'anteprima, ignorati silenziosamente.
                     elif cmd in ('sorttitle', 'keywords', 'topic', 'collection',

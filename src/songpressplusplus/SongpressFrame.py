@@ -90,6 +90,10 @@ if platform.system() == 'Windows':
     import wx.msw
 
 
+from .MetaFields import (_meta_fields, _META_LEGACY, _META_DIRECT,
+                         _meta_key_names, _meta_canonical_key, _meta_label,
+                         _meta_value_tr)
+
 class DirectivePreviewField(wx.ScrolledWindow):
     """Campo di anteprima direttiva: una riga, sola lettura.
 
@@ -830,6 +834,11 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.pref.timeDisplay = True
         if not hasattr(self.pref, 'keyDisplay'):
             self.pref.keyDisplay = True
+        if not hasattr(self.pref, 'metaDisplay'):
+            self.pref.metaDisplay = False
+        # Ripristina le modalità di visualizzazione di tempo, misura, tonalità
+        # e {meta:} salvate nel config (sopravvivono al riavvio)
+        self._LoadTempoDisplay()
         if not hasattr(self.pref, 'tempoIconSize'):
             self.pref.tempoIconSize = 24
         if not hasattr(self.pref, 'tempoIconColourHex'):
@@ -1124,6 +1133,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._showCommentsMenuId = xrc.XRCID('showComments')
         self._showKeyboardsMenuId = xrc.XRCID('showKeyboards')
         self._SyncArrowMenuChecks()
+        self._BuildMetadataOnlyMenu()
         self._showHoverHelpMenuId = xrc.XRCID('showHoverHelp')
         self._SyncHoverHelpUI()
         self._ApplyHoverHelpMenuIcon()
@@ -1702,33 +1712,111 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 pass
         return False
 
+    def _BuildMetadataOnlyMenu(self):
+        """Aggiunge, nel menu che contiene Inserisci > Metadato, il
+        sottomenu «Solo metadati»: una voce con spunta per {meta:}, tempo,
+        misura e tonalità. Spunta presente = la direttiva resta nel testo ma
+        il suo valore non compare in anteprima e in stampa."""
+        item = self.menuBar.FindItemById(xrc.XRCID('insertMeta'))
+        if item is None:
+            return
+        parent = item.GetMenu()
+        submenu = wx.Menu()
+        self._metadataOnlyIds = {}  # id voce di menu -> chiave
+        for key, label in (('meta', _("{meta:} directives")),
+                           ('tempo', _("Tempo")),
+                           ('time', _("Time signature")),
+                           ('key', _("Key"))):
+            entry = submenu.AppendCheckItem(wx.ID_ANY, label)
+            self._metadataOnlyIds[entry.GetId()] = key
+            self.frame.Bind(wx.EVT_MENU, self._OnToggleMetadataOnly, id=entry.GetId())
+            # la spunta si allinea da sola anche dopo le finestre di dialogo
+            self.frame.Bind(wx.EVT_UPDATE_UI, self._OnUpdateMetadataOnly, id=entry.GetId())
+        parent.AppendSeparator()
+        parent.AppendSubMenu(submenu, _("Metadata only"))
+
+    def _IsMetadataOnly(self, key):
+        if key == 'tempo':
+            return getattr(self.pref, 'tempoDisplay', 0) == -1
+        default = (key != 'meta')
+        return not getattr(self.pref, key + 'Display', default)
+
+    def _OnUpdateMetadataOnly(self, evt):
+        key = self._metadataOnlyIds.get(evt.GetId())
+        if key is not None:
+            evt.Check(self._IsMetadataOnly(key))
+
+    def _OnToggleMetadataOnly(self, evt):
+        key = self._metadataOnlyIds.get(evt.GetId())
+        if key is not None:
+            self.ToggleMetadataOnly(key)
+
+    def ToggleMetadataOnly(self, key):
+        """Attiva o disattiva «solo metadati» per 'meta', 'tempo', 'time' o
+        'key'. Usata dal sottomenu e dal menu contestuale dell'editor."""
+        only = not self._IsMetadataOnly(key)
+        if key == 'tempo':
+            if only:
+                # ricorda lo stile del tempo per ripristinarlo in seguito
+                self.pref.tempoDisplayShown = getattr(self.pref, 'tempoDisplay', 0)
+                self.pref.tempoDisplay = -1
+            else:
+                self.pref.tempoDisplay = getattr(self.pref, 'tempoDisplayShown', 0)
+            self.previewCanvas.SetTempoDisplay(self.pref.tempoDisplay)
+        else:
+            setattr(self.pref, key + 'Display', not only)
+            if key == 'time':
+                self.previewCanvas.SetTimeDisplay(self.pref.timeDisplay)
+            elif key == 'key':
+                self.previewCanvas.SetKeyDisplay(self.pref.keyDisplay)
+        self._SaveTempoDisplay()
+        self.previewCanvas.Refresh(self._get_display_text(ignore_selection=True))
+
     def _SaveTempoDisplay(self):
-        """Salva le modalità di visualizzazione di tempo, misura e tonalità nel config."""
+        """Salva nel config le modalità di visualizzazione di tempo, misura,
+        tonalità e {meta:} e le scrive subito su disco. Il percorso corrente
+        del config viene ripristinato."""
         try:
+            old = self.config.GetPath()
             self.config.SetPath('/TempoDisplay')
-            self.config.Write('tempoDisplay', str(getattr(self.pref, 'tempoDisplay', 0)))
+            td = getattr(self.pref, 'tempoDisplay', 0)
+            self.config.Write('tempoDisplay', str(td))
+            if td != -1:
+                self.pref.tempoDisplayShown = td
+            self.config.Write('tempoDisplayShown',
+                              str(getattr(self.pref, 'tempoDisplayShown', 0)))
             self.config.SetPath('/TimeDisplay')
             self.config.Write('timeDisplay', '1' if getattr(self.pref, 'timeDisplay', True) else '0')
             self.config.SetPath('/KeyDisplay')
             self.config.Write('keyDisplay', '1' if getattr(self.pref, 'keyDisplay', True) else '0')
+            self.config.SetPath('/MetaDisplay')
+            self.config.Write('metaDisplay', '1' if getattr(self.pref, 'metaDisplay', False) else '0')
+            self.config.SetPath(old)
+            self.config.Flush()
         except Exception:
             pass
 
     def _LoadTempoDisplay(self):
-        """Ripristina le modalità di visualizzazione di tempo, misura e tonalità dal config."""
+        """Ripristina dal config le modalità di visualizzazione di tempo,
+        misura, tonalità e {meta:}. Le voci assenti o non valide lasciano il
+        valore predefinito."""
         try:
+            old = self.config.GetPath()
             self.config.SetPath('/TempoDisplay')
             val = self.config.Read('tempoDisplay')
-            if val:
+            if val in ('-1', '0', '1', '2', '3'):
                 self.pref.tempoDisplay = int(val)
-            self.config.SetPath('/TimeDisplay')
-            val = self.config.Read('timeDisplay')
-            if val:
-                self.pref.timeDisplay = (val == '1')
-            self.config.SetPath('/KeyDisplay')
-            val = self.config.Read('keyDisplay')
-            if val:
-                self.pref.keyDisplay = (val == '1')
+            val = self.config.Read('tempoDisplayShown')
+            if val in ('0', '1', '2', '3'):
+                self.pref.tempoDisplayShown = int(val)
+            for group, name in (('/TimeDisplay', 'timeDisplay'),
+                                ('/KeyDisplay', 'keyDisplay'),
+                                ('/MetaDisplay', 'metaDisplay')):
+                self.config.SetPath(group)
+                val = self.config.Read(name)
+                if val in ('0', '1'):
+                    setattr(self.pref, name, val == '1')
+            self.config.SetPath(old)
         except Exception:
             pass
 
@@ -2011,6 +2099,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         Bind(self.OnInsertTempoLabel, 'insertTempoLabel')
         Bind(self.OnInsertTime, 'insertTime')
         Bind(self.OnInsertKey, 'insertKey')
+        Bind(self.OnInsertMeta, 'insertMeta')
         Bind(self.OnInsertBeatsTime, 'insertDuration')
         Bind(self.OnInsertVoicing, 'insertVoicing')
         Bind(self.OnCopyAIBeatsPrompt, 'copyAIBeatsPrompt')
@@ -2570,6 +2659,26 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             capo    = _meta('capo')
             artist  = _meta('artist')
 
+            # Uso liturgico: {meta: liturgical_season Advent} e
+            # {meta: mass_moment Entrance, Communion} (anche in forma diretta
+            # {liturgical_season: ...}); accetta nomi inglesi, nella lingua
+            # corrente e i vecchi nomi italiani. Piu' righe vengono unite
+            # con ", "; i valori inglesi noti sono mostrati tradotti.
+            def _meta_litu(*names):
+                alt = u'|'.join(re.escape(n) for n in names)
+                vals = re.findall(
+                    r'\{\s*(?:meta\s*:\s*(?:' + alt + r')\s+|(?:' + alt + r')\s*:\s*)([^}]+)\}',
+                    text, re.IGNORECASE)
+                out = []
+                for v in vals:
+                    for part in v.split(','):
+                        part = part.strip()
+                        if part and part not in out:
+                            out.append(part)
+                return _meta_value_tr(u', '.join(out))
+            tempo_liturgico = _meta_litu(*_meta_key_names(u'liturgical_season'))
+            momento         = _meta_litu(*_meta_key_names(u'mass_moment'))
+
             lines_all    = text.splitlines()
             lines_active = [l for l in lines_all
                             if l.strip() and not l.strip().startswith('#')
@@ -2690,6 +2799,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
             return dict(
                 title=title, key=key, tempo=tempo, time_=time_, capo=capo,
+                tempo_liturgico=tempo_liturgico, momento=momento,
                 artist=artist, n_verses=n_verses, n_chorus=n_chorus,
                 n_bridge=n_bridge, n_pages=n_pages, n_lines=n_lines,
                 n_words=n_words, n_chords_total=n_chords_total,
@@ -2768,6 +2878,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 agg = dict(
                     title=_('Total (%d songs)') % len(sections),
                     key='', tempo='', time_='', capo='', artist='',
+                    tempo_liturgico='', momento='',
                     n_verses  = sum(s['n_verses']        for s in sections),
                     n_chorus  = sum(s['n_chorus']        for s in sections),
                     n_bridge  = sum(s['n_bridge']        for s in sections),
@@ -2879,11 +2990,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     if st['tempo']:  _row(_('Tempo'),         st['tempo'] + ' BPM')
                     if st['time_']:  _row(_('Time signature'), st['time_'])
                     if st['capo']:   _row(_('Capo'),          st['capo'])
+                    if st['tempo_liturgico']: _row(_('Liturgical season'), st['tempo_liturgico'])
+                    if st['momento']:         _row(_('Mass moment'),       st['momento'])
                     if st['duration_str']:
                         label = _('Duration') if st['duration_is_explicit'] \
                                 else _('Estimated duration')
                         _row(label, st['duration_str'])
-                    if not any([st['key'], st['tempo'], st['time_'], st['capo']]):
+                    if not any([st['key'], st['tempo'], st['time_'], st['capo'],
+                        st['tempo_liturgico'], st['momento']]):
                         body.Add(wx.StaticText(page,
                             label=_('  (no musical metadata found)')),
                             0, wx.LEFT | wx.BOTTOM, 16)
@@ -2978,11 +3092,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             if st['tempo']:  _row(_('Tempo'),          st['tempo'] + ' BPM')
             if st['time_']:  _row(_('Time signature'), st['time_'])
             if st['capo']:   _row(_('Capo'),           st['capo'])
+            if st['tempo_liturgico']: _row(_('Liturgical season'), st['tempo_liturgico'])
+            if st['momento']:         _row(_('Mass moment'),       st['momento'])
             if st['duration_str']:
                 label = _('Duration') if st['duration_is_explicit'] \
                         else _('Estimated duration')
                 _row(label, st['duration_str'])
-            if not any([st['key'], st['tempo'], st['time_'], st['capo']]):
+            if not any([st['key'], st['tempo'], st['time_'], st['capo'],
+                        st['tempo_liturgico'], st['momento']]):
                 body.Add(wx.StaticText(scroll,
                     label=_('  (no musical metadata found)')),
                     0, wx.LEFT | wx.BOTTOM, 16)
@@ -3428,6 +3545,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if d.ShowModal() == wx.ID_OK:
             self.pref.timeDisplay = not cb_meta.GetValue()
             self.previewCanvas.SetTimeDisplay(self.pref.timeDisplay)
+            self._SaveTempoDisplay()
             val = txt.GetValue().strip()
             self._InsertDirectiveValue('time', val)
             self.previewCanvas.Refresh(self._get_display_text())
@@ -3595,6 +3713,97 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
 
+    def OnInsertMeta(self, evt):
+        """Inserisce la direttiva {meta: <campo> <valore>} (es. uso liturgico).
+        Nel file vanno nome del campo e valore nella lingua dell'interfaccia."""
+        _FIELDS = _meta_fields()
+        _LABELS = [f[2] for f in _FIELDS]
+
+        def values_for(label):
+            for key, ident, lab, vals in _FIELDS:
+                if lab == label:
+                    return [t for c, t in vals]
+            return []
+
+        # Cursore dentro un {meta: campo valore} esistente ("Modifica direttiva"):
+        # la finestra parte dai valori attuali e alla conferma li sostituisce.
+        sp = self._FindDirectiveSpan('meta')
+        init_label, init_val = _LABELS[0], u""
+        if sp is not None:
+            parts = sp['value'].strip().split(None, 1)
+            if parts:
+                known = [f for f in _FIELDS
+                         if f[0] == _meta_canonical_key(parts[0])]
+                init_label = known[0][2] if known else parts[0]
+                init_val = _meta_value_tr(parts[1]) if len(parts) > 1 else u""
+
+        d = wx.Dialog(self.frame, title=_("Metadata"))
+        vbox = wx.BoxSizer(wx.VERTICAL)
+
+        vbox.Add(wx.StaticText(d, -1, _("Field:")), 0, wx.ALL, 8)
+        field = wx.ComboBox(d, -1, value=init_label, choices=_LABELS,
+                            style=wx.CB_DROPDOWN)
+        vbox.Add(field, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        vbox.Add(wx.StaticText(d, -1, _("Value:")), 0, wx.ALL, 8)
+        value = wx.ComboBox(d, -1, value=init_val, choices=values_for(init_label),
+                            style=wx.CB_DROPDOWN)
+        vbox.Add(value, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        vbox.Add(self._MakeInfoNote(
+            d,
+            _("Type a custom field or value if needed. Several values can be separated by commas."),
+            wrap=420),
+            0, wx.EXPAND | wx.ALL, 8)
+
+        cb_meta = wx.CheckBox(d, -1, _("Metadata"))
+        cb_meta.SetToolTip(_(
+            "Keeps the directive in the song text as metadata only: "
+            "its value is not shown in 'Songpress++ Page' or in print."))
+        cb_meta.SetValue(not getattr(self.pref, 'metaDisplay', False))
+        vbox.Add(cb_meta, 0, wx.LEFT | wx.BOTTOM, 8)
+
+        def on_field(e):
+            label = field.GetValue().strip()
+            value.Clear()
+            for v in values_for(label):
+                value.Append(v)
+            value.SetValue(u"")
+        field.Bind(wx.EVT_COMBOBOX, on_field)
+
+        btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
+        vbox.Add(btn_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
+        d.SetSizer(vbox)
+        vbox.Fit(d)
+        value.SetFocus()
+
+        if d.ShowModal() == wx.ID_OK:
+            label = field.GetValue().strip()
+            name = None
+            for key, ident, lab, vals in _FIELDS:
+                if lab == label:
+                    name = ident      # nome del campo nella lingua corrente
+                    break
+            if name is None:      # campo personalizzato digitato a mano
+                name = u"_".join(label.split())
+            val = u", ".join(
+                v.strip() for v in value.GetValue().split(u",") if v.strip())
+            self.pref.metaDisplay = not cb_meta.GetValue()
+            self._SaveTempoDisplay()
+            if name and sp is not None:
+                self._ReplaceRange(
+                    sp['ds'], sp['de'],
+                    u"{meta: %s %s}" % (name, val) if val else u"{meta: %s}" % name)
+                self.previewCanvas.Refresh(self._get_display_text())
+            elif name:
+                self._StepOutOfBraces()
+                if val:
+                    self.InsertWithCaret(u"{meta: %s %s}" % (name, val))
+                else:
+                    self.InsertWithCaret(u"{meta: %s |}" % name)
+                self.previewCanvas.Refresh(self._get_display_text())
+        d.Destroy()
+
     def OnInsertKey(self, evt):
         """Inserisce la direttiva {key: <tonalità>}."""
         d = wx.Dialog(self.frame, title=_(u"Key"))
@@ -3701,6 +3910,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if res == wx.ID_OK:
             self.pref.keyDisplay = not cb_meta.GetValue()
             self.previewCanvas.SetKeyDisplay(self.pref.keyDisplay)
+            self._SaveTempoDisplay()
             val = txt.GetValue().strip()
             self._InsertDirectiveValue('key', val)
             self.previewCanvas.Refresh(self._get_display_text())
@@ -3773,6 +3983,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         'tempo':       'OnInsertTempo',
         'tempo_label': 'OnInsertTempoLabel',
         'key':         'OnInsertKey',
+        'meta':        'OnInsertMeta',
         'beats_time':  'OnInsertBeatsTime',
         'voicing':     'OnInsertVoicing',
         'image':       'OnInsertImage',
@@ -7955,6 +8166,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         text = self._strip_hash_commands(raw)
         if not getattr(self, '_showComments', True):
             text = self._strip_comment_directives(text)
+        text = self._render_meta_directives(
+            text, getattr(self.pref, 'metaDisplay', False))
         if not getattr(self, '_showVoicing', True):
             text = self._strip_voicing_directives(text)
         if not getattr(self, '_showKeyboards', True):
@@ -7962,6 +8175,44 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if getattr(self.pref.format, 'showChords', 2) == 0:
             text = self._strip_nochords_blocks(text)
         return text
+
+    @staticmethod
+    def _render_meta_directives(text, show):
+        """Gestisce {meta: campo valore} (e le forme dirette {liturgical_season:}
+        / {mass_moment:}, anche nella lingua corrente o coi vecchi nomi
+        italiani) nel testo mostrato in
+        anteprima e in stampa.
+        show=False: le direttive spariscono (restano solo come metadato nel
+        file; una riga formata solo dalla direttiva viene eliminata).
+        show=True: ogni direttiva diventa {meta_show: Campo: valore} con
+        etichetta e valori tradotti, es. {meta: liturgical_season Advent} ->
+        {meta_show: Liturgical season: Advent}; il Renderer la disegna come
+        riga sotto il titolo (come {album:} o {capo:})."""
+        import re
+        direct = u'|'.join(
+            re.escape(n) for c in _META_DIRECT
+            for n in _meta_key_names(c))
+        pat = re.compile(
+            r'\{\s*(?:meta\s*:\s*([^\s:}]+)\s*:?\s*|'
+            r'(' + direct + r')\s*:\s*)'
+            r'([^}]*)\}', re.IGNORECASE)
+
+        def repl(m):
+            name = (m.group(1) or m.group(2) or u"").strip()
+            val = (m.group(3) or u"").strip()
+            if not show or not name or not val:
+                return u""
+            return u"{meta_show: %s: %s}" % (_meta_label(name), _meta_value_tr(val))
+
+        out = []
+        for line in text.split('\n'):
+            new = pat.sub(repl, line)
+            if new != line:
+                if not new.strip():
+                    continue
+                line = new
+            out.append(line)
+        return '\n'.join(out)
 
     @staticmethod
     def _strip_voicing_directives(text):
@@ -8679,11 +8930,17 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self._intellisenseMode = ctx['kind']          # 'option' | 'value'
             self._intellisenseDirective = ctx['directive']
             self._intellisenseOption = ctx['option']
-            stc.AutoCompSetSeparator(ord(' '))
+            # Separatore '\n': i valori di {meta:} possono contenere spazi.
+            stc.AutoCompSetSeparator(ord('\n'))
             stc.AutoCompSetIgnoreCase(True)
             stc.AutoCompSetAutoHide(True)
             stc.AutoCompSetDropRestOfWord(False)
-            stc.AutoCompShow(len(ctx['prefix']), ' '.join(ctx['items']))
+            # I valori di {meta:} restano nel loro ordine (es. anno liturgico)
+            # e non in ordine alfabetico.
+            stc.AutoCompSetOrder(wx.stc.STC_ORDER_CUSTOM)
+            # Scintilla conta il prefisso in byte (lettere accentate = 2)
+            stc.AutoCompShow(len(ctx['prefix'].encode('utf-8')),
+                             '\n'.join(ctx['items']))
             self._dirListItems = list(ctx['items'])
             self._dirListHasImages = False
             self._StartDirectiveTips()
@@ -8814,8 +9071,13 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 getattr(self, '_intellisenseDirective', ''),
                 getattr(self, '_intellisenseOption', ''), current)
         else:
-            text = ChordProDirectiveHelp.get_option_help(
-                getattr(self, '_intellisenseDirective', ''), current)
+            directive = getattr(self, '_intellisenseDirective', '')
+            if directive == 'meta':
+                # La guida e' indicizzata sulla chiave interna del campo
+                current_key = _meta_canonical_key(current)
+            else:
+                current_key = current
+            text = ChordProDirectiveHelp.get_option_help(directive, current_key)
         if not text:
             self._HideDirectiveTip()
             return
@@ -9213,7 +9475,13 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             # Scelta un'opzione con valori (es. "middlec=") si apre subito
             # il popup dei valori.
             chosen = directive.split('?')[0].strip()
-            if (mode == 'option' and chosen.endswith('=') and
+            if getattr(self, '_intellisenseDirective', '') == 'meta':
+                if mode == 'value':
+                    wx.CallAfter(self._JoinMetaValue,
+                                 evt.GetText().split('?')[0])
+                else:
+                    wx.CallAfter(self._OpenMetaValues)
+            elif (mode == 'option' and chosen.endswith('=') and
                     ChordProDirectives.option_values(
                         getattr(self, '_intellisenseDirective', ''), chosen[:-1])):
                 wx.CallAfter(self._ShowDirectiveIntellisense)
@@ -9221,6 +9489,37 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             return
         wx.CallAfter(self._ApplyDirectiveSuffix, directive)
         evt.Skip()   # lascia che Scintilla proceda con l'inserimento normale
+
+    def _JoinMetaValue(self, value):
+        """Dopo l'inserimento di un valore di {meta:} sistema il separatore:
+        spazio dopo il nome del campo, ", " tra un valore e il successivo."""
+        stc = self.text
+        pos = stc.GetCurrentPos()
+        line_start = stc.PositionFromLine(stc.LineFromPosition(pos))
+        before = stc.GetTextRange(line_start, pos)
+        if not before.endswith(value):
+            return
+        head = before[:-len(value)]
+        base, sep = ChordProDirectives.meta_value_separator(head)
+        if base + sep == head:
+            return
+        # le posizioni di Scintilla sono in byte
+        start = line_start + len(base.encode('utf-8'))
+        end = line_start + len(head.encode('utf-8'))
+        stc.SetTargetStart(start)
+        stc.SetTargetEnd(end)
+        stc.ReplaceTarget(sep)
+        stc.GotoPos(pos + len(sep.encode('utf-8')) - (end - start))
+
+    def _OpenMetaValues(self):
+        """Scelto il nome di un campo {meta:}, aggiunge lo spazio e apre subito
+        l'elenco dei suoi valori."""
+        stc = self.text
+        pos = stc.GetCurrentPos()
+        if stc.GetTextRange(pos, stc.PositionAfter(pos)) in (u'}', u''):
+            stc.InsertText(pos, u' ')
+            stc.GotoPos(pos + 1)
+            self._ShowDirectiveIntellisense()
 
     def _ApplyDirectiveSuffix(self, directive):
         """Aggiunge ':|}' o '}' dopo la direttiva appena inserita da Scintilla
@@ -10577,11 +10876,45 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         # Python / wxPython info
         outer.Add(wx.StaticLine(dlg), 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        # Sistema operativo e versioni: utili per diagnosticare i problemi
+        # segnalati dagli utenti (es. build di Windows 11 recenti).
+        def _os_description():
+            try:
+                if sys.platform == "win32":
+                    _v = sys.getwindowsversion()
+                    # wx/platform riportano "Windows 10" anche su Windows 11:
+                    # le build >= 22000 sono Windows 11.
+                    _name = "Windows 11" if (_v.major == 10 and _v.build >= 22000) \
+                        else "Windows {}".format(_v.major)
+                    _os = u"{} (build {})".format(_name, _v.build)
+                elif sys.platform == "darwin":
+                    _os = u"macOS {}".format(platform.mac_ver()[0])
+                else:
+                    try:
+                        _os = platform.freedesktop_os_release().get("PRETTY_NAME", "")
+                    except Exception:
+                        _os = ""
+                    if not _os:
+                        _os = u"{} {}".format(platform.system(), platform.release())
+                _arch = platform.machine()
+                return u"{}, {}".format(_os, _arch) if _arch else _os
+            except Exception:
+                return platform.platform()
+
+        try:
+            _wxwidgets = wx.GetLibraryVersionInfo().GetVersionString()
+        except Exception:
+            _wxwidgets = u""
+        _bits = u"64 bit" if sys.maxsize > 2 ** 32 else u"32 bit"
         py_info = wx.StaticText(
             dlg,
-            label=u"Python {}    wxPython {}".format(
+            label=u"Songpress++ {}    {}\nPython {} ({})    wxPython {}{}".format(
+                glb.VERSION,
+                _os_description(),
                 sys.version.split()[0],
+                _bits,
                 wx.__version__,
+                u" ({})".format(_wxwidgets) if _wxwidgets else u"",
             ),
         )
         py_info.SetForegroundColour(_muted)
@@ -12408,6 +12741,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             # residua da Trova/Sostituisci faccia mostrare nell'anteprima solo
             # il testo trovato (es. "ffffff") invece dell'intero documento.
             self.previewCanvas.Refresh(self._get_display_text(ignore_selection=True))
+            # La visibilita' dei metadati {meta:} e' una preferenza persistente
+            # (stessa del dialogo Inserisci > Metadato): la si salva subito.
+            self._SaveTempoDisplay()
             # Aggiorna il MinSize del pane AUI in base alla preferenza corrente
             self._ApplyPreviewMinSize()
             # Aggiorna i colori delle caption bar con i nuovi valori da pref

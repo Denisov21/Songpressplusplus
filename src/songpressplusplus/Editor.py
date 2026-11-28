@@ -900,7 +900,7 @@ class Editor(StyledTextCtrl):
         # --- Modifica direttiva: se si clicca su una direttiva che ha una
         # propria finestra ({taste:}, {fingering:}, {key:}, ...) la riapre ---
         edit_dir = None
-        if cm_pref('cmEditDirective') and not has_selection:
+        if not has_selection:
             try:
                 sp = evt.GetPosition()
                 if sp == wx.DefaultPosition:      # tasto "menu": usa il cursore
@@ -911,10 +911,24 @@ class Editor(StyledTextCtrl):
             except Exception:
                 edit_dir = None
         if edit_dir is not None:
-            add_item(_("&Edit directive..."),
-                     lambda e, d=edit_dir: self.spframe.EditDirectiveAt(*d),
-                     png_path=img('edit_directive.png'))
-            menu.AppendSeparator()
+            show_edit = cm_pref('cmEditDirective')
+            if show_edit:
+                add_item(_("&Edit directive..."),
+                         lambda e, d=edit_dir: self.spframe.EditDirectiveAt(*d),
+                         png_path=img('edit_directive.png'))
+            # --- Metadati: spunta presente = il valore della direttiva non
+            # compare in anteprima e in stampa (vale per tutto il tipo) ---
+            meta_key = edit_dir[0]
+            show_meta = (cm_pref('cmMetadata')
+                         and meta_key in ('meta', 'tempo', 'time', 'key'))
+            if show_meta:
+                item = menu.AppendCheckItem(wx.ID_ANY, _("Metadata"))
+                item.Check(self.spframe._IsMetadataOnly(meta_key))
+                menu.Bind(wx.EVT_MENU,
+                          lambda e, k=meta_key: self.spframe.ToggleMetadataOnly(k),
+                          item)
+            if show_edit or show_meta:
+                menu.AppendSeparator()
 
         can_paste = wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_TEXT))
         can_undo = self.CanUndo()

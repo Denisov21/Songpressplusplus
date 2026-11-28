@@ -67,9 +67,60 @@ Un file ChordPro è un file di testo in cui gli **accordi** vengono inseriti dir
 | `{topic:...}`       |              | ✅  | 🖊    | Argomento / categoria (metadato, non visualizzato)                                        |
 | `{collection:...}`  |              | ✅  | 🖊    | Raccolta o canzoniere di appartenenza (metadato, non visualizzato)                        |
 | `{language:...}`    |              | ✅  | 🖊    | Lingua del testo (metadato, non visualizzato)                                             |
-| `{meta:chiave valore}` |           | ✅  | 🖊    | Metadato generico in forma libera (non visualizzato)                                      |
+| `{meta:chiave valore}` |           | ✅  | 🖊    | Metadato in forma libera; visualizzazione facoltativa (vedi sotto)                        |
 
-> **Nota sui metadati estesi** — Le direttive `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, `{meta}` vengono riconosciute e accettate dal parser per garantire la compatibilità con file ChordPro 6, ma il loro valore non viene visualizzato nell'anteprima né in stampa: sono trattate come puri metadati. Il token `:valore` viene consumato silenziosamente. La direttiva `{duration}` ha invece un comportamento speciale: il suo valore viene usato dalla funzione **Statistiche brano** (vedi sotto).
+> **Nota sui metadati estesi** — Le direttive `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}` vengono riconosciute e accettate dal parser per garantire la compatibilità con file ChordPro 6, ma il loro valore non viene visualizzato nell'anteprima né in stampa: sono trattate come puri metadati. Il token `:valore` viene consumato silenziosamente. `{meta:}` si comporta diversamente (vedi *Metadati liturgici*). Anche la direttiva `{duration}` ha un comportamento speciale: il suo valore viene usato dalla funzione **Statistiche brano** (vedi sotto).
+
+### Metadati liturgici — `{meta:}`
+
+`{meta: campo valore}` aggiunge un metadato con un nome di campo a scelta. Songpress++ propone tre campi, pensati per l'uso liturgico:
+
+| Campo (interfaccia italiana) | Campo (interfaccia inglese) | Contenuto |
+|---|---|---|
+| `tempo_liturgico` | `liturgical_season` | Tempo liturgico |
+| `momento` | `mass_moment` | Momento della messa |
+| `note` | `notes` | Note a testo libero |
+
+I nomi inglesi sono sempre riconosciuti; con l'interfaccia italiana si riconoscono anche `tempo_liturgico`, `momento` e `note`. Il nome che il programma propone e scrive nel file è quello della traduzione in uso, che per il momento della messa può essere diverso da `momento`.
+
+**Valori predefiniti.** Nel file e negli elenchi compaiono tradotti nella lingua dell'interfaccia; qui sono indicati con il nome inglese e il significato. Si possono scrivere anche valori e campi personalizzati.
+
+| Tempo liturgico | Significato |
+|---|---|
+| `Advent` | Avvento |
+| `Christmas` | Natale |
+| `Lent` | Quaresima |
+| `Easter Triduum` | Triduo pasquale |
+| `Easter` | Pasqua |
+| `Ordinary Time` | Tempo ordinario |
+| `Marian` | Mariano |
+| `All year` | Tutto l'anno |
+
+| Momento della messa | Significato |
+|---|---|
+| `Entrance` | ingresso |
+| `Penitential act` | atto penitenziale |
+| `Psalm` | salmo |
+| `Alleluia` | alleluia |
+| `Offertory` | offertorio |
+| `Sanctus` | santo |
+| `Lamb of God` | agnello di Dio |
+| `Communion` | comunione |
+| `Thanksgiving` | ringraziamento |
+| `Recessional` | congedo |
+
+**Più valori** si separano con la virgola:
+
+```chordpro
+{meta: tempo_liturgico Avvento, Mariano}
+```
+
+**Visualizzazione.** La finestra *Metadati* ha la casella **Metadati**:
+
+- **spuntata** (impostazione iniziale): le direttive restano nel file come metadati e non compaiono nell'anteprima né in stampa;
+- **non spuntata**: ogni `{meta:}` con un valore compare sotto il titolo come riga «Campo: valore», in anteprima e in stampa.
+
+La scelta è un'impostazione generale, vale per tutte le direttive `{meta:}` e viene ricordata al riavvio dopo aver premuto **OK**. Il tempo liturgico e il momento della messa compaiono anche nelle statistiche del brano.
 
 > **Nota sul tempo** — `{tempo:}` ha quattro modalità di visualizzazione selezionabili nel dialogo di inserimento: **Tempo:** (testo semplice), **♩** (nota musicale con valore `♩ = 120`), **BPM** (testo `BPM: 120`), **🎼** (metronomo con valore `♩ = 120`). Spuntando *Metadati*, il valore viene trattato come puro metadato e non appare nell'anteprima né in stampa. La scelta nel dialogo imposta la **modalità globale**; per sovrascriverla per un singolo comando usa la forma `{tempo:BPM,M}` (es. `{tempo:120,1}`). Le varianti `{tempo_m:}`, `{tempo_s:}` ecc. mostrano sempre la propria icona fissa indipendentemente da questa impostazione. La direttiva `{tempo_label:}` permette invece di inserire un'**indicazione agogica testuale** (es. `Andante`, `Allegro moderato`) indipendentemente dal BPM numerico.
 >
@@ -730,7 +781,7 @@ La parte `dito=nota` è opzionale. Il token `hand=` è anch'esso opzionale e pu�
 | `hand=R` | Mano destra   | *Right hand*           |
 | `hand=L` | Mano sinistra | *Left hand*            |
 
-L'etichetta compare centrata sotto la tastiera, in corsivo grigio. Se il token `hand=` è assente, non viene visualizzata alcuna etichetta. Il valore è case-insensitive (`hand=r` equivale a `hand=R`).
+L'etichetta compare centrata sopra la tastiera, una riga sopra il nome dell'accordo, in corsivo grigio. Se il token `hand=` è assente, non viene visualizzata alcuna etichetta. Il valore è case-insensitive (`hand=r` equivale a `hand=R`).
 
 **Nota di partenza della tastiera (`start=`):**
 
@@ -767,9 +818,20 @@ Il token ha effetto solo nei layout a 8 tasti (partenza diversa da DO/FA); negli
 
 **Do centrale (`middlec=`):**
 
-Quando la tastiera parte da una nota **diversa da DO** può essere utile avere un riferimento visivo. Con il token `middlec=show` Songpress++ disegna un **puntino** in basso sul tasto DO (il Do centrale). Con `middlec=hide`, o senza il token, il puntino non compare. Partendo da DO il token è ininfluente, perché il primo tasto a sinistra è già il DO. Se sul tasto DO c'è anche il numero di un dito, il numero sale sopra il puntino.
+Quando la tastiera parte da una nota **diversa da DO** può essere utile avere un riferimento visivo. Il token `middlec=` indica come segnare il tasto DO (il Do centrale):
 
-**Colore del pallino:** si sceglie cliccando sul quadratino colorato accanto alla casella *Mostra il Do centrale*, nelle finestre *Tasti accordo* e *Diteggiatura primo accordo* (si apre la finestra di scelta del colore). È un'impostazione generale: vale per tutte le canzoni e per anteprima, stampa ed esportazione. Predefinito: grigio scuro (`#464646`).
+| Valore | Segno sul tasto DO | Sinonimi accettati |
+|---|---|---|
+| `show` | **puntino** in basso | `dot`, `on`, `yes`, `1` |
+| `label` | **scritta** con il nome del DO nella notazione scelta | `name`, `text` |
+| `both` | **puntino e scritta** | `dotlabel` |
+| `hide` | nessun segno | `off`, `no`, `0` |
+
+Senza il token il segno non compare. Partendo da DO il token è ininfluente, perché il primo tasto a sinistra è già il DO. Se sul tasto DO c'è anche il numero di un dito, il numero sale sopra il segno.
+
+Il nome dell'opzione va scritto in minuscolo: `MiddleC=` viene ignorato e il controllo sintassi lo segnala come errore. Nei valori maiuscole e minuscole non contano.
+
+**Colore del segno** (puntino e scritta): si sceglie cliccando sul quadratino colorato accanto alla casella *Mostra il Do centrale*, nelle finestre *Tasti accordo* e *Diteggiatura primo accordo* (si apre la finestra di scelta del colore). È un'impostazione generale: vale per tutte le canzoni e per anteprima, stampa ed esportazione. Predefinito: grigio scuro (`#464646`).
 
 ```chordpro
 {taste: Mi start=Si middlec=show}
@@ -794,10 +856,10 @@ Si apre una finestra che mostra automaticamente le note dell'accordo e permette 
 - selezionare la mano (Destra / Sinistra / Nessuna indicazione);
 - scegliere la **Nota di partenza** della tastiera dal menu a tendina omonimo;
 - attivare **Evidenzia la nota su entrambe le ottave** (abilitata solo quando la partenza genera 8 tasti);
-- attivare **Mostra il Do centrale** (abilitata solo quando la partenza non è DO): aggiunge `middlec=show` e disegna un puntino sul tasto DO;
+- attivare **Mostra il Do centrale** (abilitata solo quando la partenza non è DO): aggiunge `middlec=` e permette di scegliere *puntino* (`show`), *scritta* (`label`) o *puntino e scritta* (`both`);
 - attivare **Accordo in maiuscolo** (attiva per impostazione predefinita): scrive il nome dell'accordo sempre in maiuscolo nella direttiva. Il riconoscimento dell'accordo è comunque insensibile alle maiuscole, quindi `Am` → `AM` resta La minore.
 
-Se attiva, la casella *Mostra anteprima tastiera* in fondo alla finestra riflette in tempo reale tutte queste scelte. La finestra *Tasti accordo* (`{taste:}`) offre gli stessi controlli **Nota di partenza**, **Evidenzia la nota su entrambe le ottave**, **Mostra il Do centrale** e **Accordo in maiuscolo**.
+Se attiva, la casella *Mostra anteprima tastiera* in fondo alla finestra riflette in tempo reale tutte queste scelte. La finestra *Tasti accordo* (`{taste:}`) offre gli stessi controlli **Nota di partenza**, **Evidenzia la nota su entrambe le ottave**, **Mostra il Do centrale** (con la stessa scelta del segno) e **Accordo in maiuscolo**.
 
 > **Nota — posizione della tastiera.** In entrambe le finestre una nota con l'icona ℹ ricorda che la tastiera con l'accordo viene sempre disegnata in fondo alla pagina, anche se nell'editor la direttiva (`{taste:}` o `{fingering:}`) può essere inserita in qualunque punto.
 
@@ -1875,14 +1937,17 @@ Premendo `Ctrl+Spazio` con il cursore posizionato all'interno di una coppia di p
 
 Mentre scorri l'elenco, accanto alla riga corrente compare un piccolo **tooltip** con una breve descrizione della direttiva evidenziata e, dove utile, un esempio d'uso (ad esempio per `taste` o `fingering` sono indicate le opzioni disponibili). Le direttive senza descrizione non mostrano alcun tooltip.
 
-**Opzioni dentro una direttiva già scritta.** Se il cursore si trova *dopo* il nome di una direttiva che ha delle opzioni, `Ctrl+Spazio` propone le opzioni ancora mancanti invece dell'elenco delle direttive. Esempio: con `{taste:SOL start=SI |}` compaiono `octave=`, `hand=` e `middlec=` (le opzioni già presenti, come `start=`, non vengono riproposte). Scegliendo un'opzione che ha valori prefissati, ad esempio `middlec=`, si apre subito un secondo elenco con i valori (`show`, `hide`, …). Le opzioni disponibili sono:
+**Opzioni dentro una direttiva già scritta.** Se il cursore si trova *dopo* il nome di una direttiva che ha delle opzioni, `Ctrl+Spazio` propone le opzioni ancora mancanti invece dell'elenco delle direttive. Esempio: con `{taste:SOL start=SI |}` compaiono `octave=`, `hand=` e `middlec=` (le opzioni già presenti, come `start=`, non vengono riproposte). Scegliendo un'opzione che ha valori prefissati, ad esempio `middlec=`, si apre subito un secondo elenco con i valori (`show`, `label`, `both`, `hide`, …). Le opzioni disponibili sono:
 
 | Direttiva | Opzioni |
 |---|---|
 | `taste`, `fingering` | `start=`, `octave=`, `hand=`, `middlec=` |
-| `start_of_grid` (`sog`) | `size=`, `chordtopspacing=`, `linespacing=`, `sizedir=` |
+| `start_of_grid` (`sog`) | `size=`, `chordtopspacing=`, `linespacing=`, `sizedir=`, `nolabel` |
 | `image` | `width=`, `height=`, `scale=`, `align=`, `border=`, `left`, `center`, `right` |
 | `linespacing` | `rel` |
+| `voicing` | `colour=`, `size=` |
+
+**Completamento di `{meta:}`.** Subito dopo `{meta:` vengono proposti i nomi dei campi nella lingua dell'interfaccia. Dopo il nome del campo vengono proposti solo i suoi valori. Per aggiungerne un altro premi di nuovo `Ctrl+Spazio` e scegli: la virgola viene inserita automaticamente. I valori già presenti non vengono riproposti. I campi a testo libero, come le note, non hanno suggerimenti.
 
 Anche le opzioni e i loro valori (ad esempio `R`/`L`, `octave=`, `middlec=`) hanno un breve tooltip descrittivo.
 

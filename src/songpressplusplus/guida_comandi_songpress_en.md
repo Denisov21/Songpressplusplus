@@ -41,6 +41,7 @@ Songpress++ uses the extended **ChordPro** format. Commands are enclosed in curl
    - [key](#key)
    - [capo](#capo)
    - [watermark](#watermark)
+   - [meta](#meta)
 5. [Page layout](#5-page-layout)
    - [new_page / np](#new_page--np)
    - [column_break / colb](#column_break--colb)
@@ -420,7 +421,7 @@ Like `comment`, but the text is enclosed in a **graphic box** for greater emphas
 
 Metadata is stored in the song but **does not appear visually in the preview** as separate elements (except `title`, `subtitle`, `key`, `capo`). It is included in export formats that support it.
 
-> **ChordPro 6 metadata silently ignored:** the following commands are recognised and consumed by the renderer without generating errors, but produce no visual output and are not exported: `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, `{pagetype}`, `{columns}`, `{meta}`, `{transpose}`. They can be included in the file for compatibility with other ChordPro editors without side effects.
+> **ChordPro 6 metadata silently ignored:** the following commands are recognised and consumed by the renderer without generating errors, but produce no visual output and are not exported: `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, `{pagetype}`, `{columns}`, `{transpose}`. They can be included in the file for compatibility with other ChordPro editors without side effects.
 
 ### `artist`
 
@@ -508,7 +509,7 @@ Year of publication or composition.
 
 **Syntax:** `{duration: Duration}`
 
-Duration of the song. The recommended format is `mm:ss` (e.g. `3:45`), but the field accepts any text string. **Storage-only metadata**: the value is silently consumed by the renderer and does not appear in the preview or in print. It can be included in the file for compatibility with other ChordPro editors or for external use (exporters, databases).
+Duration of the song. Accepted formats: `mm:ss` (recommended, e.g. `3:45`), `hh:mm:ss` (e.g. `1:02:30`) or total seconds as a whole number (e.g. `225`); minutes (in `hh:mm:ss`) and seconds range from 00 to 59. The syntax check reports any other format as an error. **Storage-only metadata**: the value is silently consumed by the renderer and does not appear in the preview or in print. It can be included in the file for compatibility with other ChordPro editors or for external use (exporters, databases).
 
 ```chordpro
 {duration: 3:45}
@@ -591,6 +592,40 @@ Indicates the **capo** position (barre). N is the fret number. Displayed in the 
 ```
 
 > The watermark is **always** applied in print and in exported files (PNG, SVG, EMF, EPS, PDF) when `enabled=1`. In the preview it appears only if `showInPreview=1` as well. Disabling it from the *Watermark* dialog removes the directive from the file. Only one `{watermark:}` block is allowed per document.
+
+---
+
+### `meta`
+
+**Syntax:** `{meta: field value[, value...]}`
+
+`{meta: field value}` adds a metadata item with a field name of your choice. Songpress++ offers three fields, meant for liturgical use:
+
+| Field | Content |
+|---|---|
+| `liturgical_season` | Liturgical season |
+| `mass_moment` | Mass moment |
+| `notes` | Free-text notes |
+
+In the song file, field names and predefined values are written in the interface language. The English names are always recognised, as well as those of the current language.
+
+| Field | Predefined values |
+|---|---|
+| `liturgical_season` | `Advent`, `Christmas`, `Lent`, `Easter Triduum`, `Easter`, `Ordinary Time`, `Marian`, `All year` |
+| `mass_moment` | `Entrance`, `Penitential act`, `Psalm`, `Alleluia`, `Offertory`, `Sanctus`, `Lamb of God`, `Communion`, `Thanksgiving`, `Recessional` |
+
+You can also type custom fields and values. Separate **several values** with commas:
+
+```chordpro
+{meta: liturgical_season Advent, Marian}
+```
+
+**Display.** The *Metadata* dialog has a **Metadata** checkbox:
+
+- **ticked** (initial setting): the directives stay in the file as metadata and are not shown in the preview or in print;
+- **unticked**: each `{meta:}` with a value appears below the title as a “Field: value” line, in the preview and in print.
+
+This is a general setting: it applies to all `{meta:}` directives and is remembered after restarting once you press **OK**. Liturgical season and mass moment also appear in the song statistics.
 
 ---
 
@@ -800,7 +835,7 @@ Indicates the **time signature** of the song. N is the number of beats per bar, 
 
 **Syntax:** `{beats_time: CHORD=beats CHORD=beats ...}`
 
-Associates a number of **beats** with each chord on the immediately following line. Tokens have the form `CHORD=N`, where `N` is a positive integer. Chords are written in uppercase; a flat is written with a hyphen (`La-` = A♭ in Italian notation).
+Associates a number of **beats** with each chord on the immediately following line. Tokens have the form `CHORD=N`, where `N` is a positive integer. Write chords as they appear on the text line (the comparison ignores case and round brackets). A hyphen means **minor** (`La-` = A minor in Italian notation); a flat is written with `b` (`Lab` = A♭).
 
 The association is **positional**: the first token refers to the first `[...]` chord on the line, the second to the second, and so on. If the number of tokens is fewer than the number of chords, the remaining chords receive no duration.
 
@@ -989,7 +1024,7 @@ The diagram is displayed in the preview (if the "Show guitar diagrams" option is
 
 ### `taste`
 
-**Syntax:** `{taste: ChordName[^|v] [start=Note] [octave=both|one] [middlec=show|hide]}`
+**Syntax:** `{taste: ChordName[^|v] [start=Note] [octave=both|one] [middlec=show|label|both|hide]}`
 
 Shows the **piano keyboard** with the chord notes highlighted (Klavier function). It is the keyboard equivalent of `define`. The keyboard is rendered graphically with the pressed keys coloured.
 
@@ -1004,7 +1039,7 @@ Shows the **piano keyboard** with the chord notes highlighted (Klavier function)
 
 - `start=Note` — keyboard start note (a natural note, `C..B` or `Do..Si`). Default: `C`. Starting from a note other than `C`/`F` adds an eighth white key at the end (the octave of the start note) so that all black keys are shown.
 - `octave=both|one` — on 8-key keyboards the start note appears at both ends: `both` (default) highlights it on both, `one` only on the left one. Has no effect with `start=C`/`F`.
-- `middlec=show|hide` — with `show` a **dot** is drawn at the bottom of the C key (middle C) as a visual reference. Only meaningful when `start=` is not `C`; default: `hide`. The dot colour is chosen with the colour swatch next to the *Show middle C* checkbox in the insert dialog (a global setting, dark grey `#464646` by default).
+- `middlec=show|label|both|hide` — marks the C key (middle C) as a visual reference: `show` with a **dot**, `label` with a **label** showing the name of C in the chosen notation, `both` with both; `hide` (default) shows nothing. Synonyms: `dot`, `on`, `yes`, `1` (= `show`); `name`, `text` (= `label`); `dotlabel` (= `both`); `off`, `no`, `0` (= `hide`). The name `middlec` must be lowercase, otherwise the option is ignored and the syntax check reports an error; values are case-insensitive. Only meaningful when `start=` is not `C`. In the insert dialogs you choose between *Dot*, *Label* and *Dot and label*. The mark colour is chosen with the colour swatch next to the *Show middle C* checkbox (a global setting, dark grey `#464646` by default).
 - `^` / `v` after the chord name (e.g. `C^`, `G-v`) — shows a direction **arrow** (up/down) on the keyboard, as for chords in the text.
 
 **Several keyboards and rows:** consecutive `{taste:}` / `{fingering:}` directives are laid out side by side on the same row. Leaving a **blank line** in the editor between two directives puts the next keyboard on a **new row** below; without a blank line the layout is unchanged.
@@ -1022,9 +1057,9 @@ Shows the **piano keyboard** with the chord notes highlighted (Klavier function)
 
 ### `fingering`
 
-**Syntax:** `{fingering: ChordName[^|v] [hand=R|L] [start=Note] [octave=both|one] [middlec=show|hide] N=Note [N=Note ...]}`
+**Syntax:** `{fingering: ChordName[^|v] [hand=R|L] [start=Note] [octave=both|one] [middlec=show|label|both|hide] N=Note [N=Note ...]}`
 
-Shows the **piano keyboard** of a chord with **numbered fingering**: the finger number is displayed above each pressed key. Extends `{taste}` by adding a finger→note map.
+Shows the **piano keyboard** of a chord with **numbered fingering**: the finger number is displayed on the lower part of each assigned key. Extends `{taste}` by adding a finger→note map.
 
 The format is: chord name, followed by `finger_number=note` pairs (e.g. `1=C`, `2=E`, `3=G`) and the optional `hand=`, `start=`, `octave=` tokens (in any order). The KlavierRenderer interprets the map and draws the numbers on the keys. The colour of the numbers is configurable in preferences.
 
@@ -1037,10 +1072,10 @@ The format is: chord name, followed by `finger_number=note` pairs (e.g. `1=C`, `
 
 **Options** (shared with `{taste}`, plus `hand=`):
 
-- `hand=R|L` — shows the hand label (right/left) below the keyboard. Case-insensitive.
+- `hand=R|L` — shows the hand label (right/left) above the keyboard, above the chord name. Case-insensitive.
 - `start=Note` — keyboard start note; see `{taste}`.
 - `octave=both|one` — highlighting of the start note on 8-key keyboards; see `{taste}`.
-- `middlec=show|hide` — dot on middle C when the start note is not `C`; see `{taste}`. If the C key also carries a finger number, the number moves above the dot.
+- `middlec=show|label|both|hide` — mark on middle C when the start note is not `C`; see `{taste}`. If the C key also carries a finger number, the number moves above the mark.
 - `^` / `v` after the chord name — direction arrow; see `{taste}`.
 
 > The `{taste}` and `{fingering}` commands use the same internal list (`klavier_list`): they can coexist freely in the same file.
@@ -1397,6 +1432,7 @@ Accessible from **Format → Tempo indication** (or by clicking the indication i
 | `{copyright: ...}` | — | Metadata | Copyright text |
 | `{key: ...}` | — | Metadata | Song key |
 | `{capo: N}` | — | Metadata | Capo position |
+| `{meta: field value}` | — | Metadata | Free or liturgical metadata; display is optional |
 | `{watermark: ...}` | — | Watermark | Per-document watermark (text, opacity, angle, colour…) — usually set from the menu |
 | `{new_page}` | `{np}` | Layout | Page break |
 | `{column_break}` | `{colb}` | Layout | Column break |

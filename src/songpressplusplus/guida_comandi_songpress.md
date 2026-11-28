@@ -41,6 +41,7 @@ Songpress++ utilizza il formato **ChordPro** esteso. I comandi sono racchiusi tr
    - [key](#key)
    - [capo](#capo)
    - [watermark](#watermark)
+   - [meta](#meta)
 5. [Impaginazione](#5-impaginazione)
    - [new_page / np](#new_page--np)
    - [column_break / colb](#column_break--colb)
@@ -420,7 +421,7 @@ Come `comment`, ma il testo viene racchiuso in un **riquadro grafico** per evide
 
 I metadati vengono memorizzati nella canzone ma **non appaiono visivamente nell'anteprima** come elementi separati (eccetto `title`, `subtitle`, `key`, `capo`). Sono inclusi nei formati di esportazione che li supportano.
 
-> **Metadati ChordPro 6 ignorati silenziosamente:** i seguenti comandi sono riconosciuti e consumati dal renderer senza generare errori, ma non producono alcun output visivo né vengono esportati: `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, `{pagetype}`, `{columns}`, `{meta}`, `{transpose}`. Possono essere inclusi nel file per compatibilità con altri editor ChordPro senza effetti collaterali.
+> **Metadati ChordPro 6 ignorati silenziosamente:** i seguenti comandi sono riconosciuti e consumati dal renderer senza generare errori, ma non producono alcun output visivo né vengono esportati: `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, `{pagetype}`, `{columns}`, `{transpose}`. Possono essere inclusi nel file per compatibilità con altri editor ChordPro senza effetti collaterali.
 
 ### `artist`
 
@@ -508,7 +509,7 @@ Anno di pubblicazione o composizione.
 
 **Sintassi:** `{duration: Durata}`
 
-Durata della canzone. Il formato consigliato è `mm:ss` (es. `3:45`), ma il campo accetta qualsiasi stringa testuale. **Metadato di sola memorizzazione**: il valore viene consumato silenziosamente dal renderer e non appare nell'anteprima né in stampa. Può essere incluso nel file per compatibilità con altri editor ChordPro o per uso esterno (esportatori, database).
+Durata della canzone. Formati accettati: `mm:ss` (consigliato, es. `3:45`), `hh:mm:ss` (es. `1:02:30`) oppure i secondi totali come numero intero (es. `225`); minuti (in `hh:mm:ss`) e secondi vanno da 00 a 59. Il controllo sintassi segnala come errore gli altri formati. **Metadato di sola memorizzazione**: il valore viene consumato silenziosamente dal renderer e non appare nell'anteprima né in stampa. Può essere incluso nel file per compatibilità con altri editor ChordPro o per uso esterno (esportatori, database).
 
 ```chordpro
 {duration: 3:45}
@@ -591,6 +592,61 @@ Filigrana **per-documento**, esclusiva di Songpress++. La configurazione viaggia
 ```
 
 > La filigrana è applicata **sempre** in stampa e nei file esportati (PNG, SVG, EMF, EPS, PDF) quando `enabled=1`. Nell'anteprima compare solo se anche `showInPreview=1`. Disattivandola dalla finestra *Filigrana*, la direttiva viene rimossa dal file. È previsto un solo blocco `{watermark:}` per documento.
+
+---
+
+### `meta`
+
+**Sintassi:** `{meta: campo valore[, valore...]}`
+
+`{meta: campo valore}` aggiunge un metadato con un nome di campo a scelta. Songpress++ propone tre campi, pensati per l'uso liturgico:
+
+| Campo (interfaccia italiana) | Campo (interfaccia inglese) | Contenuto |
+|---|---|---|
+| `tempo_liturgico` | `liturgical_season` | Tempo liturgico |
+| `momento` | `mass_moment` | Momento della messa |
+| `note` | `notes` | Note a testo libero |
+
+I nomi inglesi sono sempre riconosciuti; con l'interfaccia italiana si riconoscono anche `tempo_liturgico`, `momento` e `note`. Il nome che il programma propone e scrive nel file è quello della traduzione in uso, che per il momento della messa può essere diverso da `momento`.
+
+**Valori predefiniti.** Nel file e negli elenchi compaiono tradotti nella lingua dell'interfaccia; qui sono indicati con il nome inglese e il significato. Si possono scrivere anche valori e campi personalizzati.
+
+| Tempo liturgico | Significato |
+|---|---|
+| `Advent` | Avvento |
+| `Christmas` | Natale |
+| `Lent` | Quaresima |
+| `Easter Triduum` | Triduo pasquale |
+| `Easter` | Pasqua |
+| `Ordinary Time` | Tempo ordinario |
+| `Marian` | Mariano |
+| `All year` | Tutto l'anno |
+
+| Momento della messa | Significato |
+|---|---|
+| `Entrance` | ingresso |
+| `Penitential act` | atto penitenziale |
+| `Psalm` | salmo |
+| `Alleluia` | alleluia |
+| `Offertory` | offertorio |
+| `Sanctus` | santo |
+| `Lamb of God` | agnello di Dio |
+| `Communion` | comunione |
+| `Thanksgiving` | ringraziamento |
+| `Recessional` | congedo |
+
+**Più valori** si separano con la virgola:
+
+```chordpro
+{meta: tempo_liturgico Avvento, Mariano}
+```
+
+**Visualizzazione.** La finestra *Metadati* ha la casella **Metadati**:
+
+- **spuntata** (impostazione iniziale): le direttive restano nel file come metadati e non compaiono nell'anteprima né in stampa;
+- **non spuntata**: ogni `{meta:}` con un valore compare sotto il titolo come riga «Campo: valore», in anteprima e in stampa.
+
+La scelta è un'impostazione generale, vale per tutte le direttive `{meta:}` e viene ricordata al riavvio dopo aver premuto **OK**. Il tempo liturgico e il momento della messa compaiono anche nelle statistiche del brano.
 
 ---
 
@@ -800,7 +856,7 @@ Indica il **metro** della canzone (indicazione di misura). N è il numero di tem
 
 **Sintassi:** `{beats_time: ACCORDO=battiti ACCORDO=battiti ...}`
 
-Associa un numero di **battiti** a ciascun accordo della riga immediatamente successiva. I token hanno forma `ACCORDO=N`, dove `N` è un intero positivo. Gli accordi si indicano in maiuscolo; il bemolle si scrive con il trattino (`La-` = La♭).
+Associa un numero di **battiti** a ciascun accordo della riga immediatamente successiva. I token hanno forma `ACCORDO=N`, dove `N` è un intero positivo. Gli accordi si scrivono come nella riga di testo (nel confronto maiuscole, minuscole e parentesi tonde non contano). Il trattino indica il **minore** (`La-` = La minore); il bemolle si scrive con `b` (`Lab` = La♭).
 
 L'associazione è **posizionale**: il primo token si riferisce al primo accordo `[...]` della riga, il secondo al secondo, e così via. Se il numero di token è inferiore al numero di accordi, i restanti accordi non ricevono durata.
 
@@ -988,7 +1044,7 @@ Il diagramma viene visualizzato nell'anteprima (se l'opzione "Mostra diagrammi c
 
 ### `taste`
 
-**Sintassi:** `{taste: NomeAccordo[^|v] [start=Nota] [octave=both|one] [middlec=show|hide]}`
+**Sintassi:** `{taste: NomeAccordo[^|v] [start=Nota] [octave=both|one] [middlec=show|label|both|hide]}`
 
 Mostra la **tastiera di pianoforte** con le note dell'accordo evidenziate (funzione Klavier). È l'equivalente pianistico di `define`. La tastiera viene renderizzata graficamente con i tasti premuti colorati.
 
@@ -1003,7 +1059,7 @@ Mostra la **tastiera di pianoforte** con le note dell'accordo evidenziate (funzi
 
 - `start=Nota` — nota di partenza della tastiera (nota naturale, `Do..Si` o `C..B`). Predefinito: `Do`. Partendo da una nota diversa da `Do`/`Fa` viene aggiunto un ottavo tasto bianco in fondo (l'ottava della nota iniziale) per mostrare tutti i tasti neri.
 - `octave=both|one` — nelle tastiere a 8 tasti la nota iniziale compare a entrambe le estremità: `both` (predefinito) la evidenzia su entrambe, `one` solo su quella di sinistra. Ininfluente con `start=Do`/`Fa`.
-- `middlec=show|hide` — con `show` disegna un **puntino** in basso sul tasto DO (il Do centrale) come riferimento visivo. Ha senso solo quando `start=` è diverso da `Do`; predefinito: `hide`. Il colore del puntino si sceglie dal quadratino colorato accanto alla casella *Mostra il Do centrale* nella finestra di inserimento (impostazione generale, grigio scuro `#464646` di default).
+- `middlec=show|label|both|hide` — segna il tasto DO (il Do centrale) come riferimento visivo: `show` con un **puntino**, `label` con la **scritta** del nome del DO nella notazione scelta, `both` con entrambi; `hide` (predefinito) non mostra nulla. Sinonimi: `dot`, `on`, `yes`, `1` (= `show`); `name`, `text` (= `label`); `dotlabel` (= `both`); `off`, `no`, `0` (= `hide`). Il nome `middlec` va scritto in minuscolo, altrimenti l'opzione viene ignorata e il controllo sintassi segnala un errore; nei valori maiuscole e minuscole non contano. Ha senso solo quando `start=` è diverso da `Do`. Nelle finestre di inserimento si sceglie tra puntino, scritta e puntino e scritta. Il colore del segno si sceglie dal quadratino colorato accanto alla casella *Mostra il Do centrale* (impostazione generale, grigio scuro `#464646` di default).
 - `^` / `v` dopo il nome dell'accordo (es. `Do^`, `Sol-v`) — mostra una **freccia** di direzione (su/giù) sulla tastiera, come per gli accordi nel testo.
 
 **Più tastiere e righe:** le direttive `{taste:}` / `{fingering:}` consecutive vengono disposte affiancate sulla stessa riga. Lasciando una **riga vuota** nell'editor tra due direttive, la tastiera successiva va su una **nuova riga** sotto; senza riga vuota il layout resta invariato.
@@ -1021,9 +1077,9 @@ Mostra la **tastiera di pianoforte** con le note dell'accordo evidenziate (funzi
 
 ### `fingering`
 
-**Sintassi:** `{fingering: NomeAccordo[^|v] [hand=R|L] [start=Nota] [octave=both|one] [middlec=show|hide] N=Nota [N=Nota ...]}`
+**Sintassi:** `{fingering: NomeAccordo[^|v] [hand=R|L] [start=Nota] [octave=both|one] [middlec=show|label|both|hide] N=Nota [N=Nota ...]}`
 
-Mostra la **tastiera di pianoforte** di un accordo con la **diteggiatura numerata**: sopra ogni tasto premuto viene visualizzato il numero del dito corrispondente. Estende `{taste}` aggiungendo una mappa dito→nota.
+Mostra la **tastiera di pianoforte** di un accordo con la **diteggiatura numerata**: il numero del dito corrispondente compare nella parte bassa di ogni tasto indicato. Estende `{taste}` aggiungendo una mappa dito→nota.
 
 Il formato è: nome dell'accordo, seguito da coppie `numero_dito=nota` (es. `1=Do`, `2=Mi`, `3=Sol`) e dai token opzionali `hand=`, `start=`, `octave=` (in qualsiasi ordine). Il KlavierRenderer interpreta la mappa e disegna i numeri sui tasti. Il colore dei numeri è configurabile nelle preferenze.
 
@@ -1036,10 +1092,10 @@ Il formato è: nome dell'accordo, seguito da coppie `numero_dito=nota` (es. `1=D
 
 **Opzioni** (comuni a `{taste}`, più `hand=`):
 
-- `hand=R|L` — mostra l'etichetta della mano (destra/sinistra) sotto la tastiera. Case-insensitive.
+- `hand=R|L` — mostra l'etichetta della mano (destra/sinistra) sopra la tastiera, sopra il nome dell'accordo. Case-insensitive.
 - `start=Nota` — nota di partenza della tastiera; vedi `{taste}`.
 - `octave=both|one` — evidenziazione della nota iniziale nelle tastiere a 8 tasti; vedi `{taste}`.
-- `middlec=show|hide` — puntino sul Do centrale quando la partenza non è `Do`; vedi `{taste}`. Se sul tasto DO c'è anche il numero di un dito, il numero viene spostato sopra il puntino.
+- `middlec=show|label|both|hide` — segno sul Do centrale quando la partenza non è `Do`; vedi `{taste}`. Se sul tasto DO c'è anche il numero di un dito, il numero viene spostato sopra il segno.
 - `^` / `v` dopo il nome dell'accordo — freccia di direzione; vedi `{taste}`.
 
 > I comandi `{taste}` e `{fingering}` utilizzano la stessa lista interna (`klavier_list`): possono coesistere liberamente nello stesso file.
@@ -1396,6 +1452,7 @@ Accessibile da **Formato → Indicazione di tempo** (o clic sull'indicazione nel
 | `{copyright: ...}` | — | Metadati | Testo copyright |
 | `{key: ...}` | — | Metadati | Tonalità della canzone |
 | `{capo: N}` | — | Metadati | Posizione del capotasto |
+| `{meta: campo valore}` | — | Metadati | Metadato libero o liturgico; visualizzazione facoltativa |
 | `{watermark: ...}` | — | Filigrana | Filigrana per-documento (testo, opacità, angolo, colore…) — di norma impostata dal menu |
 | `{new_page}` | `{np}` | Impaginazione | Salto di pagina |
 | `{column_break}` | `{colb}` | Impaginazione | Salto di colonna |

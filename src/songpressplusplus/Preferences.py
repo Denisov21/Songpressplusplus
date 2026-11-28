@@ -110,7 +110,15 @@ class Preferences(object):
         self.editorFace = self.config.Read('Face')
         self.editorSize = self.config.Read('Size')
         if not self.editorFace:
-            self.editorFace = wx.SystemSettings().GetFont(wx.SYS_ANSI_FIXED_FONT).GetFaceName() # "Lucida Console"
+            # Primo avvio: font a spaziatura fissa di sistema. Su alcune build
+            # recenti di Windows 11 GetFont() solleva wxAssertionError (font
+            # "Courier" non valido): in tal caso si usa un ripiego sicuro.
+            try:
+                self.editorFace = wx.SystemSettings.GetFont(wx.SYS_ANSI_FIXED_FONT).GetFaceName()
+            except Exception:
+                self.editorFace = None
+            if not self.editorFace or not wx.FontEnumerator.IsValidFacename(self.editorFace):
+                self.editorFace = "Consolas" if wx.Platform == "__WXMSW__" else "Monospace"
             self.editorSize = 12
         else:
             self.editorSize = int(self.editorSize)
@@ -187,6 +195,7 @@ class Preferences(object):
         self._LoadPrintOptions()
         self._LoadMultiCursor()
         self._LoadTempoIconSize()
+        self._LoadMetaStyle()
         self._LoadTempoIconColour()
         self._LoadWindowGeometryPref()
         self._LoadPreviewOptions()
@@ -262,6 +271,7 @@ class Preferences(object):
         self.cmPropagateChorusChords = rb('propagateChorusChords')
         self.cmCopyTextOnly          = rb('copyTextOnly')
         self.cmEditDirective         = rb('editDirective')
+        self.cmMetadata              = rb('metadata')
         self.cmSelectAll    = rb('selectAll')
         v = self.config.Read('showIcons')
         self.cmShowIcons = bool(int(v)) if v != '' else True
@@ -330,6 +340,81 @@ class Preferences(object):
         h = self.config.Read('TempoIconColour')
         self.tempoIconColourHex = h if h else '#000000'
         self.config.SetPath('/')
+
+    # ── Stile dei metadati {meta:} mostrati in pagina ──────────────────────
+    META_STYLE_DEFAULTS = {
+        'metaLabelColourHex': '#6E6E6E',   # etichetta («Tempo liturgico:»)
+        'metaLabelSizePct':   85,          # corpo dell'etichetta, % del sottotitolo
+        'metaValueBold':      True,        # valore («Avvento»)
+        'metaValueItalic':    True,
+        'metaValueFace':      '',          # '' = carattere del sottotitolo
+        'metaValueColourHex': '',          # '' = colore del sottotitolo
+        'metaColourMode':     'fixed',     # 'fixed' | 'season' (per tempo liturgico)
+    }
+
+    META_SEASON_DEFAULTS = {'violet': '#7B2D8E', 'green': '#2E7D32',
+                            'gold': '#B8860B', 'blue': '#2A8BD6'}
+
+    def _LoadMetaStyle(self):
+        d = self.META_STYLE_DEFAULTS
+        self.config.SetPath('/MetaStyle')
+        h = self.config.Read('labelColour')
+        self.metaLabelColourHex = h if self._ValidHex(h, '') else d['metaLabelColourHex']
+        v = self.config.Read('labelSizePct')
+        try:
+            self.metaLabelSizePct = max(50, min(120, int(v))) if v else d['metaLabelSizePct']
+        except ValueError:
+            self.metaLabelSizePct = d['metaLabelSizePct']
+        v = self.config.Read('valueBold')
+        self.metaValueBold = bool(int(v)) if v != '' else d['metaValueBold']
+        v = self.config.Read('valueItalic')
+        self.metaValueItalic = bool(int(v)) if v != '' else d['metaValueItalic']
+        self.metaValueFace = self.config.Read('valueFace') or ''
+        h = self.config.Read('valueColour')
+        self.metaValueColourHex = h if (h and self._ValidHex(h, '')) else ''
+        self.metaSeasonColours = {}
+        for k, dflt in self.META_SEASON_DEFAULTS.items():
+            self.metaSeasonColours[k] = self._ValidHex(
+                self.config.Read('season_' + k), dflt)
+        v = self.config.Read('colourMode')
+        self.metaColourMode = 'season' if v == 'season' else d['metaColourMode']
+        self.config.SetPath('/')
+        self.ApplyMetaStyle()
+
+    def _SaveMetaStyle(self):
+        d = self.META_STYLE_DEFAULTS
+        self.config.SetPath('/MetaStyle')
+        self.config.Write('labelColour', getattr(self, 'metaLabelColourHex', d['metaLabelColourHex']))
+        self.config.Write('labelSizePct', str(getattr(self, 'metaLabelSizePct', d['metaLabelSizePct'])))
+        self.config.Write('valueBold',   '1' if getattr(self, 'metaValueBold',   d['metaValueBold'])   else '0')
+        self.config.Write('valueItalic', '1' if getattr(self, 'metaValueItalic', d['metaValueItalic']) else '0')
+        self.config.Write('valueFace',   getattr(self, 'metaValueFace', ''))
+        self.config.Write('valueColour', getattr(self, 'metaValueColourHex', ''))
+        self.config.Write('colourMode', getattr(self, 'metaColourMode', d['metaColourMode']))
+        _sc = getattr(self, 'metaSeasonColours', None) or self.META_SEASON_DEFAULTS
+        for k, dflt in self.META_SEASON_DEFAULTS.items():
+            self.config.Write('season_' + k, _sc.get(k, dflt))
+        self.config.SetPath('/')
+        self.ApplyMetaStyle()
+
+    def ApplyMetaStyle(self):
+        """Passa lo stile dei metadati al Renderer (vale per anteprima, stampa
+        ed esportazioni). Import locale: Renderer non deve dipendere da qui."""
+        try:
+            from .Renderer import Renderer
+            d = self.META_STYLE_DEFAULTS
+            Renderer.SetMetaStyle(
+                label_colour_hex=getattr(self, 'metaLabelColourHex', d['metaLabelColourHex']),
+                label_size_pct=getattr(self, 'metaLabelSizePct', d['metaLabelSizePct']),
+                value_bold=getattr(self, 'metaValueBold', d['metaValueBold']),
+                value_italic=getattr(self, 'metaValueItalic', d['metaValueItalic']),
+                value_face=getattr(self, 'metaValueFace', ''),
+                value_colour_hex=getattr(self, 'metaValueColourHex', ''),
+                colour_mode=getattr(self, 'metaColourMode', d['metaColourMode']),
+                season_colours=getattr(self, 'metaSeasonColours', None)
+                or self.META_SEASON_DEFAULTS)
+        except Exception:
+            pass
 
     def _LoadWindowGeometryPref(self):
         self.config.SetPath('/App')
@@ -452,6 +537,7 @@ class Preferences(object):
         self._SavePrintOptions()
         self._SaveMultiCursor()
         self._SaveTempoIconSize()
+        self._SaveMetaStyle()
         self._SaveTempoIconColour()
         self._SaveWindowGeometryPref()
         self._SavePreviewOptions()
@@ -515,6 +601,7 @@ class Preferences(object):
         self.config.Write('propagateChorusChords', '1' if getattr(self, 'cmPropagateChorusChords', True) else '0')
         self.config.Write('copyTextOnly',          '1' if getattr(self, 'cmCopyTextOnly',          True) else '0')
         self.config.Write('editDirective',         '1' if getattr(self, 'cmEditDirective',         True) else '0')
+        self.config.Write('metadata',              '1' if getattr(self, 'cmMetadata',              True) else '0')
         self.config.Write('selectAll',    '1' if getattr(self, 'cmSelectAll',    True) else '0')
         self.config.Write('showIcons',    '1' if getattr(self, 'cmShowIcons',    True) else '0')
         self.config.SetPath('/')

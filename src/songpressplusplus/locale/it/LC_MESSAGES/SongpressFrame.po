@@ -2164,3 +2164,107 @@ msgstr ""
 #: SongpressFrame.py _AskOpenExportedFile
 msgid "Export"
 msgstr "Esporta"
+
+#: SongpressFrame.py — OnInsertMeta dialog, field label
+msgid "Field:"
+msgstr "Campo:"
+
+#: SongpressFrame.py — OnInsertMeta dialog hint
+msgid ""
+"Type a custom field or value if needed. Several values can be separated by "
+"commas."
+msgstr ""
+"Se serve, digita un campo o un valore personalizzato. Più valori si "
+"separano con la virgola."
+
+#: SongpressFrame.py — OnSongStatistics row label ({meta: tempo_liturgico})
+msgid "Liturgical season"
+msgstr "Tempo liturgico"
+
+#: SongpressFrame.py — OnSongStatistics row label ({meta: momento})
+msgid "Mass moment"
+msgstr "Momento della Messa"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Advent"
+msgstr "Avvento"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Christmas"
+msgstr "Natale"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Lent"
+msgstr "Quaresima"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Easter Triduum"
+msgstr "Triduo pasquale"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Easter"
+msgstr "Pasqua"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Ordinary Time"
+msgstr "Tempo ordinario"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Marian"
+msgstr "Mariano"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "All year"
+msgstr "Tutto l'anno"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Entrance"
+msgstr "Ingresso"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Penitential act"
+msgstr "Atto penitenziale"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Psalm"
+msgstr "Salmo"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Alleluia"
+msgstr "Alleluia"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Offertory"
+msgstr "Offertorio"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Sanctus"
+msgstr "Santo"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Lamb of God"
+msgstr "Agnello di Dio"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Communion"
+msgstr "Comunione"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Thanksgiving"
+msgstr "Ringraziamento"
+
+#: SongpressFrame.py — OnInsertMeta suggested value
+msgid "Recessional"
+msgstr "Uscita"
+
+#: SongpressFrame.py — {meta:} field name written in the song (identifier)
+msgid "liturgical_season"
+msgstr "tempo_liturgico"
+
+#: SongpressFrame.py — {meta:} field name written in the song (identifier)
+msgid "mass_moment"
+msgstr "momento"
+
+#: SongpressFrame.py — {meta:} field name written in the song (identifier)
+msgid "notes"
+msgstr "note"

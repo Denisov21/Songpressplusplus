@@ -117,7 +117,14 @@ msgstr "Nota sul copyright."
 
 #: ChordProDirectiveHelp.py
 msgid "Custom metadata: name followed by its value."
-msgstr "Metadato personalizzato: nome seguito dal valore."
+msgstr "Metadato personalizzato: nome del campo seguito dal valore."
+
+msgid ""
+"Custom metadata: field name followed by its value. Use Insert > Metadata to "
+"choose the field (liturgical season, Mass moment, notes)."
+msgstr ""
+"Metadato personalizzato: nome del campo seguito dal valore. Usa Inserisci > "
+"Metadato per scegliere il campo (tempo liturgico, momento della Messa, note)."
 
 #: ChordProDirectiveHelp.py
 msgid "Defines the fingering of a chord."
@@ -710,6 +717,38 @@ msgstr "Note di colore grigio."
 #: ChordProDirectiveHelp.py
 msgid "Black notes."
 msgstr "Note di colore nero."
+
+#: ChordProDirectiveHelp.py
+msgid ""
+"Liturgical season the song is suited to (Songpress++). Several values can be "
+"separated by commas."
+msgstr ""
+"Tempo liturgico a cui è adatto il brano (Songpress++). Più valori si "
+"separano con la virgola."
+
+#: ChordProDirectiveHelp.py
+msgid ""
+"Moment of the Mass the song is suited to (Songpress++). Several values can "
+"be separated by commas."
+msgstr ""
+"Momento della Messa a cui è adatto il brano (Songpress++). Più valori si "
+"separano con la virgola."
+
+#: ChordProDirectiveHelp.py
+msgid ""
+"Liturgical season the song is suited to (e.g. Advent, Lent, Ordinary Time)."
+msgstr ""
+"Tempo liturgico a cui è adatto il brano (es. Avvento, Quaresima, Tempo "
+"ordinario)."
+
+#: ChordProDirectiveHelp.py
+msgid "Moment of the Mass the song is suited to (e.g. Entrance, Communion)."
+msgstr ""
+"Momento della Messa a cui è adatto il brano (es. Ingresso, Comunione)."
+
+#: ChordProDirectiveHelp.py
+msgid "Free notes about when to play the song."
+msgstr "Note libere su quando suonare il brano."
 
 msgid "Directive hover help"
 msgstr "Guida al passaggio del mouse"

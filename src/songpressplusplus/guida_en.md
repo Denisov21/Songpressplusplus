@@ -67,9 +67,39 @@ A ChordPro file is a text file where **chords** are inserted directly in the son
 | `{topic:...}`       |              | ✅  | 🖊    | Topic / category (metadata only, not displayed)                                          |
 | `{collection:...}`  |              | ✅  | 🖊    | Collection or songbook (metadata only, not displayed)                                    |
 | `{language:...}`    |              | ✅  | 🖊    | Language of the lyrics (metadata only, not displayed)                                    |
-| `{meta:key value}`  |              | ✅  | 🖊    | Generic free-form metadata (not displayed)                                               |
+| `{meta:key value}`  |              | ✅  | 🖊    | Free-form metadata; display is optional (see below)                                      |
 
-> **Note on extended metadata** — The directives `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, `{language}`, and `{meta}` are recognised and accepted by the parser for compatibility with ChordPro 6 files, but their value is not shown in the preview or in print: they are treated as pure metadata and consumed silently. The `{duration}` directive has a special behaviour: its value is used by the **Song Statistics** feature (see below).
+> **Note on extended metadata** — The directives `{sorttitle}`, `{keywords}`, `{topic}`, `{collection}`, and `{language}` are recognised and accepted by the parser for compatibility with ChordPro 6 files, but their value is not shown in the preview or in print: they are treated as pure metadata and consumed silently. `{meta:}` behaves differently (see *Liturgical metadata*). The `{duration}` directive also has a special behaviour: its value is used by the **Song Statistics** feature (see below).
+
+### Liturgical metadata — `{meta:}`
+
+`{meta: field value}` adds a metadata item with a field name of your choice. Songpress++ offers three fields, meant for liturgical use:
+
+| Field | Content |
+|---|---|
+| `liturgical_season` | Liturgical season |
+| `mass_moment` | Mass moment |
+| `notes` | Free-text notes |
+
+In the song file, field names and predefined values are written in the interface language. The English names are always recognised, as well as those of the current language.
+
+| Field | Predefined values |
+|---|---|
+| `liturgical_season` | `Advent`, `Christmas`, `Lent`, `Easter Triduum`, `Easter`, `Ordinary Time`, `Marian`, `All year` |
+| `mass_moment` | `Entrance`, `Penitential act`, `Psalm`, `Alleluia`, `Offertory`, `Sanctus`, `Lamb of God`, `Communion`, `Thanksgiving`, `Recessional` |
+
+You can also type custom fields and values. Separate **several values** with commas:
+
+```chordpro
+{meta: liturgical_season Advent, Marian}
+```
+
+**Display.** The *Metadata* dialog has a **Metadata** checkbox:
+
+- **ticked** (initial setting): the directives stay in the file as metadata and are not shown in the preview or in print;
+- **unticked**: each `{meta:}` with a value appears below the title as a “Field: value” line, in the preview and in print.
+
+This is a general setting: it applies to all `{meta:}` directives and is remembered after restarting once you press **OK**. Liturgical season and mass moment also appear in the song statistics.
 
 > **Note on tempo** — `{tempo:}` has four display modes selectable in the insert dialog: **Tempo:** (plain text), **♩** (note icon with value `♩ = 120`), **BPM** (text `BPM: 120`), **🎼** (metronome icon with value `🎼 = 120`). Checking *Metadata* treats the value as pure metadata with no visual output. The dialog choice sets the **global mode**; to override it for a single command use the form `{tempo:BPM,M}` (e.g. `{tempo:120,1}`). The `{tempo_m:}`, `{tempo_s:}` etc. variants always display their own fixed icon regardless of this setting. The `{tempo_label:}` directive allows inserting a **textual tempo marking** (e.g. `Andante`, `Allegro moderato`) independently of any numeric BPM value.
 >
@@ -723,7 +753,7 @@ The `finger=note` part is optional. The `hand=` token is also optional and can a
 | `hand=R` | Right hand | *Right hand*    |
 | `hand=L` | Left hand  | *Left hand*     |
 
-The label appears centered below the keyboard in grey italics. If the `hand=` token is absent, no label is shown. The value is case-insensitive (`hand=r` and `hand=R` are equivalent).
+The label appears centered above the keyboard, one line above the chord name, in grey italics. If the `hand=` token is absent, no label is shown. The value is case-insensitive (`hand=r` and `hand=R` are equivalent).
 
 **Keyboard start note (`start=`):**
 
@@ -760,9 +790,20 @@ The token only has an effect on 8-key layouts (start other than C/F); otherwise 
 
 **Middle C (`middlec=`):**
 
-When the keyboard starts from a note **other than C** a visual reference can be useful. With the `middlec=show` token Songpress++ draws a **dot** at the bottom of the C key (middle C). With `middlec=hide`, or without the token, no dot is shown. Starting from C the token has no effect, since the first key on the left is already C. If the C key also carries a finger number, the number moves above the dot.
+When the keyboard starts from a note **other than C** a visual reference can be useful. The `middlec=` token sets how the C key (middle C) is marked:
 
-**Dot colour:** choose it by clicking the coloured square next to the *Show middle C* checkbox, in the *Chord keys* and *First chord fingering* dialogs (the colour chooser opens). It is a general setting: it applies to all songs and to preview, print and export. Default: dark grey (`#464646`).
+| Value | Mark on the C key | Accepted synonyms |
+|---|---|---|
+| `show` | **dot** at the bottom | `dot`, `on`, `yes`, `1` |
+| `label` | **label** with the name of C in the chosen notation | `name`, `text` |
+| `both` | **dot and label** | `dotlabel` |
+| `hide` | no mark | `off`, `no`, `0` |
+
+Without the token no mark is shown. Starting from C the token has no effect, since the first key on the left is already C. If the C key also carries a finger number, the number moves above the mark.
+
+The option name must be written in lowercase: `MiddleC=` is ignored and the syntax check reports it as an error. Values are case-insensitive.
+
+**Mark colour** (dot and label): choose it by clicking the coloured square next to the *Show middle C* checkbox, in the *Chord keys* and *First chord fingering* dialogs (the colour chooser opens). It is a general setting: it applies to all songs and to preview, print and export. Default: dark grey (`#464646`).
 
 ```chordpro
 {taste: E start=B middlec=show}
@@ -787,10 +828,10 @@ A dialog opens that automatically shows the notes of the chord and lets you:
 - select the hand (Right / Left / None);
 - choose the keyboard **Start note** from the drop-down of the same name;
 - enable **Highlight note on both octaves** (only enabled when the start note produces 8 keys);
-- enable **Show middle C** (only enabled when the start note is not C): adds `middlec=show` and draws a dot on the C key;
+- enable **Show middle C** (only enabled when the start note is not C): adds `middlec=` and lets you choose *Dot* (`show`), *Label* (`label`) or *Dot and label* (`both`);
 - enable **Uppercase chord** (on by default): always writes the chord name in uppercase in the directive. Chord recognition is case-insensitive anyway, so `Am` → `AM` is still A minor.
 
-When enabled, the *Show keyboard preview* box at the bottom of the dialog reflects all these choices in real time. The *Chord keys* dialog (`{taste:}`) offers the same **Start note**, **Highlight note on both octaves**, **Show middle C** and **Uppercase chord** controls.
+When enabled, the *Show keyboard preview* box at the bottom of the dialog reflects all these choices in real time. The *Chord keys* dialog (`{taste:}`) offers the same **Start note**, **Highlight note on both octaves**, **Show middle C** (with the same choice of mark) and **Uppercase chord** controls.
 
 > **Note — keyboard position.** In both dialogs a note with the ℹ icon reminds you that the chord keyboard is always drawn at the bottom of the page, even though the directive (`{taste:}` or `{fingering:}`) can be inserted anywhere in the editor.
 
@@ -1868,14 +1909,17 @@ Pressing `Ctrl+Space` while the cursor is inside a pair of curly braces `{…}` 
 
 While you scroll through the list, a small **tooltip** appears next to the current line with a short description of the highlighted directive and, where useful, a usage example (for instance `taste` and `fingering` list their available options). Directives without a description show no tooltip.
 
-**Options inside an already written directive.** When the cursor is *after* the name of a directive that has options, `Ctrl+Space` offers the options still missing instead of the directive list. Example: with `{taste:SOL start=SI |}` it shows `octave=`, `hand=` and `middlec=` (options already present, such as `start=`, are not offered again). Choosing an option with predefined values, such as `middlec=`, immediately opens a second list with the values (`show`, `hide`, …). Available options:
+**Options inside an already written directive.** When the cursor is *after* the name of a directive that has options, `Ctrl+Space` offers the options still missing instead of the directive list. Example: with `{taste:SOL start=SI |}` it shows `octave=`, `hand=` and `middlec=` (options already present, such as `start=`, are not offered again). Choosing an option with predefined values, such as `middlec=`, immediately opens a second list with the values (`show`, `label`, `both`, `hide`, …). Available options:
 
 | Directive | Options |
 |---|---|
 | `taste`, `fingering` | `start=`, `octave=`, `hand=`, `middlec=` |
-| `start_of_grid` (`sog`) | `size=`, `chordtopspacing=`, `linespacing=`, `sizedir=` |
+| `start_of_grid` (`sog`) | `size=`, `chordtopspacing=`, `linespacing=`, `sizedir=`, `nolabel` |
 | `image` | `width=`, `height=`, `scale=`, `align=`, `border=`, `left`, `center`, `right` |
 | `linespacing` | `rel` |
+| `voicing` | `colour=`, `size=` |
+
+**`{meta:}` completion.** Right after `{meta:` the field names are offered in the interface language. After the field name only its values are offered. To add another one, press `Ctrl+Space` again and pick it: the comma is inserted automatically. Values already present are not offered again. Free-text fields, such as notes, have no suggestions.
 
 Options and their values (for instance `R`/`L`, `octave=`, `middlec=`) also have a short descriptive tooltip.
 

@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Songpress++ CreaIndice\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-09-14 00:00+0000\n"
-"PO-Revision-Date: 2026-09-26 00:00+0000\n"
+"PO-Revision-Date: 2026-11-23 00:00+0000\n"
 "Last-Translator: Denis\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -390,3 +390,69 @@ msgid ""
 msgstr ""
 "I brani senza numero vengono messi in fondo all'indice; senza titolo viene "
 "usato il nome del file."
+
+#: CreaIndice.py
+msgid "Split by metadata (optional)"
+msgstr "Dividi per metadati (facoltativo)"
+
+#: CreaIndice.py
+msgid "Split the songs by:"
+msgstr "Dividi i brani per:"
+
+#: CreaIndice.py
+msgid ""
+"Each value of the field becomes a section of the index, e.g. {meta: "
+"liturgical_season Advent}."
+msgstr ""
+"Ogni valore del campo diventa una sezione dell'indice, ad es. {meta: "
+"tempo_liturgico Avvento}."
+
+#: CreaIndice.py
+msgid "Songs without the field are listed last."
+msgstr "I brani senza il campo vengono elencati per ultimi."
+
+#: CreaIndice.py
+msgid ""
+"Group the index into sections, one for each value of the chosen metadata "
+"field."
+msgstr ""
+"Raggruppa l'indice in sezioni, una per ogni valore del campo di metadati "
+"scelto."
+
+#: CreaIndice.py
+msgid ""
+"Metadata field to split by. Choose one from the list or type a custom field."
+msgstr ""
+"Campo di metadati per cui dividere. Scegline uno dall'elenco o digita un "
+"campo personalizzato."
+
+#: CreaIndice.py
+msgid "Choose or type the metadata field to split by."
+msgstr "Scegli o digita il campo di metadati per cui dividere."
+
+#: CreaIndice.py
+msgid "Not specified"
+msgstr "Non specificato"
+
+#: CreaIndice.py
+#, python-format
+msgid " split into %d sections"
+msgstr " diviso in %d sezioni"
+
+#: CreaIndice.py
+msgid "Page"
+msgstr "Pag."
+
+#: CreaIndice.py
+msgid "Add a page column, first song on page:"
+msgstr "Aggiungi la colonna pagina, il primo brano è a pagina:"
+
+#: CreaIndice.py
+msgid ""
+"Adds a Page column. Assumes the songbook has one song per page, in the same "
+"order as this index: the first song is on the page you type, the next ones "
+"follow."
+msgstr ""
+"Aggiunge una colonna Pagina. Presuppone che il libro di canti abbia un brano "
+"per pagina, nello stesso ordine di questo indice: il primo brano è alla "
+"pagina che scrivi, i successivi seguono."
