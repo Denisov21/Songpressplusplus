@@ -75,9 +75,10 @@ In summary: `Avvio SONGPRESS2.vbs` is the development/debug version, `Avvio SONG
 > - **Building the `.deb`** (`build_deb.sh`): `pip` downloads `hatchling` and the
 >   build dependencies from PyPI to build Songpress++'s pure-Python wheel only
 >   (not wxPython/wxWidgets).
-> - **Installing the `.deb`**: `postinst` downloads two pure-Python dependencies
->   missing from the Debian repositories (`python-pptx`, `pyshortcuts`) from
->   PyPI, and `apt` resolves the system ones (wxPython included).
+> - **Installing the `.deb`**: `postinst` downloads from PyPI the three
+>   dependencies it does not take from the Debian repositories (`python-pptx`,
+>   `pyshortcuts`, `svglib`), and `apt` resolves the system ones (wxPython
+>   included).
 >
 > Neither phase compiles wxPython/wxWidgets. Requirement: **Python ≥ 3.12**
 > (declared in the `.deb`'s `Depends`, so `apt` verifies it automatically).
@@ -193,10 +194,12 @@ sudo apt-get install -f
 > sudo apt install "build_deb/songpressplusplus_8.2.0_all.deb"
 > ```
 
-> **🌐 An Internet connection is required.** Two Python dependencies
-> (`python-pptx` and `pyshortcuts`) are not packaged in the Debian repositories
-> and are downloaded from PyPI during installation. The `postinst` warns you and
-> asks for confirmation.
+> **🌐 An Internet connection is required.** Three Python dependencies
+> (`python-pptx`, `pyshortcuts` and `svglib`) are not taken from the Debian
+> repositories: any that are missing are downloaded from PyPI during
+> installation. The `postinst` warns you and asks for confirmation. `svglib`,
+> used for the SVG icons in the PDFs created by CreaIndice, is optional: without
+> it the program falls back to a rasterised PNG.
 >
 > **Installer language.** The installation messages follow the system locale:
 > **Italian** on an Italian system, **English** on any other locale (English is
@@ -211,8 +214,12 @@ sudo apt-get install -f
 > manually:
 >
 > ```bash
-> sudo pip3 install --break-system-packages python-pptx pyshortcuts
+> sudo pip3 install --break-system-packages 'python-pptx>=1.0.2,<2.0.0' 'pyshortcuts>=1.9.5,<2.0.0' 'svglib>=1.5.1,<2.0.0'
 > ```
+>
+> Keep the quotes and the version limits: without them `pip` picks the latest
+> releases, which may conflict with the application's requirements (for example
+> `svglib` 2.x pulls in `reportlab` 5.x, while the app needs `reportlab<5`).
 >
 > The prompt only appears on a terminal: when installing from Discover or GDebi,
 > or with `DEBIAN_FRONTEND=noninteractive`, the download starts unattended.
@@ -260,8 +267,8 @@ Double-clicking a `.deb` file in a desktop environment (e.g. KDE Plasma) normall
 
 > **🌐 An Internet connection is required for the graphical install too.**
 > Whatever tool you use (GDebi, Discover), installation runs the same
-> `postinst`, which downloads the pure-Python dependencies (`python-pptx`,
-> `pyshortcuts`) from PyPI, while `apt` resolves the system ones (wxPython
+> `postinst`, which downloads the PyPI dependencies (`python-pptx`,
+> `pyshortcuts`, `svglib`), while `apt` resolves the system ones (wxPython
 > included). In a GUI the confirmation prompt **does not appear**
 > (non-interactive frontend): the download starts automatically. Without a
 > network the app may not start.
@@ -368,7 +375,7 @@ songpressplusplus
 > The installed wrapper automatically sets `GDK_BACKEND=x11` to ensure
 > compatibility with wxPython on Wayland systems. No manual configuration is needed.
 >
-> The wrapper also filters five known, harmless GTK/wx messages out of the
+> The wrapper also filters six kinds of known, harmless GTK/wx messages out of the
 > console (see "Linux technical notes"). The filter is targeted: errors,
 > exceptions and Python tracebacks are **always** shown. To disable it and see
 > the raw output:
@@ -385,6 +392,8 @@ songpressplusplus
 - GTK console messages (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) are harmless and do not indicate errors. The root cause is fixed by **Patch 11** (see `patch_debian.md`), which calls `SetBitmap()` before `Append()` as required by the wxWidgets documentation; the wrapper filters them anyway as a safety net for cases the patch does not reach. No other message is hidden
 - The `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` critical appears **only on exit**: wxGTK repopulates/destroys a `ComboBox` while the underlying GTK widget is already being torn down, so it is no longer a valid combo. It is harmless (the app is quitting) and is filtered by the wrapper as well. With `SONGPRESS_VERBOSE=1` you can still see it, useful for debugging
 - The `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` warning is a **layout-measurement** message: the `entry` node of the `GtkSpinButton` (the `wxSpinCtrl` widgets) has a `min-height` of 30px in the Breeze-GTK theme but is allocated 29px. The 1px discrepancy is purely cosmetic — the widget is drawn correctly — and depends on the theme/display scaling, not on the code. Filtered by the wrapper; visible again with `SONGPRESS_VERBOSE=1`
+- The `Negative content width/height ... while allocating gadget` warnings (seen, for example, on `GtkScrollbar`, `GtkEntry`, `GtkRadioButton` and `GtkButton`) are **layout** messages too: during allocation, GTK finds that the space assigned to a widget is smaller than its borders and padding. They are normally harmless. The wrapper filters them on **any** widget; with `SONGPRESS_VERBOSE=1` they are visible again, useful if something in the interface is drawn incorrectly
+- GLib prints a blank line before each warning. The wrapper filter (the `spp_filtro` bash function) removes it together with the hidden message, so no gaps are left in the terminal
 - On Wayland systems, the program automatically uses the X11 backend via XWayland
 - On Wayland, **Copy as image** uses `wl-copy` (from the `wl-clipboard` package) to place the image on the clipboard, because wxGTK's own clipboard only advertises text formats on Wayland. The package is a `Recommends` of the `.deb`; if it is missing, the program shows a message explaining how to install it.
 

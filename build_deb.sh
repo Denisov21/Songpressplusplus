@@ -503,9 +503,13 @@ fixes = [
     ),
 ]
 
-count = sum(1 for old, new in fixes if old in content)
+# "new not in content": salta le patch gia' presenti. Senza questo controllo
+# "old", contenuto anche in "new", verrebbe ritrovato a ogni nuova build.
+count = 0
 for old, new in fixes:
-    content = content.replace(old, new)
+    if new not in content and old in content:
+        content = content.replace(old, new)
+        count += 1
 
 with open(path, "w") as f:
     f.write(content)
@@ -614,7 +618,8 @@ count = 0
 for old, new in ((old_a, new_a), (old_b, new_b)):
     if old in frc:
         frc = frc.replace(old, new); count += 1
-if old_c in tbc:
+# new_c termina con old_c: senza il controllo la guardia si ripeterebbe.
+if new_c not in tbc and old_c in tbc:
     tbc = tbc.replace(old_c, new_c); count += 1
 
 with open(fr, "w") as f: f.write(frc)
@@ -1453,8 +1458,33 @@ SPP_NOISE="\$SPP_NOISE|invalid cast from .GtkMenuItem. to .GtkImageMenuItem."
 SPP_NOISE="\$SPP_NOISE|ScreenToClient cannot work when toplevel window is not shown"
 SPP_NOISE="\$SPP_NOISE|gtk_combo_box_text_insert"
 SPP_NOISE="\$SPP_NOISE|for_size smaller than min-size"
+# "Negative content width/height": avviso di layout GTK (lo spazio assegnato e'
+# minore di bordi e padding). Compare su widget diversi (scrollbar, entry,
+# radio, button...), quindi si filtra per tipo di messaggio, non per nodo.
+SPP_NOISE="\$SPP_NOISE|Gtk-WARNING .*Negative content (width|height) -[0-9]+ .*while allocating gadget"
 
-exec 2> >(grep --line-buffered -v -E "\$SPP_NOISE" >&2)
+# GLib stampa una riga vuota PRIMA di ogni avviso: va scartata insieme
+# all'avviso, altrimenti nel terminale restano buchi. Le righe vuote vengono
+# trattenute finche' non si sa cosa segue. Ciclo in bash per avere l'output
+# riga per riga, senza buffering.
+spp_filtro() {
+    local line vuote=0
+    while IFS= read -r line || [ -n "\$line" ]; do
+        if [ -z "\$line" ]; then
+            vuote=\$((vuote + 1))
+            continue
+        fi
+        if [[ \$line =~ \$SPP_NOISE ]]; then
+            if [ "\$vuote" -gt 0 ]; then vuote=\$((vuote - 1)); fi
+            continue
+        fi
+        while [ "\$vuote" -gt 0 ]; do echo; vuote=\$((vuote - 1)); done
+        printf '%s\n' "\$line"
+    done
+    while [ "\$vuote" -gt 0 ]; do echo; vuote=\$((vuote - 1)); done
+}
+
+exec 2> >(spp_filtro >&2)
 exec ${INSTALLED_BIN_DIR}/SongpressPlusPlus_bin "\$@"
 WRAPPER
     chmod 0755 "$REAL_BIN"

@@ -1006,16 +1006,18 @@ class SongpressPrintout(wx.Printout):
         start, end  = self.frame_obj.text.GetSelection()
         # Se force_full è attivo, oppure non c'è selezione → stampa intero documento
         full_song   = self._force_full or (start == end)
-        full_text   = self.frame_obj._strip_hash_commands(self.frame_obj.text.GetText())
+        # Stessi filtri della pagina Songpress ({meta:}, opzioni di
+        # visualizzazione, 'Nessun accordo')
+        full_text   = self.frame_obj._filter_display_text(
+            self.frame_obj.text.GetText())
 
         if full_song:
             sel_text = full_text
         else:
-            # Estrae direttamente il testo selezionato (come fa _get_display_text),
-            # così i comandi {start_of_grid}, {start_chorus}, ecc. presenti nella
-            # selezione vengono inclusi senza dipendere dal filtraggio per numero di riga.
-            raw_sel  = self.frame_obj.text.GetTextRange(start, end)
-            sel_text = self.frame_obj._strip_hash_commands(raw_sel)
+            # Estrae direttamente il testo selezionato, così i comandi
+            # {start_of_grid}, {start_chorus}, ecc. presenti nella selezione
+            # vengono inclusi senza dipendere dal filtraggio per numero di riga.
+            sel_text = self.frame_obj._filter_selection_text()
 
         self._song_info = (full_song, sel_text)
 
@@ -4328,10 +4330,10 @@ class PrintManager:
         def _on_preview_close(e):
             e.Skip()
             _sb.stop_timer()
+            # _get_display_text applica gli stessi filtri dell'anteprima
+            # ({meta:} compreso)
             wx.CallAfter(
-                self.previewCanvas.Refresh,
-                self._strip_hash_commands(self.text.GetText()),
-            )
+                lambda: self.previewCanvas.Refresh(self._get_display_text()))
         pf.Bind(wx.EVT_CLOSE, _on_preview_close)
         # Dimensiona la finestra di anteprima al 90% dell'area di lavoro
         display_idx = wx.Display.GetFromWindow(self.frame)

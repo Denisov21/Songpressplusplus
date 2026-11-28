@@ -75,9 +75,10 @@ In sintesi: `Avvio SONGPRESS2.vbs` è la versione di sviluppo/debug, `Avvio SONG
 > - **Creazione del `.deb`** (`build_deb.sh`): `pip` scarica da PyPI `hatchling`
 >   e le dipendenze di build per costruire la sola wheel pure-Python di
 >   Songpress++ (non wxPython/wxWidgets).
-> - **Installazione del `.deb`**: il `postinst` scarica da PyPI due dipendenze
->   pure-Python assenti nei repository Debian (`python-pptx`, `pyshortcuts`) e
->   `apt` risolve quelle di sistema (wxPython compreso).
+> - **Installazione del `.deb`**: il `postinst` scarica da PyPI le tre
+>   dipendenze che non prende dai repository Debian (`python-pptx`,
+>   `pyshortcuts`, `svglib`) e `apt` risolve quelle di sistema (wxPython
+>   compreso).
 >
 > In nessuna delle due fasi si compila wxPython/wxWidgets. Requisito: **Python
 > ≥ 3.12** (dichiarato nei `Depends` del `.deb`, quindi verificato in automatico
@@ -195,10 +196,12 @@ sudo apt-get install -f
 > sudo apt install "build_deb/songpressplusplus_8.2.0_all.deb"
 > ```
 
-> **🌐 Serve una connessione a Internet.** Due dipendenze Python
-> (`python-pptx` e `pyshortcuts`) non esistono nei repository Debian e vengono
-> scaricate da PyPI durante l'installazione. Il `postinst` te lo segnala e
-> chiede conferma.
+> **🌐 Serve una connessione a Internet.** Tre dipendenze Python
+> (`python-pptx`, `pyshortcuts` e `svglib`) non vengono prese dai repository
+> Debian: quelle mancanti sono scaricate da PyPI durante l'installazione. Il
+> `postinst` te lo segnala e chiede conferma. `svglib`, usata per le icone SVG
+> nei PDF di CreaIndice, è facoltativa: senza, il programma ripiega su un PNG
+> rasterizzato.
 >
 > **Lingua dell'installazione.** I messaggi seguono il locale di sistema:
 > **italiano** su un sistema in italiano, **inglese** su qualsiasi altro locale
@@ -213,8 +216,12 @@ sudo apt-get install -f
 > completare a mano:
 >
 > ```bash
-> sudo pip3 install --break-system-packages python-pptx pyshortcuts
+> sudo pip3 install --break-system-packages 'python-pptx>=1.0.2,<2.0.0' 'pyshortcuts>=1.9.5,<2.0.0' 'svglib>=1.5.1,<2.0.0'
 > ```
+>
+> Mantieni gli apici e i limiti di versione: senza, `pip` prende le versioni più
+> recenti, che possono entrare in conflitto con i requisiti dell'applicazione (ad
+> esempio `svglib` 2.x richiede `reportlab` 5.x, mentre l'app vuole `reportlab<5`).
 >
 > La domanda compare solo da terminale: installando da Discover o GDebi, o con
 > `DEBIAN_FRONTEND=noninteractive`, il download parte senza chiedere nulla.
@@ -264,8 +271,8 @@ Facendo doppio click su un file `.deb` in un ambiente desktop (es. KDE Plasma) d
 
 > **🌐 Serve una connessione a Internet anche con l'installazione grafica.**
 > Qualunque sia lo strumento (GDebi, Discover), l'installazione lancia lo stesso
-> `postinst`, che scarica da PyPI le dipendenze pure-Python (`python-pptx`,
-> `pyshortcuts`), mentre `apt` risolve quelle di sistema (wxPython compreso). Da
+> `postinst`, che scarica le dipendenze da PyPI (`python-pptx`,
+> `pyshortcuts`, `svglib`), mentre `apt` risolve quelle di sistema (wxPython compreso). Da
 > interfaccia grafica la domanda di conferma **non compare** (frontend non
 > interattivo): il download parte automaticamente. Senza rete l'app potrebbe non
 > partire.
@@ -373,7 +380,7 @@ songpressplusplus
 > la compatibilità con wxPython su sistemi Wayland. Non è necessario impostare
 > la variabile manualmente.
 >
-> Il wrapper filtra inoltre dalla console cinque messaggi noti e innocui di
+> Il wrapper filtra inoltre dalla console sei tipi di messaggi noti e innocui di
 > GTK/wx (vedi "Note tecniche Linux"). Il filtro è mirato: errori, eccezioni e
 > traceback Python restano **sempre** visibili. Per disattivarlo e vedere
 > l'output grezzo:
@@ -390,6 +397,8 @@ songpressplusplus
 - I messaggi GTK alla console (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) sono innocui e non indicano errori. La causa è corretta alla radice dalla **Patch 11** (vedi `patch_debian.md`), che chiama `SetBitmap()` prima di `Append()` come richiesto dalla documentazione di wxWidgets; il wrapper li filtra comunque come rete di sicurezza per i casi che la patch non copre. Nessun altro messaggio viene nascosto
 - Il critical `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` compare **solo alla chiusura**: wxGTK ripopola/distrugge un `ComboBox` mentre il widget GTK sottostante è già in fase di teardown, quindi non è più un combo valido. È innocuo (l'app sta uscendo) ed è filtrato anch'esso dal wrapper. Con `SONGPRESS_VERBOSE=1` lo rivedi comunque, utile in debug
 - Il warning `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` è un messaggio di **misurazione del layout**: il nodo `entry` del `GtkSpinButton` (i widget `wxSpinCtrl`) ha un `min-height` di 30px nel tema Breeze-GTK ma riceve 29px. La discrepanza di 1px è puramente cosmetica — il widget viene disegnato correttamente — e dipende dal tema/fattore di scala, non dal codice. Filtrato dal wrapper; di nuovo visibile con `SONGPRESS_VERBOSE=1`
+- Anche i warning `Negative content width/height ... while allocating gadget` (visti, per esempio, su `GtkScrollbar`, `GtkEntry`, `GtkRadioButton` e `GtkButton`) sono messaggi di **layout**: durante l'allocazione GTK rileva che lo spazio assegnato a un widget è inferiore a bordi e padding. Di norma sono innocui. Il wrapper li filtra su **qualsiasi** widget; con `SONGPRESS_VERBOSE=1` tornano visibili, utile se qualcosa nell'interfaccia viene disegnato male
+- GLib stampa una riga vuota prima di ogni avviso. Il filtro del wrapper (la funzione bash `spp_filtro`) la elimina insieme al messaggio nascosto, così nel terminale non restano spazi vuoti
 - Su sistemi Wayland il programma usa automaticamente il backend X11 tramite XWayland
 - Su Wayland, la **Copia come immagine** usa `wl-copy` (dal pacchetto `wl-clipboard`) per mettere l'immagine negli appunti, perché la clipboard di wxGTK su Wayland registra solo formati testo. Il pacchetto è un `Recommends` del `.deb`; se manca, il programma mostra un messaggio che spiega come installarlo.
 

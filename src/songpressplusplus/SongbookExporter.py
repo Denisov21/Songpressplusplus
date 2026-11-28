@@ -335,17 +335,20 @@ def _render_song_to_png(frame_obj, song_text, scale=2, song_dir=None):
     """
     import wx
     from .Renderer import Renderer
-    from .SongDecorator import SongDecorator
+    from .PdfExporter import _apply_view_options, _make_decorator
 
     try:
+        # Stessi filtri della pagina Songpress ({meta:}, opzioni di
+        # visualizzazione, 'Nessun accordo')
+        song_text = frame_obj._filter_display_text(song_text)
         # Misura
         dc_measure = wx.MemoryDC(wx.Bitmap(1, 1))
-        if frame_obj.pref.labelVerses:
-            decorator = frame_obj.pref.decorator
-        else:
-            decorator = SongDecorator()
+        # Sempre una copia: pref.decorator e' condiviso con la pagina
+        # Songpress, che altrimenti perderebbe le tastiere
+        decorator = _make_decorator(frame_obj)
         decorator.showKlavier = False
         r = Renderer(frame_obj.pref.format, decorator, frame_obj.pref.notations)
+        _apply_view_options(r, frame_obj)
         if song_dir:
             r._document_dir = song_dir
         w, h = r.Render(song_text, dc_measure)
@@ -357,12 +360,10 @@ def _render_song_to_png(frame_obj, song_text, scale=2, song_dir=None):
         dc.SetUserScale(scale, scale)
         dc.SetBackground(wx.WHITE_BRUSH)
         dc.Clear()
-        if frame_obj.pref.labelVerses:
-            decorator2 = frame_obj.pref.decorator
-        else:
-            decorator2 = SongDecorator()
+        decorator2 = _make_decorator(frame_obj)
         decorator2.showKlavier = False
         r2 = Renderer(frame_obj.pref.format, decorator2, frame_obj.pref.notations)
+        _apply_view_options(r2, frame_obj)
         if song_dir:
             r2._document_dir = song_dir
         r2.Render(song_text, dc)
@@ -388,12 +389,14 @@ def _build_pdf(
     clickable_index=True,
     show_page_numbers=True,
     parent_window=None,
+    skipped=None,
 ):
     """
     Costruisce il PDF completo.
     songs: list of (title, filepath)
     progress_cb: callable(current, total, message) oppure None
     parent_window: wx.Window usata come parent per eventuali MessageBox
+    skipped: se e' una lista, riceve i nomi dei file non inclusi
     """
     try:
         from reportlab.pdfgen import canvas as rl_canvas
@@ -446,6 +449,41 @@ def _build_pdf(
 
     tmp_files    = []
     index_entries = []   # list of (title, first_page)
+    if skipped is None:
+        skipped = []
+
+    # Prima si disegnano i brani: copertina, indice e link devono contare
+    # solo quelli riusciti
+    SCALE    = 2    # ~192 dpi
+    rendered = []   # list of (title, tmp_path, width_px, height_px)
+    for i, (title, filepath) in enumerate(songs):
+        if progress_cb:
+            progress_cb(i + 1, len(songs), _("Processing: %s") % title)
+        try:
+            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+                song_text = f.read()
+        except Exception:
+            skipped.append(os.path.basename(filepath))
+            continue
+
+        result = _render_song_to_png(
+            frame_obj, song_text, scale=SCALE,
+            song_dir=os.path.dirname(os.path.abspath(filepath)),
+        )
+        if result is None:
+            skipped.append(os.path.basename(filepath))
+            continue
+        tmp_files.append(result[0])
+        rendered.append((title,) + result)
+
+    if not rendered:
+        wx.MessageBox(
+            _("No song could be rendered. The PDF was not created."),
+            _("Create Songbook PDF"),
+            wx.OK | wx.ICON_ERROR,
+            parent_window,
+        )
+        return False
 
     c        = rl_canvas.Canvas(output_path, pagesize=page_size)
     page_num = [0]   # mutabile in closure
@@ -480,12 +518,11 @@ def _build_pdf(
         c.drawCentredString(page_w / 2, page_h * 0.40, sb_year)
     c.setFont("Helvetica-Oblique", 11)
     c.setFillColor(HexColor("#aaaaaa"))
-    c.drawCentredString(page_w / 2, mb, _("%d songs") % len(songs))
+    c.drawCentredString(page_w / 2, mb, _("%d songs") % len(rendered))
 
     next_page()   # pagina 2
 
     # ---- BRANI ----
-    SCALE  = 2   # ~192 dpi
     _slot  = [0] # 0 = sinistra/unica, 1 = destra
 
     def _slot_origin():
@@ -536,24 +573,9 @@ def _build_pdf(
             c.setLineWidth(0.5)
             c.line(cx, mb, cx, mb + slot_h)
 
-    for i, (title, filepath) in enumerate(songs):
-        if progress_cb:
-            progress_cb(i + 1, len(songs), _("Processing: %s") % title)
-        try:
-            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
-                song_text = f.read()
-        except Exception:
-            continue
-
-        result = _render_song_to_png(
-            frame_obj, song_text, scale=SCALE,
-            song_dir=os.path.dirname(os.path.abspath(filepath)),
-        )
-        if result is None:
-            continue
-        tmp_path, song_w_px, song_h_px = result
-        tmp_files.append(tmp_path)
-
+    # i e' la posizione nell'indice: i segnalibri 'song_%d' coincidono con
+    # i link delle voci anche se qualche brano e' stato saltato
+    for i, (title, tmp_path, song_w_px, song_h_px) in enumerate(rendered):
         first_song_page = page_num[0]
         index_entries.append((title, first_song_page))
 
@@ -717,6 +739,7 @@ def create_songbook(frame_obj, parent_window):
     def progress_cb(current, total, message):
         progress.Update(current, message)
 
+    skipped = []
     try:
         ok = _build_pdf(
             frame_obj, songs, output,
@@ -731,15 +754,25 @@ def create_songbook(frame_obj, parent_window):
             clickable_index=vals.get('clickable_index', True),
             show_page_numbers=vals.get('show_page_numbers', True),
             parent_window=parent_window,
+            skipped=skipped,
         )
     finally:
         progress.Destroy()
 
     if ok:
+        msg = _("Songbook exported successfully!\n\n"
+                "%d songs included.\n\n%s") % (len(songs) - len(skipped), output)
+        icon = wx.ICON_INFORMATION
+        if skipped:
+            names = u"\n".join(skipped[:15])
+            if len(skipped) > 15:
+                names += u"\n..."
+            msg += u"\n\n" + _("Songs not included: %d") % len(skipped)
+            msg += u"\n" + names
+            icon = wx.ICON_WARNING
         wx.MessageBox(
-            _("Songbook exported successfully!\n\n"
-              "%d songs included.\n\n%s") % (len(songs), output),
+            msg,
             _("Songbook created"),
-            wx.OK | wx.ICON_INFORMATION,
+            wx.OK | icon,
             parent_window,
         )

@@ -151,3 +151,12 @@ msgstr ""
 
 msgid "Songbook created"
 msgstr "Songbook creato"
+
+#: SongbookExporter.py — nessun brano disegnato
+msgid "No song could be rendered. The PDF was not created."
+msgstr "Non è stato possibile disegnare nessun brano. Il PDF non è stato creato."
+
+#: SongbookExporter.py — messaggio finale, numero di file esclusi
+#, python-format
+msgid "Songs not included: %d"
+msgstr "Brani non inclusi: %d"

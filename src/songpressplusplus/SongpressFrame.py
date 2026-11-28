@@ -8162,7 +8162,15 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         chiamanti, ma non ha più effetto: il testo completo è usato in ogni caso.
         """
         self.previewCanvas.SetDocumentDir(self.document)
-        raw = self.text.GetText()
+        return self._filter_display_text(self.text.GetText())
+
+    def _filter_display_text(self, raw):
+        """Catena unica dei filtri della pagina Songpress, usata anche da
+        stampa, copia ed esportazioni: righe # {...}, {meta:}, opzioni di
+        visualizzazione (commenti, voicing, tastiere) e 'Nessun accordo'.
+        Ogni filtro lavora riga per riga e l'esito di una riga dipende solo
+        da quelle precedenti: su questo si basa _count_filtered_lines.
+        """
         text = self._strip_hash_commands(raw)
         if not getattr(self, '_showComments', True):
             text = self._strip_comment_directives(text)
@@ -8414,6 +8422,46 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
     # self.UpdateEverything()
 
+    def _count_filtered_lines(self, lines):
+        """Quante delle righe date (le prime del documento) restano dopo i
+        filtri. Ogni riga e' chiusa da '\n', cosi' una riga vuota rimasta si
+        distingue da una riga eliminata, anche dentro un blocco nascosto."""
+        text = u''.join(line + u'\n' for line in lines)
+        return self._filter_display_text(text).count(u'\n')
+
+    def _filter_selection_text(self):
+        """Testo selezionato, filtrato tenendo conto delle righe precedenti:
+        se la selezione comincia dentro un blocco nascosto, il suo contenuto
+        resta nascosto."""
+        start, end = self.text.GetSelection()
+        first_line = self.text.LineFromPosition(start)
+        before = self.text.GetText().split(u'\n')[:first_line]
+        head = u''.join(line + u'\n' for line in before)
+        text = self._filter_display_text(head + self.text.GetTextRange(start, end))
+        skip = self._count_filtered_lines(before)
+        return u'\n'.join(text.split(u'\n')[skip:])
+
+    def _get_export_text(self):
+        """Testo per copia ed esportazioni, con la selezione corrente.
+
+        Restituisce (testo, righe): il testo e' l'intero brano filtrato come
+        nella pagina Songpress; righe e' () se non c'e' selezione, altrimenti
+        (prima, ultima) riga da disegnare, riferite al testo filtrato (i
+        filtri possono eliminare righe, quindi i numeri di riga dell'editor
+        non valgono piu').
+        """
+        raw = self.text.GetText()
+        text = self._filter_display_text(raw)
+        start, end = self.text.GetSelection()
+        if start == end:
+            return text, ()
+        lines = raw.split(u'\n')
+        first = self._count_filtered_lines(
+            lines[:self.text.LineFromPosition(start)])
+        last = self._count_filtered_lines(
+            lines[:self.text.LineFromPosition(end) + 1]) - 1
+        return text, (first, last)
+
     def DrawOnDC(self, dc):
         """
         Draw song on DC and return the tuple (width, height) of rendered song
@@ -8447,7 +8495,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         r.gridSizeDir = getattr(self.pref, 'gridSizeDir', 'both')
         # oppure rileva automaticamente {column_break} nel testo (come fa PreviewCanvas).
         import re
-        song_text = self._strip_hash_commands(self.text.GetText())
+        song_text, sel_lines = self._get_export_text()
         columns = getattr(self, '_columns_per_page', 1)
         if columns < 2:
             has_col_break = bool(re.search(r'\{\s*(?:column_break|colb)\s*\}', song_text, re.IGNORECASE))
@@ -8455,7 +8503,6 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 columns = 2
         r.columns = columns
         r.columnHeight = 0  # nessun limite di altezza per colonna nell'export
-        start, end = self.text.GetSelection()
         # Filigrana (watermark): va disegnata DIETRO al testo perche' non lo
         # oscuri. Per posizionarla serve la dimensione del brano: la misuriamo
         # con un pass senza filigrana (guardia _wm_measuring anti-ricorsione),
@@ -8469,10 +8516,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 self._wm_measuring = False
             from . import Watermark
             Watermark.draw_watermark(dc, mw, mh, self._GetWatermarkConfig())
-        if start == end:
-            w, h = r.Render(song_text, dc)
-        else:
-            w, h = r.Render(song_text, dc, self.text.LineFromPosition(start), self.text.LineFromPosition(end))
+        w, h = r.Render(song_text, dc, *sel_lines)
         return w, h
 
     def AskExportFileName(self, type, ext):
@@ -8594,12 +8638,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             r.keyDisplay = getattr(self.pref, 'keyDisplay', True)
             r.tempoIconSize = getattr(self.pref, 'tempoIconSize', 24)
             r.tempoIconColour = self._getTempoIconColour()
-            start, end = self.text.GetSelection()
-            display_text = self._strip_hash_commands(self.text.GetText())
-            if start == end:
-                r.Render(display_text, None)
-            else:
-                r.Render(display_text, None, self.text.LineFromPosition(start), self.text.LineFromPosition(end))
+            display_text, sel_lines = self._get_export_text()
+            r.Render(display_text, None, *sel_lines)
             with open(n, "w", encoding='utf-8') as f:
                 f.write(h.getHtml())
             self._AskOpenExportedHtml(n)
@@ -8658,12 +8698,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if n is not None:
             t = TabExporter(self.pref.format)
             r = Renderer(self.pref.format, t, self.pref.notations)
-            start, end = self.text.GetSelection()
-            display_text = self._strip_hash_commands(self.text.GetText())
-            if start == end:
-                r.Render(display_text, None)
-            else:
-                r.Render(display_text, None, self.text.LineFromPosition(start), self.text.LineFromPosition(end))
+            display_text, sel_lines = self._get_export_text()
+            r.Render(display_text, None, *sel_lines)
             with open(n, "w", encoding='utf-8') as f:
                 f.write(t.getTab())
             self._AskOpenExportedFile(n)

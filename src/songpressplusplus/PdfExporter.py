@@ -1058,6 +1058,44 @@ def _make_decorator(frame_obj):
     return SongDecorator()
 
 
+def _apply_view_options(r, frame_obj):
+    """Imposta sul Renderer le stesse opzioni di visualizzazione della pagina
+    Songpress (tempo, misura, tonalita', icone del tempo, griglie)."""
+    pref = frame_obj.pref
+    r.tempoDisplay = getattr(pref, 'tempoDisplay', 0)
+    r.timeDisplay = getattr(pref, 'timeDisplay', True)
+    r.keyDisplay = getattr(pref, 'keyDisplay', True)
+    r.tempoIconSize = getattr(pref, 'tempoIconSize', 24)
+    if hasattr(frame_obj, '_getTempoIconColour'):
+        r.tempoIconColour = frame_obj._getTempoIconColour()
+    r.gridDisplayMode = getattr(pref, 'gridDisplayMode', 'pipe')
+    r.gridDefaultLabel = getattr(pref, 'gridDefaultLabel', None)
+    r.gridSizeDir = getattr(pref, 'gridSizeDir', 'both')
+
+
+def _make_renderer(frame_obj, decorator):
+    """Renderer del brano aperto nell'editor."""
+    from .Renderer import Renderer
+    # Come in stampa: «Mostra interruzione di colonna» (il decorator e' una
+    # copia o un oggetto nuovo, vedi _make_decorator)
+    decorator.showColumnBreakLines = bool(
+        getattr(frame_obj, '_show_column_break', True))
+    r = Renderer(frame_obj.pref.format, decorator, frame_obj.pref.notations)
+    _apply_view_options(r, frame_obj)
+    # Colonne per pagina come in stampa; con 2 colonne l'altezza di colonna
+    # e' l'area utile della pagina in pixel logici
+    r.columns = getattr(frame_obj, '_columns_per_page', 1)
+    r.columnHeight = 0
+    if r.columns >= 2:
+        page_h = _get_pagesize_pt(frame_obj)[1]
+        mt, mb = _get_margins_pt(frame_obj)[:2]
+        r.columnHeight = (page_h - mt - mb) / _PX_TO_PT
+    # Cartella del documento: percorsi relativi di {image: ...}
+    doc = getattr(frame_obj, 'document', None)
+    r._document_dir = os.path.dirname(doc) if doc else ''
+    return r
+
+
 def _measure_segment(frame_obj, seg_text, scale, avail_w_px, info=None):
     """
     Misura un segmento di testo: ritorna (sw, sh, fit_scale), cioe' le
@@ -1068,11 +1106,9 @@ def _measure_segment(frame_obj, seg_text, scale, avail_w_px, info=None):
     tastiere e diagrammi (non inclusi nel brano): 'sw' (larghezza naturale in
     pixel logici), 'klavier' e 'define' (direttive del segmento), 'font'.
     """
-    from .Renderer import Renderer
-
     dec_measure = _make_decorator(frame_obj)
     dec_measure.showKlavier = False
-    r = Renderer(frame_obj.pref.format, dec_measure, frame_obj.pref.notations)
+    r = _make_renderer(frame_obj, dec_measure)
 
     mdc = wx.MemoryDC(wx.Bitmap(1, 1))
     sw, sh = r.Render(seg_text, mdc)
@@ -1098,8 +1134,6 @@ def _render_segment_to_png(frame_obj, seg_text, scale, avail_w_px, avail_h_px,
     Ritorna il Bitmap (dimensioni naturali * scale, ma limitato all'area disponibile).
     Vedi _measure_segment per `info`.
     """
-    from .Renderer import Renderer
-
     sw, sh, fit_scale = _measure_segment(frame_obj, seg_text, scale,
                                          avail_w_px, info)
     bmp_w = int(sw * fit_scale)
@@ -1125,7 +1159,7 @@ def _render_segment_to_png(frame_obj, seg_text, scale, avail_w_px, avail_h_px,
         dc.SetUserScale(fit_scale, fit_scale)
     dec_draw = _make_decorator(frame_obj)
     dec_draw.showKlavier = False
-    r2 = Renderer(frame_obj.pref.format, dec_draw, frame_obj.pref.notations)
+    r2 = _make_renderer(frame_obj, dec_draw)
     r2.Render(seg_text, dc)
     del dc
     return bmp
@@ -1138,12 +1172,10 @@ def _draw_segment_vector(frame_obj, seg_text, fit_scale, canvas, pt_per_dev):
     device). Con canvas=None fa solo una prova a secco, senza disegnare.
     Solleva _VectorUnsupported se il brano non si puo' rendere cosi'.
     """
-    from .Renderer import Renderer
-
     dec = _make_decorator(frame_obj)
     dec.showKlavier = False
     dec.smp_via_bitmap = True    # simboli oltre il piano base: via bitmap
-    r = Renderer(frame_obj.pref.format, dec, frame_obj.pref.notations)
+    r = _make_renderer(frame_obj, dec)
     dc = _SongDC(canvas, pt_per_dev)
     dc.SetUserScale(fit_scale, fit_scale)
     r.Render(seg_text, dc)
@@ -1192,7 +1224,9 @@ def _export_reportlab(frame_obj, filepath):
     avail_w_px = int(avail_w_pt * PT_TO_PX * SCALE)
     avail_h_px = int(avail_h_pt * PT_TO_PX * SCALE)
 
-    full_text = frame_obj.text.GetText()
+    # Stessi filtri della pagina Songpress ({meta:}, opzioni di
+    # visualizzazione, 'Nessun accordo')
+    full_text = frame_obj._filter_display_text(frame_obj.text.GetText())
     segments  = _split_on_new_page(full_text)
 
     tmp_files = []

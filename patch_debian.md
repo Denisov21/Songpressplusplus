@@ -266,13 +266,15 @@ fixes = [
     ),
 ]
 
-count = sum(1 for old, new in fixes if old in content)
+count = 0
 for old, new in fixes:
-    content = content.replace(old, new)
+    if new not in content and old in content:
+        content = content.replace(old, new)
+        count += 1
 
 with open("src/songpressplusplus/PreferencesDialog.py", "w") as f:
     f.write(content)
-print(f"Fix applicati: {count}/3")
+print(f"Fix applicati: {count}/2")
 PY
 ```
 
@@ -328,9 +330,11 @@ fixes = [
     ),
 ]
 
-count = sum(1 for old, new in fixes if old in content)
+count = 0
 for old, new in fixes:
-    content = content.replace(old, new)
+    if new not in content and old in content:
+        content = content.replace(old, new)
+        count += 1
 
 with open(path, "w") as f:
     f.write(content)
@@ -372,7 +376,11 @@ sudo sed -i \
   "$SPPY"
 ```
 
-> **Nota:** questa patch è applicata automaticamente da `build_deb.sh` (sezione `1e`).
+> **Nota:** `build_deb.sh` (sezione `1e`) applica automaticamente solo una parte
+> di questa patch: lo sfondo `BG`, la rimozione di `eval_panel` e il colore del
+> testo di `k_lbl`, `v_lbl` e `_lbl_verdict`. **Non** esegue le sostituzioni
+> generali di `wx.BLACK` e `wx.WHITE` del comando `sed` qui sopra (anzi, la
+> sezione `1b` inserisce `wx.BLACK` nella finestra About, vedi Patch 1).
 
 ---
 
@@ -475,7 +483,7 @@ new_c = '''        # Se l'AUI manager e' gia' stato smontato (chiusura/riavvio) 
 count = 0
 for old, new, tgt in ((old_a, new_a, 'fr'), (old_b, new_b, 'fr'), (old_c, new_c, 'tb')):
     src = fr if tgt == 'fr' else tb
-    if old in src:
+    if new not in src and old in src:
         if tgt == 'fr': fr = fr.replace(old, new)
         else:           tb = tb.replace(old, new)
         count += 1
@@ -539,7 +547,7 @@ new_c = '''        # Se l'AUI manager e' gia' stato smontato (chiusura/riavvio) 
 count = 0
 for old, new, tgt in ((old_a, new_a, 'fr'), (old_b, new_b, 'fr'), (old_c, new_c, 'tb')):
     src = fr if tgt == 'fr' else tb
-    if old in src:
+    if new not in src and old in src:
         if tgt == 'fr': fr = fr.replace(old, new)
         else:           tb = tb.replace(old, new)
         count += 1
@@ -864,8 +872,9 @@ wl-paste --type image/png > /tmp/t.png && xdg-open /tmp/t.png
 
 > **Packaging:** `xdg-utils` (che fornisce `xdg-open`) è aggiunto tra i
 > `Depends` del `.deb`. `build_deb.sh` verifica inoltre, dopo l'installazione
-> della wheel, che `templates/local_dir/templates/{songs,slides}` e
-> `templates/{songs,slides}` esistano nel pacchetto: se mancano le crea con un
+> della wheel, che `templates/{fonts,local_dir,slides,songs,themes}` e
+> `templates/local_dir/templates/{fonts,slides,songs,themes}` esistano nel
+> pacchetto: se mancano le crea con un
 > file segnaposto `.keep` (git non versiona le directory vuote) e stampa un
 > avviso con lo snippet `pyproject.toml` per la correzione permanente.
 
@@ -1146,9 +1155,9 @@ for filename, needle, desc in checks:
     path = os.path.join(BASE, filename)
     try:
         found = needle in open(path).read()
-        print(f"{{'✅' if found else '❌'}} {{desc}}")
+        print(f"{'✅' if found else '❌'} {desc}")
     except FileNotFoundError:
-        print(f"⚠️  File non trovato: {{path}}")
+        print(f"⚠️  File non trovato: {path}")
 PY
 ```
 
@@ -1294,7 +1303,9 @@ mano le poche occorrenze che il blocco segnala.
 ### Rete di sicurezza nel wrapper
 
 Se qualche chiamata sfugge alla patch (per esempio un `Append` spezzato su più
-righe), il wrapper installato scarta dalla console **solo** queste quattro righe:
+righe), il wrapper installato scarta dalla console **solo** questi sei tipi di
+messaggi (i primi due riguardano i menu; gli altri sono avvisi indipendenti da
+questa patch, raccolti nello stesso filtro):
 
 | messaggio | perché è innocuo |
 |---|---|
@@ -1302,14 +1313,29 @@ righe), il wrapper installato scarta dalla console **solo** queste quattro righe
 | `invalid cast from 'GtkMenuItem' to 'GtkImageMenuItem'` | stessa causa, altro messaggio |
 | `ScreenToClient cannot work when toplevel window is not shown` | log di livello Debug di wx, emesso chiedendo coordinate prima di `Show()` |
 | `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` | emesso solo alla chiusura: wxGTK ripopola/distrugge un `ComboBox` mentre il widget GTK sottostante è già in teardown, quindi non è più un combo valido |
+| `for_size smaller than min-size` | misurazione del layout: es. il campo di un `wxSpinCtrl` riceve 29px contro i 30px chiesti dal tema Breeze-GTK; cosmetico |
+| `Negative content width/height ... while allocating gadget` | durante l'allocazione lo spazio di un widget è inferiore a bordi e padding; di norma innocuo. Filtrato su **qualsiasi** widget |
 
 Non è un `2>/dev/null`: qualsiasi altro output — errori, eccezioni, traceback
 Python — passa intatto, e il codice di uscita dell'applicazione è preservato.
 `SONGPRESS_VERBOSE=1` disattiva il filtro.
 
+Il filtro è la funzione bash `spp_filtro`, con l'elenco dei messaggi in
+`SPP_NOISE`. GLib stampa una riga vuota prima di ogni avviso: la funzione la
+elimina insieme al messaggio nascosto, così nel terminale non restano spazi
+vuoti. Lo stesso filtro è generato da `build_deb.sh`, `build_rpm.sh` e
+`build_appimage.sh` (in quest'ultimo si trova nell'`AppRun`); il tarball usa il
+wrapper creato da `build_deb.sh`. Se modifichi l'elenco, aggiorna tutti e tre
+gli script e ricostruisci i pacchetti.
+
 ---
 
 ## Verifica rapida — tutte le patch in un colpo solo
+
+> **Nota su 1a e 1b:** questi due controlli cercano la forma con
+> `SYS_COLOUR_WINDOWTEXT` (Patch 4). La sola sezione `1b` di `build_deb.sh`
+> inserisce invece `wx.BLACK`: se il sorgente contiene solo quella forma,
+> risultano ❌ anche se la Patch 1 è stata applicata.
 
 ```bash
 python3 - <<'PY'
@@ -1386,12 +1412,17 @@ sudo dpkg -i build_deb/songpressplusplus_*.deb
 
 ## Note
 
-- Tutte le patch sono **idempotenti**: se già presenti nel sorgente,
-  lo script le rileva e non le applica due volte.
+- Le sostituzioni dei pulsanti (Patch 3, sezione `1c`) e della guardia in
+  `_FinalizeToolbarLayout` (Patch 5, sezione `1f`) controllano se il testo nuovo
+  è già presente, e in quel caso lo saltano: rieseguirle non aggiunge altri
+  blocchi. Eventuali doppioni creati da versioni precedenti degli script restano
+  nel sorgente finché non li rimuovi (usa `git diff` per trovarli). Reinstallare
+  la stessa versione del `.deb` non crea doppioni, perché non riesegue le patch.
 - Poiché le patch modificano l'albero sorgente **in modo permanente**, dalla
-  seconda build in poi è normale leggere `0/3 fix` o `1/3 fix`: significa
-  "già applicata", non "fallita". Per una conferma indipendente usa la
-  sezione **Verifica rapida** qui sopra, oppure `git diff`.
+  seconda build il conteggio può essere più basso (es. `0/3 fix`) perché alcune
+  sono già applicate. Il conteggio da solo non distingue "già applicata" da
+  "testo non trovato": per una conferma usa la sezione **Verifica rapida** qui
+  sopra, oppure `git diff`.
 - Il `build_deb.sh` applica automaticamente tutte le patch **prima** di
   costruire la wheel (ordine: patch → wheel → install). Non è necessario
   applicare nessuna patch manualmente.

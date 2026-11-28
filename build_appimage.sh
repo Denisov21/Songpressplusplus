@@ -589,8 +589,33 @@ SPP_NOISE="\$SPP_NOISE|invalid cast from .GtkMenuItem. to .GtkImageMenuItem."
 SPP_NOISE="\$SPP_NOISE|ScreenToClient cannot work when toplevel window is not shown"
 SPP_NOISE="\$SPP_NOISE|gtk_combo_box_text_insert"
 SPP_NOISE="\$SPP_NOISE|for_size smaller than min-size"
+# "Negative content width/height": avviso di layout GTK (lo spazio assegnato e'
+# minore di bordi e padding). Compare su widget diversi (scrollbar, entry,
+# radio, button...), quindi si filtra per tipo di messaggio, non per nodo.
+SPP_NOISE="\$SPP_NOISE|Gtk-WARNING .*Negative content (width|height) -[0-9]+ .*while allocating gadget"
 
-exec 2> >(grep --line-buffered -v -E "\$SPP_NOISE" >&2)
+# GLib stampa una riga vuota PRIMA di ogni avviso: va scartata insieme
+# all'avviso, altrimenti nel terminale restano buchi. Le righe vuote vengono
+# trattenute finche' non si sa cosa segue. Ciclo in bash per avere l'output
+# riga per riga, senza buffering.
+spp_filtro() {
+    local line vuote=0
+    while IFS= read -r line || [ -n "\$line" ]; do
+        if [ -z "\$line" ]; then
+            vuote=\$((vuote + 1))
+            continue
+        fi
+        if [[ \$line =~ \$SPP_NOISE ]]; then
+            if [ "\$vuote" -gt 0 ]; then vuote=\$((vuote - 1)); fi
+            continue
+        fi
+        while [ "\$vuote" -gt 0 ]; do echo; vuote=\$((vuote - 1)); done
+        printf '%s\n' "\$line"
+    done
+    while [ "\$vuote" -gt 0 ]; do echo; vuote=\$((vuote - 1)); done
+}
+
+exec 2> >(spp_filtro >&2)
 exec "\$PYBIN" "\$LAUNCH" "\$@"
 APPRUN
 chmod 0755 "$APPDIR/AppRun"
