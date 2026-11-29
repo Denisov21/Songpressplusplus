@@ -3385,30 +3385,25 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         else:
             self.InsertWithCaret("{%s:%s}\n|\n{%s}\n" % (start, label, end))
 
-    def OnInsertChordBlock(self, evt):
-        """Insert an intro chord block: {start_chord} ... {end_chord}
-
-        Se la checkbox "Usa gli accordi della prima riga" è attiva, il blocco
-        viene precompilato con gli accordi tra parentesi quadre [..] trovati
-        nella prima riga del documento che ne contiene; altrimenti resta vuoto
-        (cursore nel blocco) come in origine.
-        """
+    def _FirstLineChords(self, skip=None):
+        """Accordi [..] della prima riga del documento che ne contiene almeno
+        uno. `skip` (range di righe) esclude le righe indicate."""
         import re
+        for i in range(self.text.GetLineCount()):
+            if skip is not None and i in skip:
+                continue
+            raw = re.findall(r'\[([^\]]+)\]', self.text.GetLine(i))
+            chords = [c.strip() for c in raw if c.strip()]
+            if chords:
+                return chords
+        return []
 
+    def _AskIntroChords(self, label, first_chords):
+        """Finestra "Etichetta accordi introduzione", usata sia per inserire il
+        blocco sia per modificarlo. Restituisce (etichetta, accordi), dove
+        `accordi` e' la stringa "[..] [..]" se la checkbox e' attiva, altrimenti
+        ""; None se si preme Annulla."""
         default = _("Intro")
-
-        # ── Accordi della prima riga con parentesi quadre ─────────────────
-        # Scorre il documento dall'alto e restituisce gli accordi [..] della
-        # prima riga che ne contiene almeno uno.
-        def _first_line_chords():
-            for i in range(self.text.GetLineCount()):
-                raw = re.findall(r'\[([^\]]+)\]', self.text.GetLine(i))
-                chords = [c.strip() for c in raw if c.strip()]
-                if chords:
-                    return chords
-            return []
-
-        first_chords = _first_line_chords()
         chord_line = ' '.join('[%s]' % c for c in first_chords)
 
         # ── Dialogo: etichetta + checkbox ─────────────────────────────────
@@ -3420,7 +3415,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 _("Enter a label for the intro chords, or press Cancel to use '%s'.") % default),
             0, wx.ALL, 10)
 
-        txt = wx.TextCtrl(dlg, -1, default)
+        txt = wx.TextCtrl(dlg, -1, label)
         vbox.Add(txt, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 10)
 
         cb_first = wx.CheckBox(dlg, -1, _("Use the chords from the first line"))
@@ -3456,15 +3451,29 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
-            return
+            return None
 
         label = txt.GetValue()
         use_first = cb_first.IsChecked() and bool(first_chords)
         dlg.Destroy()
+        return label, (chord_line if use_first else "")
+
+    def OnInsertChordBlock(self, evt):
+        """Insert an intro chord block: {start_chord} ... {end_chord}
+
+        Se la checkbox "Usa gli accordi della prima riga" è attiva, il blocco
+        viene precompilato con gli accordi tra parentesi quadre [..] trovati
+        nella prima riga del documento che ne contiene; altrimenti resta vuoto
+        (cursore nel blocco) come in origine.
+        """
+        res = self._AskIntroChords(_("Intro"), self._FirstLineChords())
+        if res is None:
+            return
+        label, chord_line = res
 
         # Con la checkbox attiva il corpo del blocco contiene gli accordi della
         # prima riga; altrimenti "|" (segnaposto del cursore nel blocco vuoto).
-        body = chord_line if use_first else "|"
+        body = chord_line or "|"
 
         if label.strip():
             self.InsertWithCaret("{start_chord:%s}\n%s\n{end_chord}\n" % (label, body))
@@ -4249,28 +4258,73 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         dlg.Destroy()
 
     def _EditBlockLabel(self, info):
-        """Modifica l'etichetta della riga di apertura di un blocco bridge,
-        ritornello o intro; il contenuto e la riga di chiusura restano intatti."""
-        kind = info['kind']
-        if kind == 'chorus':
-            default = self.pref.decoratorFormat.GetChorusLabel()
-            title = _("Chorus")
-            prompt = _("Label (leave empty for the default label):")
-            omit_default = True
-        else:
-            default, title = _("Intro"), _("Intro chords label")
-            prompt = _("Enter a label for the intro chords, or press Cancel to use '%s'.") % default
-            omit_default = False
-        d = wx.TextEntryDialog(self.frame, prompt, title, info['rest'] or default)
+        """Modifica l'etichetta della riga di apertura di un blocco ritornello
+        o intro. Per il ritornello contenuto e chiusura restano intatti; per
+        l'intro cambiano solo se si attiva "Usa gli accordi della prima riga"."""
+        if info['kind'] == 'chord':
+            self._EditIntroChords(info)
+            return
+        default = self.pref.decoratorFormat.GetChorusLabel()
+        d = wx.TextEntryDialog(self.frame,
+                               _("Label (leave empty for the default label):"),
+                               _("Chorus"), info['rest'] or default)
         if d.ShowModal() != wx.ID_OK:
             d.Destroy()
             return
         new = d.GetValue().strip()
         d.Destroy()
-        if omit_default and new == default:
+        if new == default:
             new = u""
         text = (u"{%s:%s}" % (info['kw'], new)) if new else u"{%s}" % info['kw']
         self._ReplaceRange(info['ds'], info['de'], text)
+
+    def _FindIntroEndLine(self, line):
+        """Riga {end_chord} che chiude il blocco aperto alla riga `line`;
+        None se manca (o se prima si apre un altro blocco intro)."""
+        import re
+        for i in range(line + 1, self.text.GetLineCount()):
+            txt = self.text.GetLine(i)
+            if re.match(r'^\s*\{\s*end_chord\s*\}', txt, re.IGNORECASE):
+                return i
+            if self._FindBlockOpener(i, ('chord',)) is not None:
+                return None
+        return None
+
+    def _EditIntroChords(self, info):
+        """Riapre la finestra degli accordi di introduzione sul blocco
+        esistente. Con la checkbox attiva il corpo del blocco viene sostituito
+        con gli accordi della prima riga."""
+        stc = self.text
+        line = stc.LineFromPosition(info['ds'])
+        end = self._FindIntroEndLine(line)
+        # Gli accordi gia' dentro il blocco in modifica non contano come
+        # "prima riga". Senza {end_chord} il corpo non e' delimitabile, quindi
+        # la checkbox resta disattivata.
+        chords = (self._FirstLineChords(skip=range(line, end + 1))
+                  if end is not None else [])
+        res = self._AskIntroChords(info['rest'] or _("Intro"), chords)
+        if res is None:
+            return
+        label, chord_line = res
+        label = label.strip()
+        opener = (u"{%s:%s}" % (info['kw'], label)) if label else u"{%s}" % info['kw']
+        stc.BeginUndoAction()
+        try:
+            # Prima il corpo (piu' in basso), cosi' le posizioni dell'apertura
+            # restano valide.
+            if chord_line:
+                if end > line + 1:
+                    self._ReplaceRange(stc.PositionFromLine(line + 1),
+                                       stc.GetLineEndPosition(end - 1),
+                                       chord_line)
+                else:
+                    raw = stc.GetLine(line)
+                    eol = raw[len(raw.rstrip('\r\n')):] or u"\n"
+                    pos = stc.PositionFromLine(end)
+                    self._ReplaceRange(pos, pos, chord_line + eol)
+            self._ReplaceRange(info['ds'], info['de'], opener)
+        finally:
+            stc.EndUndoAction()
 
     def EditDirectiveAt(self, name, caret):
         """Porta il cursore dentro la direttiva e apre la finestra che la crea."""

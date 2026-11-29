@@ -1222,6 +1222,7 @@ class PreferencesDialog(wx.Dialog):
         # A - Aggiornamento in tempo reale…
         # M - Mantieni sempre in primo piano…
         # M - Mostra anteprima di stampa…
+        # S - Salva le impostazioni scelte nell'anteprima…
 
         self.liveDriverPollCB = wx.CheckBox(
             _boxPrint, wx.ID_ANY,
@@ -1264,6 +1265,18 @@ class PreferencesDialog(wx.Dialog):
         )
         self.showPrintPreviewCB.SetToolTip(_(u"When enabled, a print preview window is shown before sending the document to the printer, allowing you to check the layout and page settings."))
         grpPrint.Add(self.showPrintPreviewCB, 0, wx.ALL, 5)
+
+        self.savePrintPreviewOptionsCB = wx.CheckBox(
+            _boxPrint, wx.ID_ANY,
+            _(u"Save the settings chosen in the print preview")
+        )
+        self.savePrintPreviewOptionsCB.SetToolTip(
+            _(u"When enabled, the settings changed in the print preview (print options, "
+              u"page setup, margins and driver settings) are saved and restored the next "
+              u"time Songpress++ is launched. When disabled, they last only until the "
+              u"program is closed, and the settings saved before are left unchanged.")
+        )
+        grpPrint.Add(self.savePrintPreviewOptionsCB, 0, wx.ALL, 5)
 
         bSizerSongpress.Add(grpPrint, 0, wx.EXPAND | wx.ALL, 8)
 

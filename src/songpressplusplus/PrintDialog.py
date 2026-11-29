@@ -3531,7 +3531,14 @@ class PrintManager:
 
         NOTA: ``_print_font_scale`` (Scala %) non viene mai salvato:
         deve ripartire sempre da 100 ad ogni avvio.
+
+        Con l'opzione «Salva le impostazioni scelte nell'anteprima di stampa»
+        disattivata non scrive nulla: le modifiche valgono fino alla chiusura
+        del programma e i valori salvati in precedenza restano invariati.
         """
+        pref = getattr(self, 'pref', None)
+        if not getattr(pref, 'savePrintPreviewOptions', True):
+            return
         try:
             self.config.SetPath('/PageSetup')
             self.config.Write('margin_top',           str(self._margin_top))

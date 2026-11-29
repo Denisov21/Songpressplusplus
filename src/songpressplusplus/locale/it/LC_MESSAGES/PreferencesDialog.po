@@ -1115,3 +1115,9 @@ msgstr "Viola per Avvento e Quaresima, verde per il Tempo ordinario, oro per Nat
 
 msgid "When enabled, the {meta:} directives (liturgical season, Mass moment) are shown as a line under the title in the preview, in printing and in exports. When disabled they stay in the file but are hidden. The same option is in the Insert > Metadata dialog."
 msgstr "Se attivo, le direttive {meta:} (tempo liturgico, momento della Messa) vengono mostrate come riga sotto il titolo nell'anteprima, in stampa e nelle esportazioni. Se disattivo restano nel file ma sono nascoste. La stessa opzione è nella finestra Inserisci > Metadato."
+
+msgid "Save the settings chosen in the print preview"
+msgstr "Salva le impostazioni scelte nell'anteprima di stampa"
+
+msgid "When enabled, the settings changed in the print preview (print options, page setup, margins and driver settings) are saved and restored the next time Songpress++ is launched. When disabled, they last only until the program is closed, and the settings saved before are left unchanged."
+msgstr "Se attivo, le impostazioni modificate nell'anteprima di stampa (opzioni di stampa, impostazione pagina, margini e impostazioni del driver) vengono salvate e ripristinate al prossimo avvio di Songpress++. Se disattivo, valgono solo fino alla chiusura del programma e le impostazioni salvate in precedenza restano invariate."

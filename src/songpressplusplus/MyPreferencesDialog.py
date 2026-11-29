@@ -237,6 +237,8 @@ class MyPreferencesDialog(PreferencesDialog):
 
         # Show print preview
         self.showPrintPreviewCB.SetValue(getattr(self.pref, 'showPrintPreview', True))
+        self.savePrintPreviewOptionsCB.SetValue(
+            getattr(self.pref, 'savePrintPreviewOptions', True))
 
         # Multi-cursor
         self.multiCursorCB.SetValue(getattr(self.pref, 'multiCursor', False))
@@ -2250,6 +2252,7 @@ class MyPreferencesDialog(PreferencesDialog):
             self.pref.syntaxColours[key] = self.syntaxHexCtrls[key].GetValue().strip()
         # Show print preview
         self.pref.showPrintPreview = self.showPrintPreviewCB.GetValue()
+        self.pref.savePrintPreviewOptions = self.savePrintPreviewOptionsCB.GetValue()
         # Multi-cursor
         self.pref.multiCursor = self.multiCursorCB.GetValue()
         # Anteprima colore al passaggio del mouse

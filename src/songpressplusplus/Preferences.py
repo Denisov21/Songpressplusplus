@@ -313,6 +313,8 @@ class Preferences(object):
         self.showPrintPreview = bool(int(v)) if v != '' else True
         v = self.config.Read('printPreviewAlwaysOnTop')
         self.printPreviewAlwaysOnTop = bool(int(v)) if v != '' else False
+        v = self.config.Read('savePrintPreviewOptions')
+        self.savePrintPreviewOptions = bool(int(v)) if v != '' else True
         self.config.SetPath('/')
 
     def _LoadMultiCursor(self):
@@ -824,6 +826,7 @@ class Preferences(object):
         self.config.SetPath('/Print')
         self.config.Write('showPrintPreview', '1' if getattr(self, 'showPrintPreview', True) else '0')
         self.config.Write('printPreviewAlwaysOnTop', '1' if getattr(self, 'printPreviewAlwaysOnTop', False) else '0')
+        self.config.Write('savePrintPreviewOptions', '1' if getattr(self, 'savePrintPreviewOptions', True) else '0')
         self.config.SetPath('/')
 
     def _SaveMultiCursor(self):
