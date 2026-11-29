@@ -272,7 +272,6 @@ class Preferences(object):
         self.cmPropagateChorusChords = rb('propagateChorusChords')
         self.cmCopyTextOnly          = rb('copyTextOnly')
         self.cmEditDirective         = rb('editDirective')
-        self.cmMetadata              = rb('metadata')
         self.cmSelectAll    = rb('selectAll')
         v = self.config.Read('showIcons')
         self.cmShowIcons = bool(int(v)) if v != '' else True
@@ -603,7 +602,6 @@ class Preferences(object):
         self.config.Write('propagateChorusChords', '1' if getattr(self, 'cmPropagateChorusChords', True) else '0')
         self.config.Write('copyTextOnly',          '1' if getattr(self, 'cmCopyTextOnly',          True) else '0')
         self.config.Write('editDirective',         '1' if getattr(self, 'cmEditDirective',         True) else '0')
-        self.config.Write('metadata',              '1' if getattr(self, 'cmMetadata',              True) else '0')
         self.config.Write('selectAll',    '1' if getattr(self, 'cmSelectAll',    True) else '0')
         self.config.Write('showIcons',    '1' if getattr(self, 'cmShowIcons',    True) else '0')
         self.config.SetPath('/')

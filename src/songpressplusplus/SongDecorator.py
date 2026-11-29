@@ -509,6 +509,7 @@ class SongDecorator(object):
         textMaxTH = 0
         chordsOnly = True
         hasChords = False
+        iconDrop = 0
         for t in line.boxes:
             self.dc.SetFont(t.font)
             text = t.text
@@ -534,6 +535,12 @@ class SongDecorator(object):
             iw = self._TempoIconWidth(t)
             if iw:
                 t.w += iw + 2 + self.dc.GetTextExtent(" ")[0]
+                # L'icona parte dall'alto del testo ma puo' essere piu' alta
+                # (16/24/32 px dalle opzioni): quanto sporge sotto va riservato,
+                # altrimenti la riga seguente le si sovrappone.
+                _icon_size = getattr(self, 'tempoIconSize', None)
+                if _icon_size:
+                    iconDrop = max(iconDrop, int(_icon_size) - int(t.h))
             if t.type == SongText.chord:
                 hasChords = True
                 self.SetMarginChord(t)
@@ -655,7 +662,9 @@ class SongDecorator(object):
         else:
             line.h = line.textBaseline + textMaxH * (line.parent.format.textSpacing - 1) + line.parent.format.lineSpacing
 
-        line.h += tsDrop
+        # Spazio sotto la riga per la frazione di tempo abbassata e per le
+        # icone di tempo piu' alte del testo (basta il maggiore dei due).
+        line.h += max(tsDrop, iconDrop)
 
         # ── Riquadri ({comment_box:}, cambio di tonalita') ────────────────────
         # Il bordo e' disegnato _BOX_PAD px fuori dal testo (PostDrawText): si
@@ -1260,6 +1269,7 @@ class SongDecorator(object):
     _TEMPO_ICONS = (
         ('is_tempo_note', 'tempo_note', 'img/tempo_note.png'),
         ('is_tempo_half_note', 'minima', 'img/minima_32x32.png'),
+        ('is_tempo_dotted_half', 'minima_punto', 'img/minima_punto.png'),
         ('is_tempo_quarter_note', 'semiminima', 'img/semiminima_32x32.png'),
         ('is_tempo_eighth_note', 'croma', 'img/croma_32x32.png'),
         ('is_tempo_dotted_quarter', 'semiminima_punto', 'img/semiminima_punto_32x32.png'),
@@ -1360,6 +1370,10 @@ class SongDecorator(object):
         if getattr(text, 'is_tempo_half_note', False):
             # {tempo_m:} - minima
             if _draw_tempo_icon('minima', 'img/minima_32x32.png'):
+                return
+        if getattr(text, 'is_tempo_dotted_half', False):
+            # {tempo_mp:} - minima puntata
+            if _draw_tempo_icon('minima_punto', 'img/minima_punto.png'):
                 return
         if getattr(text, 'is_tempo_quarter_note', False):
             # {tempo_s:} - semiminima

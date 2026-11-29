@@ -1133,7 +1133,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._showCommentsMenuId = xrc.XRCID('showComments')
         self._showKeyboardsMenuId = xrc.XRCID('showKeyboards')
         self._SyncArrowMenuChecks()
-        self._BuildMetadataOnlyMenu()
+        self._BindMetadataOnPageMenu()
         self._showHoverHelpMenuId = xrc.XRCID('showHoverHelp')
         self._SyncHoverHelpUI()
         self._ApplyHoverHelpMenuIcon()
@@ -1712,28 +1712,21 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 pass
         return False
 
-    def _BuildMetadataOnlyMenu(self):
-        """Aggiunge, nel menu che contiene Inserisci > Metadato, il
-        sottomenu «Solo metadati»: una voce con spunta per {meta:}, tempo,
-        misura e tonalità. Spunta presente = la direttiva resta nel testo ma
-        il suo valore non compare in anteprima e in stampa."""
-        item = self.menuBar.FindItemById(xrc.XRCID('insertMeta'))
-        if item is None:
-            return
-        parent = item.GetMenu()
-        submenu = wx.Menu()
+    def _BindMetadataOnPageMenu(self):
+        """Collega le voci di Visualizza > Metadati in pagina (definite nei
+        file XRC). Spunta presente = il valore compare in anteprima e in
+        stampa; senza spunta la direttiva resta nel testo come solo
+        metadato."""
         self._metadataOnlyIds = {}  # id voce di menu -> chiave
-        for key, label in (('meta', _("{meta:} directives")),
-                           ('tempo', _("Tempo")),
-                           ('time', _("Time signature")),
-                           ('key', _("Key"))):
-            entry = submenu.AppendCheckItem(wx.ID_ANY, label)
-            self._metadataOnlyIds[entry.GetId()] = key
-            self.frame.Bind(wx.EVT_MENU, self._OnToggleMetadataOnly, id=entry.GetId())
+        for key, name in (('meta', 'metaOnPageMeta'),
+                          ('tempo', 'metaOnPageTempo'),
+                          ('time', 'metaOnPageTime'),
+                          ('key', 'metaOnPageKey')):
+            item_id = xrc.XRCID(name)
+            self._metadataOnlyIds[item_id] = key
+            self.frame.Bind(wx.EVT_MENU, self._OnToggleMetadataOnly, id=item_id)
             # la spunta si allinea da sola anche dopo le finestre di dialogo
-            self.frame.Bind(wx.EVT_UPDATE_UI, self._OnUpdateMetadataOnly, id=entry.GetId())
-        parent.AppendSeparator()
-        parent.AppendSubMenu(submenu, _("Metadata only"))
+            self.frame.Bind(wx.EVT_UPDATE_UI, self._OnUpdateMetadataOnly, id=item_id)
 
     def _IsMetadataOnly(self, key):
         if key == 'tempo':
@@ -1744,7 +1737,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
     def _OnUpdateMetadataOnly(self, evt):
         key = self._metadataOnlyIds.get(evt.GetId())
         if key is not None:
-            evt.Check(self._IsMetadataOnly(key))
+            # nel menu la spunta indica «visibile»
+            evt.Check(not self._IsMetadataOnly(key))
 
     def _OnToggleMetadataOnly(self, evt):
         key = self._metadataOnlyIds.get(evt.GetId())
@@ -1753,7 +1747,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
     def ToggleMetadataOnly(self, key):
         """Attiva o disattiva «solo metadati» per 'meta', 'tempo', 'time' o
-        'key'. Usata dal sottomenu e dal menu contestuale dell'editor."""
+        'key'. Usata dal menu Visualizza > Metadati in pagina."""
         only = not self._IsMetadataOnly(key)
         if key == 'tempo':
             if only:
@@ -2654,7 +2648,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 v.strip() for v in re.findall(
                     r'\{\s*key\s*:\s*([^}]+)\}', text, re.IGNORECASE)
                 if v.strip())
-            tempo   = _meta('tempo') or _meta('tempo_s') or _meta('tempo_m')
+            tempo   = (_meta('tempo') or _meta('tempo_s') or _meta('tempo_m')
+                       or _meta('tempo_mp'))
             time_   = _meta('time')
             capo    = _meta('capo')
             artist  = _meta('artist')
@@ -3552,14 +3547,29 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         d.Destroy()
 
     def OnInsertTempo(self, evt):
-        """Inserisce la direttiva {tempo: <valore>}."""
+        """Inserisce la direttiva {tempo: <valore>} oppure, scegliendo una
+        delle note, la variante a icona fissa ({tempo_m:}, {tempo_mp:}...).
+        Col cursore dentro una di queste direttive la finestra la modifica."""
+        # (nome, descrizione): due per riga, a destra la nota puntata
+        fixed_notes = (
+            ('tempo_m',  'minima',           _("Half note")),
+            ('tempo_mp', 'minima_punto',     _("Dotted half note")),
+            ('tempo_s',  'semiminima',       _("Quarter note")),
+            ('tempo_sp', 'semiminima_punto', _("Dotted quarter note")),
+            ('tempo_c',  'croma',            _("Eighth note")),
+            ('tempo_cp', 'croma_punto',      _("Dotted eighth note")),
+        )
+        cur = self._FindDirectiveSpan(
+            ('tempo',) + tuple(n for n, _i, _d in fixed_notes))
+        cur_name = cur['name'] if cur else None
         d = wx.Dialog(self.frame, title=_("Tempo"))
         vbox = wx.BoxSizer(wx.VERTICAL)
 
         vbox.Add(wx.StaticText(d, -1, _("Enter the song tempo (e.g. 120):")), 0, wx.ALL, 8)
         txt = wx.TextCtrl(d, -1, "")
         vbox.Add(txt, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
-        self._PrefillFromDirective(txt, 'tempo')
+        if cur and cur['value'].strip():
+            txt.SetValue(cur['value'].strip())
 
         vbox.Add(wx.StaticText(d, -1, _("Display as:")), 0, wx.LEFT | wx.TOP, 8)
 
@@ -3569,9 +3579,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         note_bmp = self._tempoIconBitmap('tempo_note', _icon_sz, _icon_col)
         metro_bmp = self._tempoIconBitmap('metronomeWindows', _icon_sz, _icon_col)
 
-        # ── Griglia 2×2 dentro un StaticBox ────────────────────────────
+        # ── Griglia a 2 colonne dentro un StaticBox ────────────────────
         rb_box = wx.StaticBoxSizer(wx.StaticBox(d), wx.VERTICAL)
-        grid = wx.FlexGridSizer(rows=2, cols=2, vgap=6, hgap=20)
+        grid = wx.FlexGridSizer(rows=5, cols=2, vgap=6, hgap=20)
         grid.AddGrowableCol(0, 1)
         grid.AddGrowableCol(1, 1)
 
@@ -3605,6 +3615,24 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         cell_metro.Add(metro_icon, 0, wx.ALIGN_CENTER_VERTICAL)
         grid.Add(cell_metro, 0, wx.ALIGN_CENTER_VERTICAL)
 
+        # Righe 2-4: note a icona fissa
+        fixed_radios = {}
+        fixed_icons = []
+        for name, icon_name, label in fixed_notes:
+            rb = wx.RadioButton(d, -1, "")
+            icon = wx.StaticBitmap(
+                d, -1, self._tempoIconBitmap(icon_name, _icon_sz, _icon_col))
+            icon.Bind(wx.EVT_LEFT_DOWN, lambda e, r=rb: r.SetValue(True))
+            tip = u"%s  {%s:}" % (label, name)
+            rb.SetToolTip(tip)
+            icon.SetToolTip(tip)
+            cell = wx.BoxSizer(wx.HORIZONTAL)
+            cell.Add(rb,   0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+            cell.Add(icon, 0, wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(cell, 0, wx.ALIGN_CENTER_VERTICAL)
+            fixed_radios[name] = rb
+            fixed_icons.append(icon)
+
         rb_box.Add(grid, 0, wx.ALL, 8)
         vbox.Add(rb_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
@@ -3621,13 +3649,34 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         rb_note.SetValue(td == 1)
         rb_bpm.SetValue(td == 2)
         rb_metro.SetValue(td == 3)
-        for ctrl in (rb_none, rb_note, rb_bpm, note_icon, rb_metro, metro_icon):
-            ctrl.Enable(not is_meta)
+        if cur_name in fixed_radios:
+            fixed_radios[cur_name].SetValue(True)
+        # «Metadati» disattiva solo i modi di visualizzazione di {tempo:}.
+        # Le note restano attive: dicono a quale figura si riferisce il
+        # valore (e quindi quale comando si scrive); «Tempo:» resta attivo
+        # per scrivere {tempo:} senza figura.
+        display_ctrls = (rb_note, rb_bpm, note_icon, rb_metro, metro_icon)
+        previous = []       # modo selezionato prima di spuntare «Metadati»
+
+        def apply_meta(is_on):
+            if is_on:
+                for r in (rb_note, rb_bpm, rb_metro):
+                    if r.GetValue():
+                        previous[:] = [r]
+                if previous or not any(
+                        r.GetValue() for r in fixed_radios.values()):
+                    rb_none.SetValue(True)
+            elif previous:
+                if rb_none.GetValue():
+                    previous[0].SetValue(True)
+                previous[:] = []
+            for ctrl in display_ctrls:
+                ctrl.Enable(not is_on)
+
+        apply_meta(is_meta)
 
         def on_meta(e):
-            enabled = not cb_meta.GetValue()
-            for ctrl in (rb_none, rb_note, rb_bpm, note_icon, rb_metro, metro_icon):
-                ctrl.Enable(enabled)
+            apply_meta(cb_meta.GetValue())
         cb_meta.Bind(wx.EVT_CHECKBOX, on_meta)
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
@@ -3637,8 +3686,17 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         if d.ShowModal() == wx.ID_OK:
             val = txt.GetValue().strip()
+            new_name = next((n for n, r in fixed_radios.items()
+                             if r.GetValue()), 'tempo')
             if cb_meta.GetValue():
+                if self.pref.tempoDisplay != -1:
+                    self.pref.tempoDisplayShown = self.pref.tempoDisplay
                 self.pref.tempoDisplay = -1
+            elif new_name != 'tempo':
+                # La nota fissa non cambia la modalita' di {tempo:}; esce solo
+                # da «solo metadati», tornando alla modalita' mostrata prima.
+                if self.pref.tempoDisplay == -1:
+                    self.pref.tempoDisplay = getattr(self.pref, 'tempoDisplayShown', 0)
             elif rb_note.GetValue():
                 self.pref.tempoDisplay = 1
             elif rb_bpm.GetValue():
@@ -3651,7 +3709,19 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.previewCanvas.SetTempoIconSize(getattr(self.pref, 'tempoIconSize', 24))
             self.previewCanvas.SetTempoIconColour(self._getTempoIconColour())
             self._SaveTempoDisplay()
-            self._InsertDirectiveValue('tempo', val)
+            # Le varianti a icona fissa non accettano il suffisso ",M"
+            if new_name != 'tempo':
+                val = val.partition(',')[0].strip()
+            if cur is None or (cur_name == new_name and val):
+                self._InsertDirectiveValue(new_name, val)
+            else:
+                # Cambio di comando: si riscrive l'intera direttiva
+                new_val = val or cur['value'].strip()
+                if new_name != 'tempo':
+                    new_val = new_val.partition(',')[0].strip()
+                if cur_name != new_name:
+                    self._ReplaceRange(cur['ds'], cur['de'],
+                                       u"{%s:%s}" % (new_name, new_val))
             self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
 
@@ -3981,6 +4051,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         'define':      'OnInsertDefine',
         'time':        'OnInsertTime',
         'tempo':       'OnInsertTempo',
+        'tempo_m':     'OnInsertTempo',
+        'tempo_mp':    'OnInsertTempo',
+        'tempo_s':     'OnInsertTempo',
+        'tempo_sp':    'OnInsertTempo',
+        'tempo_c':     'OnInsertTempo',
+        'tempo_cp':    'OnInsertTempo',
         'tempo_label': 'OnInsertTempoLabel',
         'key':         'OnInsertKey',
         'meta':        'OnInsertMeta',
@@ -8288,7 +8364,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             hideIntroChord : {start_chord}  ... {end_chord}
             hideBridge     : {start_bridge} / {start_of_bridge} ... {end_bridge}
             hideGrid       : {start_of_grid} / {sog} / {grid} ... {end_of_grid}
-            hideTempo      : {tempo_m} / {tempo_s} / {tempo_sp} / {tempo_c} / {tempo_cp}
+            hideTempo      : {tempo_m} / {tempo_mp} / {tempo_s} / {tempo_sp} / {tempo_c} / {tempo_cp}
             hideTime       : {time}
             hideImage      : {image: ...}
             hideTransposerImage : {start_of_tab: TP} ... {end_of_tab}
@@ -8315,7 +8391,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # Tag singoli (direttive non-paired) da rimuovere riga per riga
         single_tags = set()
         if getattr(self.pref, 'hideTempo', False):
-            single_tags.update(('tempo_m', 'tempo_s', 'tempo_sp', 'tempo_c', 'tempo_cp'))
+            single_tags.update(('tempo_m', 'tempo_mp', 'tempo_s', 'tempo_sp', 'tempo_c', 'tempo_cp'))
         if getattr(self.pref, 'hideTime', False):
             single_tags.add('time')
         if getattr(self.pref, 'hideImage', False):
@@ -13064,11 +13140,11 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             pass
         # 2) ripiego: PNG attuale (glifo nero con alpha, ritinto)
         try:
-            _png = glb.AddPath('img/32/%s.png' % name)
-            if not os.path.isfile(_png):
-                _png = glb.AddPath('img/%s.png' % name)
-            img = wx.Image(_png)
-            if img.IsOk():
+            _png = next((p for p in (glb.AddPath(c % name) for c in (
+                'img/32/%s.png', 'img/32/%s_32x32.png',
+                'img/%s.png', 'img/%s_32x32.png')) if os.path.isfile(p)), None)
+            img = wx.Image(_png) if _png else None
+            if img is not None and img.IsOk():
                 img = img.Scale(size, size, wx.IMAGE_QUALITY_HIGH)
                 img = self._tintImageToColour(img, colour)
                 return wx.Bitmap(img)

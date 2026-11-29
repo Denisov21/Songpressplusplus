@@ -45,7 +45,7 @@ SPPLUSPLUS_DIRECTIVES = {
     'liturgical_season', 'mass_moment',        # S++ – uso liturgico (forma diretta di {meta:})
     # Varianti tempo proprietarie
     'tempo_label',                             # S++ – indicazione agogica
-    'tempo_m', 'tempo_s', 'tempo_sp',
+    'tempo_m', 'tempo_mp', 'tempo_s', 'tempo_sp',
     'tempo_c', 'tempo_cp',
     # Struttura proprietaria
     'start_of_part', 'end_of_part',           # S++ – non in spec
@@ -81,7 +81,7 @@ DIRECTIVES = [
     'keywords', 'topic', 'collection', 'language',    # non in spec
     'watermark',                                       # S++ – filigrana per-documento
     'liturgical_season', 'mass_moment',                # S++ – uso liturgico
-    'tempo_m', 'tempo_s', 'tempo_sp', 'tempo_c', 'tempo_cp',
+    'tempo_m', 'tempo_mp', 'tempo_s', 'tempo_sp', 'tempo_c', 'tempo_cp',
     'tempo_label',                                     # S++ – indicazione agogica
     # ── Struttura ufficiale ChordPro ✅ ───────────────────────────────────────
     'start_of_chorus', 'end_of_chorus',

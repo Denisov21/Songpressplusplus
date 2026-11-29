@@ -916,18 +916,7 @@ class Editor(StyledTextCtrl):
                 add_item(_("&Edit directive..."),
                          lambda e, d=edit_dir: self.spframe.EditDirectiveAt(*d),
                          png_path=img('edit_directive.png'))
-            # --- Metadati: spunta presente = il valore della direttiva non
-            # compare in anteprima e in stampa (vale per tutto il tipo) ---
-            meta_key = edit_dir[0]
-            show_meta = (cm_pref('cmMetadata')
-                         and meta_key in ('meta', 'tempo', 'time', 'key'))
-            if show_meta:
-                item = menu.AppendCheckItem(wx.ID_ANY, _("Metadata"))
-                item.Check(self.spframe._IsMetadataOnly(meta_key))
-                menu.Bind(wx.EVT_MENU,
-                          lambda e, k=meta_key: self.spframe.ToggleMetadataOnly(k),
-                          item)
-            if show_edit or show_meta:
+            if show_edit:
                 menu.AppendSeparator()
 
         can_paste = wx.TheClipboard.IsSupported(wx.DataFormat(wx.DF_TEXT))

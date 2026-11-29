@@ -2268,3 +2268,27 @@ msgstr "momento"
 #: SongpressFrame.py — {meta:} field name written in the song (identifier)
 msgid "notes"
 msgstr "note"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Half note"
+msgstr "Minima"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Dotted half note"
+msgstr "Minima puntata"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Quarter note"
+msgstr "Semiminima"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Dotted quarter note"
+msgstr "Semiminima puntata"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Eighth note"
+msgstr "Croma"
+
+#: SongpressFrame.py — OnInsertTempo note tooltip
+msgid "Dotted eighth note"
+msgstr "Croma puntata"

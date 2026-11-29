@@ -71,6 +71,7 @@ _HELP = {
                    "written by File > Watermark.",
                    "{watermark: text=DRAFT; opacity=12; ...}"),
     'tempo_m':    ("Tempo variant (Songpress++).", ""),
+    'tempo_mp':   ("Tempo variant (Songpress++).", ""),
     'tempo_s':    ("Tempo variant (Songpress++).", ""),
     'tempo_sp':   ("Tempo variant (Songpress++).", ""),
     'tempo_c':    ("Tempo variant (Songpress++).", ""),

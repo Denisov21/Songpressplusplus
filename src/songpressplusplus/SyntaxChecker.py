@@ -131,7 +131,7 @@ _KNOWN_COMMANDS = {
     "chordsize", "chordfont", "chordcolour", "chordcolor",
     "chordbold", "chorditalic", "chordunderline",
     # Musical indications
-    "tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
+    "tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
     "tempo_label",
     "time",
     # Images
@@ -1245,7 +1245,7 @@ def _make_rename_command_fix(cmd_name: str, line, line_num: int, col: int):
 
 # Comandi di tempo: il valore può essere un numero (75) o un intervallo con
 # trattino (75-85, anche con spazi: 75 - 85).
-_TEMPO_COMMANDS = {"tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp"}
+_TEMPO_COMMANDS = {"tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp"}
 
 _NUMBER_RANGE_RE = re.compile(r'\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?')
 
@@ -1294,7 +1294,7 @@ def _validate_command(content: str, line_num: int, col: int,
         "key", "capo",
         "beats_time", "voicing", "ccli",
         "duration",
-        "tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
+        "tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
         "tempo_label",
         "time",
         "define", "taste", "fingering",
@@ -1333,7 +1333,7 @@ def _validate_command(content: str, line_num: int, col: int,
         "chordbold", "chorditalic", "chordunderline",
         "linespacing", "chordtopspacing",
         "capo",
-        "tempo", "tempo_m", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
+        "tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
         "columns",
         "transpose",
     }

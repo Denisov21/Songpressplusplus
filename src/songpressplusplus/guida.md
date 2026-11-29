@@ -53,6 +53,7 @@ Un file ChordPro è un file di testo in cui gli **accordi** vengono inseriti dir
 | `{capo:N}`          |              | ✅  | 🖊    | Capotasto al tasto N (es. `{capo:2}`); visualizzato come «Capo: N»                        |
 | `{tempo:BPM[,M]}`   |              | ✅  | ⌨️   | Tempo in BPM; icona e formato configurabili dal dialogo *Inserisci → Tempo* (es. `{tempo:120}`). Il parametro opzionale `,M` sovrascrive la modalità per il singolo comando (0=Testo, 1=♩, 2=BPM, 3=metronomo, -1=nascosto) |
 | `{tempo_m:BPM}`     |              | 🔧  | 🖊    | Tempo con icona **minima** fissa — indipendente dalla modalità di visualizzazione globale  |
+| `{tempo_mp:BPM}`    |              | 🔧  | 🖊    | Tempo con icona **minima puntata** fissa                                                   |
 | `{tempo_s:BPM}`     |              | 🔧  | 🖊    | Tempo con icona **semiminima** fissa                                                      |
 | `{tempo_sp:BPM}`    |              | 🔧  | 🖊    | Tempo con icona **semiminima puntata** fissa                                              |
 | `{tempo_c:BPM}`     |              | 🔧  | 🖊    | Tempo con icona **croma** fissa                                                           |
@@ -969,7 +970,7 @@ Per forzare una modalità diversa su un singolo comando senza cambiare la prefer
 
 Se `,M` è omesso, viene usata la modalità impostata nelle preferenze globali.
 
-**Icone del tempo (♩ e 🎼).** Le icone sono caricate **prima in vettoriale** da `img/vector/` (`tempo_note`, `minima`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinte col colore scelto e rasterizzate alla risoluzione reale del dispositivo, quindi restano nitide con lo zoom, in stampa e in PDF. Solo se l'SVG manca si ripiega sul PNG: prima `img/32/<nome>.png`, poi `img/<nome>.png`.
+**Icone del tempo (♩ e 🎼).** Le icone sono caricate **prima in vettoriale** da `img/vector/` (`tempo_note`, `minima`, `minima_punto`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinte col colore scelto e rasterizzate alla risoluzione reale del dispositivo, quindi restano nitide con lo zoom, in stampa e in PDF. Solo se l'SVG manca si ripiega sul PNG: prima `img/32/<nome>.png`, poi `img/<nome>.png`.
 
 > **Nota:** non tutti i simboli si possono dimensionare. Le modalità `1` e `3` usano icone ridimensionabili (16×16 / 24×24 / 32×32); le modalità `0` e `2` mostrano solo testo e non sono influenzate dall'impostazione della dimensione icona.
 
@@ -985,7 +986,7 @@ La dimensione dell'icona nota (o metronomo) si imposta in *Opzioni → Formato �
 
 La preferenza si applica a tutte le direttive `{tempo:}` e varianti (`{tempo_m:}`, `{tempo_s:}` ecc.) nell'anteprima e in stampa. La direttiva `{tempo_label:}` non è influenzata da questa preferenza: visualizza sempre il testo agogico così com'è.
 
-> **Nota — Varianti con icona fissa** — Le direttive `{tempo_m:}`, `{tempo_s:}`, `{tempo_sp:}`, `{tempo_c:}`, `{tempo_cp:}` mostrano sempre la propria icona nota specifica (rispettivamente minima, semiminima, semiminima puntata, croma, croma puntata) **indipendentemente** dalla modalità di visualizzazione globale impostata per `{tempo:}`. L'unica cosa influenzata dalla preferenza globale è il formato del numero: `= 120` oppure `BPM: 120`. Queste varianti non hanno una voce di menu dedicata e vanno digitate manualmente nell'editor. La direttiva `{tempo_label:}` è invece inseribile tramite menu (*Inserisci → Indicazione agogica*) e visualizza un'etichetta testuale senza alcun valore numerico.
+> **Nota — Varianti con icona fissa** — Le direttive `{tempo_m:}`, `{tempo_mp:}`, `{tempo_s:}`, `{tempo_sp:}`, `{tempo_c:}`, `{tempo_cp:}` mostrano la propria icona nota specifica (rispettivamente minima, minima puntata, semiminima, semiminima puntata, croma, croma puntata) **indipendentemente** dalla modalità di visualizzazione globale impostata per `{tempo:}`. La preferenza globale influisce solo sul formato del numero (`= 120` oppure `BPM: 120`) e, con **Metadati** attivo, le nasconde in pagina e in stampa come `{tempo:}`. Si inseriscono dal dialogo *Inserisci → Tempo* scegliendo la nota (con il cursore dentro la direttiva il dialogo la modifica), oppure si digitano nell'editor. La direttiva `{tempo_label:}` è invece inseribile tramite menu (*Inserisci → Indicazione agogica*) e visualizza un'etichetta testuale senza alcun valore numerico.
 
 ### Durata degli accordi — `{beats_time:}`
 
@@ -3227,7 +3228,7 @@ Le opzioni si trovano in **Strumenti → Opzioni... → scheda Pagina Songpress+
 | **Accordi di intro `{start_chord}`\`{end_chord}`** | ☐ | Nasconde l'intero blocco intro accordi (compreso il suo contenuto) quando gli accordi sono disabilitati |
 | **Bridge `{start_bridge}`\`{end_bridge}`** | ☐ | Nasconde i blocchi bridge quando gli accordi sono disabilitati (copre anche le forme `{start_of_bridge}`/`{sob}`) |
 | **Griglia `{start_of_grid}`\`{end_of_grid}`** | ☐ | Nasconde i blocchi griglia accordi quando gli accordi sono disabilitati (copre anche le forme `{sog}`, `{grid}`) |
-| **Tempo `{tempo_m}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Nasconde tutte le direttive di indicazione del tempo quando gli accordi sono disabilitati |
+| **Tempo `{tempo_m}`\`{tempo_mp}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Nasconde tutte le direttive di indicazione del tempo quando gli accordi sono disabilitati |
 | **Indicazione di tempo `{time}`** | ☐ | Nasconde le direttive `{time:…}` (indicazione metrica, es. `4/4`) quando gli accordi sono disabilitati |
 | **Simboli musicali `{textsize:N}𝄽{textsize}`** | ☐ | Nasconde i simboli musicali `{textsize:N}𝄽{textsize}` (con qualsiasi dimensione `N`) e gli spazi che li circondano quando gli accordi sono disabilitati |
 
@@ -3235,7 +3236,7 @@ Le opzioni si trovano in **Strumenti → Opzioni... → scheda Pagina Songpress+
 
 > **Nota:** il filtro agisce sul testo passato al renderer prima del ridisegno. Il documento sorgente nell'editor non viene mai modificato.
 
-> **Nota tecnica:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` sono **blocchi paired** (apertura + contenuto + chiusura): l'intera sezione viene soppressa. `{tempo_m}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` e `{time}` sono invece **direttive singole**: viene rimossa soltanto la riga che le contiene. I simboli musicali `{textsize:N}𝄽{textsize}` non sono un blocco né una riga a sé: viene rimosso solo il simbolo (con gli spazi attorno), il resto della riga resta.
+> **Nota tecnica:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` sono **blocchi paired** (apertura + contenuto + chiusura): l'intera sezione viene soppressa. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` e `{time}` sono invece **direttive singole**: viene rimossa soltanto la riga che le contiene. I simboli musicali `{textsize:N}𝄽{textsize}` non sono un blocco né una riga a sé: viene rimosso solo il simbolo (con gli spazi attorno), il resto della riga resta.
 
 ### Compatibilità di `{new_song}` con i filtri accordi
 

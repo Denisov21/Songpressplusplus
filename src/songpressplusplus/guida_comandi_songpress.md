@@ -48,6 +48,7 @@ Songpress++ utilizza il formato **ChordPro** esteso. I comandi sono racchiusi tr
 6. [Indicazioni musicali](#6-indicazioni-musicali)
    - [tempo](#tempo)
    - [tempo_m](#tempo_m)
+   - [tempo_mp](#tempo_mp)
    - [tempo_s](#tempo_s)
    - [tempo_c](#tempo_c)
    - [tempo_sp](#tempo_sp)
@@ -744,6 +745,20 @@ La **dimensione dell'icona** è configurabile in *Strumenti → Opzioni... → F
 
 ```chordpro
 {tempo_m: 60}
+```
+
+---
+
+### `tempo_mp`
+
+**Sintassi:** `{tempo_mp: N}`
+
+Tempo riferito alla **minima puntata** (![minima_punto](./img/GUIDE/minima_punto.png) = N). Comune nei brani in 3/4 contati in uno e in 6/4.
+
+La **dimensione dell'icona** è configurabile in *Strumenti → Opzioni... → Formattazione → Tempo* (16×16, 24×24, 32×32 pixel).
+
+```chordpro
+{tempo_mp: 60}
 ```
 
 ---
@@ -1458,6 +1473,7 @@ Accessibile da **Formato → Indicazione di tempo** (o clic sull'indicazione nel
 | `{column_break}` | `{colb}` | Impaginazione | Salto di colonna |
 | `{tempo: N[,M]}` | — | Musicale | Tempo in BPM (semiminima); M = modalità visualizzazione (0/1/2/3/−1) |
 | `{tempo_m: N}` | — | Musicale | Tempo in BPM (minima) |
+| `{tempo_mp: N}` | — | Musicale | Tempo in BPM (minima puntata) |
 | `{tempo_s: N}` | — | Musicale | Tempo in BPM (semiminima, sinonimo) |
 | `{tempo_c: N}` | — | Musicale | Tempo in BPM (croma) |
 | `{tempo_sp: N}` | — | Musicale | Tempo in BPM (semiminima puntata) |

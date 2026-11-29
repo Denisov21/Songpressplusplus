@@ -408,8 +408,8 @@ msgstr "Nasconde i blocchi {start_chord}…{end_chord} quando gli accordi sono d
 msgid "Hide {start_of_grid}…{end_of_grid} blocks when no chords are shown."
 msgstr "Nasconde i blocchi {start_of_grid}…{end_of_grid} quando gli accordi sono disabilitati."
 
-msgid "Hide {tempo_m}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} directives when no chords are shown."
-msgstr "Nasconde le direttive {tempo_m}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} quando gli accordi sono disabilitati."
+msgid "Hide {tempo_m}, {tempo_mp}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} directives when no chords are shown."
+msgstr "Nasconde le direttive {tempo_m}, {tempo_mp}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} quando gli accordi sono disabilitati."
 
 msgid "Hide {image:...} directives when no chords are shown."
 msgstr "Nasconde le direttive {image:...} quando gli accordi sono disabilitati."
@@ -687,9 +687,6 @@ msgstr "Mostra il comando 'Elimina' nel menu contestuale (tasto destro)."
 msgid "Show the 'Edit directive' command in the right-click context menu when you click on a directive that has its own dialog (e.g. {taste:}, {fingering:}, {key:}). It reopens the dialog that created it."
 msgstr "Mostra il comando 'Modifica direttiva' nel menu contestuale (clic destro) quando si clicca su una direttiva che ha una propria finestra (es. {taste:}, {fingering:}, {key:}). Riapre la finestra che l'ha creata."
 
-msgid "Show the 'Metadata' item in the right-click context menu when you click on a {meta:}, {tempo:}, {time:} or {key:} directive."
-msgstr "Mostra la voce 'Metadato' nel menu contestuale (clic destro) quando si clicca su una direttiva {meta:}, {tempo:}, {time:} o {key:}."
-
 msgid "Show the 'Paste chords' command in the right-click context menu."
 msgstr "Mostra il comando 'Incolla accordi' nel menu contestuale (tasto destro)."
 
@@ -783,8 +780,8 @@ msgstr "Tab / Griglia"
 msgid "Table  —  cells with borders"
 msgstr "Tabella  —  celle con bordi"
 
-msgid "Tempo  {tempo_m}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}"
-msgstr "Tempo  {tempo_m}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}"
+msgid "Tempo  {tempo_m}\\{tempo_mp}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}"
+msgstr "Tempo  {tempo_m}\\{tempo_mp}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}"
 
 msgid "Tempo icon colour"
 msgstr "Colore icone tempo"

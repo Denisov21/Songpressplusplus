@@ -48,6 +48,7 @@ Songpress++ uses the extended **ChordPro** format. Commands are enclosed in curl
 6. [Musical directives](#6-musical-directives)
    - [tempo](#tempo)
    - [tempo_m](#tempo_m)
+   - [tempo_mp](#tempo_mp)
    - [tempo_s](#tempo_s)
    - [tempo_c](#tempo_c)
    - [tempo_sp](#tempo_sp)
@@ -723,6 +724,20 @@ The **icon size** can be configured in *Tools → Options... → Formatting → 
 
 ```chordpro
 {tempo_m: 60}
+```
+
+---
+
+### `tempo_mp`
+
+**Syntax:** `{tempo_mp: N}`
+
+Tempo referenced to the **dotted half note** (![minima_punto](./img/GUIDE/minima_punto.png) = N). Common in 3/4 pieces felt in one beat per bar, and in 6/4.
+
+The **icon size** can be configured in *Tools → Options... → Formatting → Tempo* (16×16, 24×24, 32×32 pixels).
+
+```chordpro
+{tempo_mp: 60}
 ```
 
 ---
@@ -1438,6 +1453,7 @@ Accessible from **Format → Tempo indication** (or by clicking the indication i
 | `{column_break}` | `{colb}` | Layout | Column break |
 | `{tempo: N[,M]}` | — | Musical | Tempo in BPM (quarter note); M = display mode (0/1/2/3/−1) |
 | `{tempo_m: N}` | — | Musical | Tempo in BPM (half note) |
+| `{tempo_mp: N}` | — | Musical | Tempo in BPM (dotted half note) |
 | `{tempo_s: N}` | — | Musical | Tempo in BPM (quarter note, synonym) |
 | `{tempo_c: N}` | — | Musical | Tempo in BPM (eighth note) |
 | `{tempo_sp: N}` | — | Musical | Tempo in BPM (dotted quarter note) |

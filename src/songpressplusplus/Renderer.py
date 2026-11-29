@@ -1045,17 +1045,27 @@ class Renderer(object):
                     elif cmd == 'tempo_m':
                         # Minima (nota da mezzo) — img/minima_32x32.png — icona FISSA
                         a = self.GetAttribute()
-                        if a is not None and a.strip() != '':
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
                             if self.tempoDisplay == 2:
                                 self.AddSubTitle('BPM: %s' % a.strip())
                             else:
                                 self.AddSubTitle(u' = %s' % a.strip())
                             if self.currentLine is not None and self.currentLine.boxes:
                                 self.currentLine.boxes[-1].is_tempo_half_note = True
+                    elif cmd == 'tempo_mp':
+                        # Minima puntata — img/minima_punto.png — icona FISSA
+                        a = self.GetAttribute()
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
+                            if self.tempoDisplay == 2:
+                                self.AddSubTitle('BPM: %s' % a.strip())
+                            else:
+                                self.AddSubTitle(u' = %s' % a.strip())
+                            if self.currentLine is not None and self.currentLine.boxes:
+                                self.currentLine.boxes[-1].is_tempo_dotted_half = True
                     elif cmd == 'tempo_s':
                         # Semiminima (nota da un quarto) — img/semiminima_32x32.png — icona FISSA
                         a = self.GetAttribute()
-                        if a is not None and a.strip() != '':
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
                             if self.tempoDisplay == 2:
                                 self.AddSubTitle('BPM: %s' % a.strip())
                             else:
@@ -1065,7 +1075,7 @@ class Renderer(object):
                     elif cmd == 'tempo_c':
                         # Croma (nota da un ottavo) — img/croma_32x32.png — icona FISSA
                         a = self.GetAttribute()
-                        if a is not None and a.strip() != '':
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
                             if self.tempoDisplay == 2:
                                 self.AddSubTitle('BPM: %s' % a.strip())
                             else:
@@ -1075,7 +1085,7 @@ class Renderer(object):
                     elif cmd == 'tempo_sp':
                         # Semiminima puntata — img/semiminima_punto_32x32.png — icona FISSA
                         a = self.GetAttribute()
-                        if a is not None and a.strip() != '':
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
                             if self.tempoDisplay == 2:
                                 self.AddSubTitle('BPM: %s' % a.strip())
                             else:
@@ -1085,7 +1095,7 @@ class Renderer(object):
                     elif cmd == 'tempo_cp':
                         # Croma puntata — img/croma_punto_32x32.png — icona FISSA
                         a = self.GetAttribute()
-                        if a is not None and a.strip() != '':
+                        if a is not None and a.strip() != '' and self.tempoDisplay != -1:
                             if self.tempoDisplay == 2:
                                 self.AddSubTitle('BPM: %s' % a.strip())
                             else:

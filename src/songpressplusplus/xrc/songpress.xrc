@@ -390,6 +390,37 @@
           <checked>1</checked>
           <bitmap>../img/commentShow.png</bitmap>
         </object>
+        <object class="wxMenu" name="metadataOnPage">
+          <label>Metadata on page</label>
+          <object class="wxMenuItem" name="metaOnPageMeta">
+            <label>{meta:} directives</label>
+            <accel></accel>
+            <help>Show the {meta:} directive values in the preview and in print</help>
+            <checkable>1</checkable>
+            <checked>0</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageTempo">
+            <label>Tempo</label>
+            <accel></accel>
+            <help>Show the tempo in the preview and in print</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageTime">
+            <label>Time signature</label>
+            <accel></accel>
+            <help>Show the time signature in the preview and in print</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageKey">
+            <label>Key</label>
+            <accel></accel>
+            <help>Show the key in the preview and in print</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+        </object>
         <object class="wxMenuItem" name="labelVerses">
           <label>_Label verses and chord</label>
           <accel></accel>

@@ -1328,10 +1328,10 @@ class PreferencesDialog(wx.Dialog):
 
         self.hideTempoCB = wx.CheckBox(
             _boxNoChords, wx.ID_ANY,
-            _(u"Tempo  {tempo_m}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}")
+            _(u"Tempo  {tempo_m}\\{tempo_mp}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}")
         )
         self.hideTempoCB.SetToolTip(
-            _(u"Hide {tempo_m}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} directives when no chords are shown.")
+            _(u"Hide {tempo_m}, {tempo_mp}, {tempo_s}, {tempo_sp}, {tempo_c}, {tempo_cp} directives when no chords are shown.")
         )
         grpNoChords.Add(self.hideTempoCB, 0, wx.ALL, 5)
 
@@ -1508,10 +1508,7 @@ class PreferencesDialog(wx.Dialog):
         self.cmCopyTextOnly.SetToolTip(_(u"Show the 'Copy text only' command in the right-click context menu (copies lyrics without chords)."))
         self.cmEditDirective         = wx.CheckBox(_boxSpecial, wx.ID_ANY, _(u"Edit directive"))
         self.cmEditDirective.SetToolTip(_(u"Show the 'Edit directive' command in the right-click context menu when you click on a directive that has its own dialog (e.g. {taste:}, {fingering:}, {key:}). It reopens the dialog that created it."))
-        self.cmMetadata              = wx.CheckBox(_boxSpecial, wx.ID_ANY, _(u"Metadata"))
-        self.cmMetadata.SetToolTip(_(u"Show the 'Metadata' item in the right-click context menu when you click on a {meta:}, {tempo:}, {time:} or {key:} directive."))
         grpSpecial.Add(self.cmEditDirective,         0, wx.ALL, 4)
-        grpSpecial.Add(self.cmMetadata,              0, wx.ALL, 4)
         grpSpecial.Add(self.cmPasteChords,           0, wx.ALL, 4)
         grpSpecial.Add(self.cmPropagateVerseChords,  0, wx.ALL, 4)
         grpSpecial.Add(self.cmPropagateChorusChords, 0, wx.ALL, 4)

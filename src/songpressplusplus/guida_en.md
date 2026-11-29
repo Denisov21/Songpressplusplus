@@ -53,6 +53,7 @@ A ChordPro file is a text file where **chords** are inserted directly in the son
 | `{capo:N}`          |              | ✅  | 🖊    | Capo at fret N (e.g. `{capo:2}`); rendered as «Capo: N»                                  |
 | `{tempo:BPM[,M]}`   |              | ✅  | ⌨️   | Tempo in BPM; icon and format configurable via *Insert → Tempo* dialog (e.g. `{tempo:120}`). The optional `,M` parameter overrides the display mode for that single command (0=Text, 1=♩, 2=BPM, 3=metronome, -1=hidden) |
 | `{tempo_m:BPM}`     |              | 🔧  | 🖊    | Tempo with fixed **half note** icon — independent of the global display mode             |
+| `{tempo_mp:BPM}`    |              | 🔧  | 🖊    | Tempo with fixed **dotted half note** icon                                               |
 | `{tempo_s:BPM}`     |              | 🔧  | 🖊    | Tempo with fixed **quarter note** icon                                                   |
 | `{tempo_sp:BPM}`    |              | 🔧  | 🖊    | Tempo with fixed **dotted quarter note** icon                                            |
 | `{tempo_c:BPM}`     |              | 🔧  | 🖊    | Tempo with fixed **eighth note** icon                                                    |
@@ -941,7 +942,7 @@ To force a different mode on a single command without changing the global prefer
 
 If `,M` is omitted, the mode set in the global preferences is used.
 
-**Tempo icons (♩ and 🎼).** The icons are loaded **vector first** from `img/vector/` (`tempo_note`, `minima`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinted with the chosen colour and rasterised at the real device resolution, so they stay sharp with zoom, in print and in PDF. Only if the SVG is missing does it fall back to the PNG: first `img/32/<name>.png`, then `img/<name>.png`.
+**Tempo icons (♩ and 🎼).** The icons are loaded **vector first** from `img/vector/` (`tempo_note`, `minima`, `minima_punto`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinted with the chosen colour and rasterised at the real device resolution, so they stay sharp with zoom, in print and in PDF. Only if the SVG is missing does it fall back to the PNG: first `img/32/<name>.png`, then `img/<name>.png`.
 
 > **Note:** not all symbols can be resized. Modes `1` and `3` use scalable icons (16×16 / 24×24 / 32×32); modes `0` and `2` render as plain text and are not affected by the icon size setting.
 
@@ -957,7 +958,7 @@ The size of the note (or metronome) icon is set in *Options → Format → Tempo
 
 The preference applies to all `{tempo:}` directives and their variants (`{tempo_m:}`, `{tempo_s:}` etc.) in both preview and print. The `{tempo_label:}` directive is not affected by this preference: it always displays the textual marking as-is.
 
-> **Note — Fixed-icon variants** — The directives `{tempo_m:}`, `{tempo_s:}`, `{tempo_sp:}`, `{tempo_c:}`, `{tempo_cp:}` always display their own specific note icon (half note, quarter note, dotted quarter, eighth note, dotted eighth respectively) **regardless** of the global display mode set for `{tempo:}`. The only thing affected by the global preference is the number format: `= 120` or `BPM: 120`. These variants have no dedicated menu entry and must be typed directly in the editor. The `{tempo_label:}` directive is instead available via menu (*Insert → Tempo marking*) and displays a textual label with no numeric value.
+> **Note — Fixed-icon variants** — The directives `{tempo_m:}`, `{tempo_mp:}`, `{tempo_s:}`, `{tempo_sp:}`, `{tempo_c:}`, `{tempo_cp:}` display their own specific note icon (half note, dotted half note, quarter note, dotted quarter, eighth note, dotted eighth respectively) **regardless** of the global display mode set for `{tempo:}`. The global preference only affects the number format (`= 120` or `BPM: 120`) and, with **Metadata** enabled, hides them on the page and in print like `{tempo:}`. They can be inserted from the *Insert → Tempo* dialog by choosing the note (with the cursor inside the directive the dialog edits it), or typed in the editor. The `{tempo_label:}` directive is instead available via menu (*Insert → Tempo marking*) and displays a textual label with no numeric value.
 
 ### Chord Beat Duration — `{beats_time:}`
 
@@ -3199,7 +3200,7 @@ Options are found in **Tools → Options... → Songpress++ Page tab → No chor
 | **Intro chords `{start_chord}`\`{end_chord}`** | ☐ | Hides the entire intro chord block (including its content) when chords are disabled |
 | **Bridge `{start_bridge}`\`{end_bridge}`** | ☐ | Hides bridge blocks when chords are disabled (also covers `{start_of_bridge}`/`{sob}`) |
 | **Grid `{start_of_grid}`\`{end_of_grid}`** | ☐ | Hides chord grid blocks when chords are disabled (also covers `{sog}`, `{grid}`) |
-| **Tempo `{tempo_m}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Hides all tempo directives when chords are disabled |
+| **Tempo `{tempo_m}`\`{tempo_mp}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Hides all tempo directives when chords are disabled |
 | **Time signature `{time}`** | ☐ | Hides `{time:…}` directives (e.g. `4/4`) when chords are disabled |
 | **Musical symbols `{textsize:N}𝄽{textsize}`** | ☐ | Hides the musical symbols `{textsize:N}𝄽{textsize}` (any size `N`) and the spaces around them when chords are disabled |
 
@@ -3207,7 +3208,7 @@ Options are found in **Tools → Options... → Songpress++ Page tab → No chor
 
 > **Note:** the filter acts on the text passed to the renderer before each redraw. The source document in the editor is never modified.
 
-> **Technical note:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` are **paired blocks** (open tag + content + close tag): the entire section is suppressed. `{tempo_m}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` and `{time}` are **single directives**: only the line containing them is removed. The musical symbols `{textsize:N}𝄽{textsize}` are neither a block nor a line of their own: only the symbol (with the spaces around it) is removed, the rest of the line stays.
+> **Technical note:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` are **paired blocks** (open tag + content + close tag): the entire section is suppressed. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` and `{time}` are **single directives**: only the line containing them is removed. The musical symbols `{textsize:N}𝄽{textsize}` are neither a block nor a line of their own: only the symbol (with the spaces around it) is removed, the rest of the line stays.
 
 ### `{new_song}` compatibility with chord filters
 

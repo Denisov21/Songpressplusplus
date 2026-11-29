@@ -390,6 +390,37 @@
           <checked>1</checked>
           <bitmap>../img/commentShow.png</bitmap>
         </object>
+        <object class="wxMenu" name="metadataOnPage">
+          <label>Metadati in pagina</label>
+          <object class="wxMenuItem" name="metaOnPageMeta">
+            <label>Direttive {meta:}</label>
+            <accel></accel>
+            <help>Mostra i valori delle direttive {meta:} nell'anteprima e in stampa</help>
+            <checkable>1</checkable>
+            <checked>0</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageTempo">
+            <label>Tempo</label>
+            <accel></accel>
+            <help>Mostra il tempo nell'anteprima e in stampa</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageTime">
+            <label>Indicazione del tempo</label>
+            <accel></accel>
+            <help>Mostra l'indicazione del tempo nell'anteprima e in stampa</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+          <object class="wxMenuItem" name="metaOnPageKey">
+            <label>Tonalità</label>
+            <accel></accel>
+            <help>Mostra la tonalità nell'anteprima e in stampa</help>
+            <checkable>1</checkable>
+            <checked>1</checked>
+          </object>
+        </object>
         <object class="wxMenuItem" name="labelVerses">
           <label>_Etichetta strofe e ritornelli</label>
           <accel></accel>

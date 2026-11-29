@@ -124,7 +124,6 @@ class MyPreferencesDialog(PreferencesDialog):
         self.cmPropagateChorusChords.SetValue(getattr(self.pref, 'cmPropagateChorusChords', True))
         self.cmCopyTextOnly.SetValue(self.pref.cmCopyTextOnly)
         self.cmEditDirective.SetValue(getattr(self.pref, 'cmEditDirective', True))
-        self.cmMetadata.SetValue(getattr(self.pref, 'cmMetadata', True))
         self.cmSelectAll.SetValue(self.pref.cmSelectAll)
         self.cmShowIcons.SetValue(getattr(self.pref, 'cmShowIcons', True))
 
@@ -2403,7 +2402,6 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.cmPropagateChorusChords = self.cmPropagateChorusChords.GetValue()
         self.pref.cmCopyTextOnly          = self.cmCopyTextOnly.GetValue()
         self.pref.cmEditDirective         = self.cmEditDirective.GetValue()
-        self.pref.cmMetadata              = self.cmMetadata.GetValue()
         self.pref.cmSelectAll    = self.cmSelectAll.GetValue()
         self.pref.cmShowIcons    = self.cmShowIcons.GetValue()
         # Visibilità icone toolbar Inserisci
