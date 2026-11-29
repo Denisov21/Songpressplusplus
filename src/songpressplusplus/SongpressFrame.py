@@ -3518,19 +3518,19 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         vbox.Add(txt, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         self._PrefillFromDirective(txt, 'time')
 
-        cb_meta = wx.CheckBox(d, -1, _("Metadata"))
-        cb_meta.SetToolTip(_(
-            "Keeps the directive in the song text as metadata only: "
-            "its value is not shown in 'Songpress++ Page' or in print."))
-        vbox.Add(cb_meta, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
+        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show.SetToolTip(_(
+            "Checked: the value is shown in 'Songpress++ Page' and in print. "
+            "Unchecked: the directive stays in the song text as metadata only."))
+        vbox.Add(cb_show, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
 
-        is_meta = not getattr(self.pref, 'timeDisplay', True)
-        cb_meta.SetValue(is_meta)
-        txt.Enable(not is_meta)
+        is_shown = getattr(self.pref, 'timeDisplay', True)
+        cb_show.SetValue(is_shown)
+        txt.Enable(is_shown)
 
         def on_meta(e):
-            txt.Enable(not cb_meta.GetValue())
-        cb_meta.Bind(wx.EVT_CHECKBOX, on_meta)
+            txt.Enable(cb_show.GetValue())
+        cb_show.Bind(wx.EVT_CHECKBOX, on_meta)
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
         vbox.Add(btn_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
@@ -3538,7 +3538,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         vbox.Fit(d)
 
         if d.ShowModal() == wx.ID_OK:
-            self.pref.timeDisplay = not cb_meta.GetValue()
+            self.pref.timeDisplay = cb_show.GetValue()
             self.previewCanvas.SetTimeDisplay(self.pref.timeDisplay)
             self._SaveTempoDisplay()
             val = txt.GetValue().strip()
@@ -3636,27 +3636,27 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         rb_box.Add(grid, 0, wx.ALL, 8)
         vbox.Add(rb_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
-        cb_meta = wx.CheckBox(d, -1, _("Metadata"))
-        cb_meta.SetToolTip(_(
-            "Keeps the directive in the song text as metadata only: "
-            "its value is not shown in 'Songpress++ Page' or in print."))
-        vbox.Add(cb_meta, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
+        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show.SetToolTip(_(
+            "Checked: the value is shown in 'Songpress++ Page' and in print. "
+            "Unchecked: the directive stays in the song text as metadata only."))
+        vbox.Add(cb_show, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
 
         td = getattr(self.pref, 'tempoDisplay', 0)
         is_meta = (td == -1)
-        cb_meta.SetValue(is_meta)
+        cb_show.SetValue(not is_meta)
         rb_none.SetValue(td == 0)
         rb_note.SetValue(td == 1)
         rb_bpm.SetValue(td == 2)
         rb_metro.SetValue(td == 3)
         if cur_name in fixed_radios:
             fixed_radios[cur_name].SetValue(True)
-        # «Metadati» disattiva solo i modi di visualizzazione di {tempo:}.
+        # Senza «Mostra in pagina» si disattivano solo i modi di visualizzazione di {tempo:}.
         # Le note restano attive: dicono a quale figura si riferisce il
         # valore (e quindi quale comando si scrive); «Tempo:» resta attivo
         # per scrivere {tempo:} senza figura.
         display_ctrls = (rb_note, rb_bpm, note_icon, rb_metro, metro_icon)
-        previous = []       # modo selezionato prima di spuntare «Metadati»
+        previous = []       # modo selezionato prima di togliere la spunta
 
         def apply_meta(is_on):
             if is_on:
@@ -3676,8 +3676,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         apply_meta(is_meta)
 
         def on_meta(e):
-            apply_meta(cb_meta.GetValue())
-        cb_meta.Bind(wx.EVT_CHECKBOX, on_meta)
+            apply_meta(not cb_show.GetValue())
+        cb_show.Bind(wx.EVT_CHECKBOX, on_meta)
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
         vbox.Add(btn_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
@@ -3688,7 +3688,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             val = txt.GetValue().strip()
             new_name = next((n for n, r in fixed_radios.items()
                              if r.GetValue()), 'tempo')
-            if cb_meta.GetValue():
+            if not cb_show.GetValue():
                 if self.pref.tempoDisplay != -1:
                     self.pref.tempoDisplayShown = self.pref.tempoDisplay
                 self.pref.tempoDisplay = -1
@@ -3826,12 +3826,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             wrap=420),
             0, wx.EXPAND | wx.ALL, 8)
 
-        cb_meta = wx.CheckBox(d, -1, _("Metadata"))
-        cb_meta.SetToolTip(_(
-            "Keeps the directive in the song text as metadata only: "
-            "its value is not shown in 'Songpress++ Page' or in print."))
-        cb_meta.SetValue(not getattr(self.pref, 'metaDisplay', False))
-        vbox.Add(cb_meta, 0, wx.LEFT | wx.BOTTOM, 8)
+        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show.SetToolTip(_(
+            "Checked: the value is shown in 'Songpress++ Page' and in print. "
+            "Unchecked: the directive stays in the song text as metadata only."))
+        cb_show.SetValue(getattr(self.pref, 'metaDisplay', False))
+        vbox.Add(cb_show, 0, wx.LEFT | wx.BOTTOM, 8)
 
         def on_field(e):
             label = field.GetValue().strip()
@@ -3858,7 +3858,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 name = u"_".join(label.split())
             val = u", ".join(
                 v.strip() for v in value.GetValue().split(u",") if v.strip())
-            self.pref.metaDisplay = not cb_meta.GetValue()
+            self.pref.metaDisplay = cb_show.GetValue()
             self._SaveTempoDisplay()
             if name and sp is not None:
                 self._ReplaceRange(
@@ -3893,15 +3893,15 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         lbl_detect.SetForegroundColour(wx.Colour(0, 100, 0))
         vbox.Add(lbl_detect, 0, wx.LEFT | wx.BOTTOM, 8)
 
-        cb_meta = wx.CheckBox(d, -1, _("Metadata"))
-        cb_meta.SetToolTip(_(
-            "Keeps the directive in the song text as metadata only: "
-            "its value is not shown in 'Songpress++ Page' or in print."))
-        vbox.Add(cb_meta, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
+        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show.SetToolTip(_(
+            "Checked: the value is shown in 'Songpress++ Page' and in print. "
+            "Unchecked: the directive stays in the song text as metadata only."))
+        vbox.Add(cb_show, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
 
-        is_meta = not getattr(self.pref, 'keyDisplay', True)
-        cb_meta.SetValue(is_meta)
-        txt.Enable(not is_meta)
+        is_shown = getattr(self.pref, 'keyDisplay', True)
+        cb_show.SetValue(is_shown)
+        txt.Enable(is_shown)
 
         # Cursore dentro una direttiva {key:...} esistente: la finestra parte
         # con il valore attuale e, alla conferma, viene cambiato solo quello
@@ -3951,16 +3951,16 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             else:
                 lbl_detect.SetLabel(u"")
                 txt.SetValue(u"")
-                txt.Enable(not cb_meta.GetValue())
+                txt.Enable(cb_show.GetValue())
                 d.Layout()
                 d.Fit()
 
         def on_meta(e):
             if not cb_detect.GetValue():
-                txt.Enable(not cb_meta.GetValue())
+                txt.Enable(cb_show.GetValue())
 
         cb_detect.Bind(wx.EVT_CHECKBOX, on_detect)
-        cb_meta.Bind(wx.EVT_CHECKBOX, on_meta)
+        cb_show.Bind(wx.EVT_CHECKBOX, on_meta)
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
         vbox.Add(btn_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
@@ -3978,7 +3978,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # Salvato alla chiusura, sia con OK sia con Annulla
         self._SaveKeyAutoDetect(cb_detect.GetValue())
         if res == wx.ID_OK:
-            self.pref.keyDisplay = not cb_meta.GetValue()
+            self.pref.keyDisplay = cb_show.GetValue()
             self.previewCanvas.SetKeyDisplay(self.pref.keyDisplay)
             self._SaveTempoDisplay()
             val = txt.GetValue().strip()
@@ -9253,7 +9253,13 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             lbl = wx.StaticText(win, label='', pos=(8, 3))
             font = lbl.GetFont()
             font.SetStyle(wx.FONTSTYLE_ITALIC)
-            font.SetPixelSize(wx.Size(0, 14))     # altezza carattere 14 px
+            if sys.platform.startswith('linux'):
+                # wxGTK: 14 px assoluti risultano minuscoli: si usa il corpo
+                # del font di sistema (in punti), con minimo 11 pt.
+                sys_font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+                font.SetPointSize(max(sys_font.GetPointSize(), 11))
+            else:
+                font.SetPixelSize(wx.Size(0, 14))     # altezza carattere 14 px
             lbl.SetFont(font)
             win._lbl = lbl
             self._dirTipWin = win
@@ -9534,8 +9540,10 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             if sys.platform.startswith('linux'):
                 # wxGTK: 14 px assoluti risultano minuscoli (schermi con
                 # scala/DPI alti): si usa il corpo del font di sistema,
-                # che segue le impostazioni del desktop, con minimo 10 pt.
-                font.SetPointSize(max(font.GetPointSize(), 10))
+                # che segue le impostazioni del desktop, con minimo 11 pt
+                # (come la guida dell'intellisense).
+                sys_font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+                font.SetPointSize(max(sys_font.GetPointSize(), 11))
             else:
                 font.SetPixelSize(wx.Size(0, 14))
             lbl.SetFont(font)
