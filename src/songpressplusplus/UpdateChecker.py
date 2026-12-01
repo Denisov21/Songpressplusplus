@@ -18,6 +18,7 @@ che mostra il messaggio.
 """
 
 import json
+import os
 import platform
 import re
 import sys
@@ -30,6 +31,8 @@ RELEASES_API = u"https://api.github.com/repos/Denisov21/Songpressplusplus/releas
 TAGS_API = u"https://api.github.com/repos/Denisov21/Songpressplusplus/tags"
 TIMEOUT = 10  # secondi
 MAX_NOTES_CHARS = 6000  # le note piu' lunghe vengono accorciate
+# Prima versione distribuita per Windows solo a 64 bit
+FIRST_64BIT_ONLY = (8, 2, 0, 0)
 
 # Esiti di compare_versions()
 NEWER_AVAILABLE = 'newer_available'   # su GitHub c'e' una versione piu' recente
@@ -97,26 +100,41 @@ def version_with_architecture(version):
     return u"{} ({})".format(version, get_architecture())
 
 
-def pick_asset(assets, system=None, is_64bit=None):
-    """Sceglie tra i file della release quello adatto a questo computer.
-
-    Windows: l'installer .exe a 64 bit oppure x86, in base ai bit di Python
-    (cioe' del programma in esecuzione); se manca quello giusto ripiega
-    sull'altro .exe. Linux: il pacchetto .deb. Altri sistemi: nessun file
-    (None). Ritorna il dict dell'asset oppure None.
-    """
-    system = system or platform.system()
+def is_windows_64bit(environ=None, is_64bit=None):
+    """True se Windows e' a 64 bit, anche quando il programma in esecuzione
+    e' a 32 bit. In quel caso (WOW64) Windows definisce la variabile
+    d'ambiente PROCESSOR_ARCHITEW6432, assente su un Windows a 32 bit."""
     if is_64bit is None:
         is_64bit = sys.maxsize > 2 ** 32
+    if is_64bit:
+        return True
+    environ = os.environ if environ is None else environ
+    return bool(environ.get('PROCESSOR_ARCHITEW6432'))
+
+
+def pick_asset(assets, system=None, os_64bit=None):
+    """Sceglie tra i file della release quello adatto a questo computer.
+
+    Windows a 64 bit: solo l'installer .exe a 64 bit, anche se il programma
+    installato e' la vecchia versione x86. Windows a 32 bit: solo un
+    installer x86, presente nelle release precedenti alla 8.2; non si
+    ripiega mai sul setup a 64 bit, che li' non puo' funzionare. Linux: il
+    pacchetto .deb. Altri sistemi: nessun file (None). Ritorna il dict
+    dell'asset oppure None.
+    """
+    system = system or platform.system()
     names = [(a, a['name'].lower()) for a in assets]
     if system == 'Windows':
-        exes = [(a, n) for a, n in names if n.endswith('.exe')]
-        for a, n in exes:
-            if is_64bit and '64' in n:
+        if os_64bit is None:
+            os_64bit = is_windows_64bit()
+        for a, n in names:
+            if not n.endswith('.exe'):
+                continue
+            if os_64bit and '64' in n:
                 return a
-            if not is_64bit and ('x86' in n or '32' in n) and '64' not in n:
+            if not os_64bit and ('x86' in n or '32' in n) and '64' not in n:
                 return a
-        return exes[0][0] if exes else None
+        return None
     if system == 'Linux':
         for a, n in names:
             if n.endswith('.deb'):
@@ -185,10 +203,29 @@ def fetch_latest_version():
     return tag, url, assets
 
 
+def is_unsupported_system(installed, result, system=None, os_64bit=None):
+    """True se c'e' una versione piu' recente che non si puo' installare
+    perche' Windows e' a 32 bit: versione 8.2 o successiva, senza un
+    installer x86 tra i file della release."""
+    ok, info, _url, assets = result[:4]
+    if not ok or compare_versions(installed, info) != NEWER_AVAILABLE:
+        return False
+    system = system or platform.system()
+    if system != 'Windows':
+        return False
+    if os_64bit is None:
+        os_64bit = is_windows_64bit()
+    return (not os_64bit and parse_version(info) >= FIRST_64BIT_ONLY
+            and pick_asset(assets or [], system, os_64bit) is None)
+
+
 def get_update_url(installed, result):
-    """Indirizzo della pagina da aprire se c'e' una versione piu' recente,
-    altrimenti None. `result` e' lo stesso di build_message()."""
+    """Indirizzo della pagina da aprire se c'e' una versione piu' recente
+    installabile su questo computer, altrimenti None. `result` e' lo stesso
+    di build_message()."""
     ok, info, url, _assets = result[:4]
+    if is_unsupported_system(installed, result):
+        return None
     if ok and compare_versions(installed, info) == NEWER_AVAILABLE:
         return url or REPO_URL
     return None
@@ -230,6 +267,9 @@ def build_message(installed, result):
     if not ok:
         return (_(u"Could not check for updates.\nCheck your Internet connection and try again.")
                 + u"\n\n" + info), True
+    if is_unsupported_system(installed, result):
+        return _(u"Songpress++ {new} is available, but starting with version 8.2 it requires 64-bit Windows.\n\nInstalled version: {cur}\n\nThis computer will not receive further updates. You can keep using the installed version.").format(
+            new=info, cur=shown), True
     outcome = compare_versions(installed, info)
     if outcome == NEWER_AVAILABLE:
         text = _(u"A new version of Songpress++ is available!\n\nInstalled version: {cur}\nLatest version: {new}\n\nDownload it from:\n{url}").format(

@@ -1519,6 +1519,25 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         except Exception:
             pass
 
+    def _RestartMenuBitmap(self):
+        """Icona 16x16 della voce 'Riavvia Songpress++': prima scelta
+        img/vector/restart.svg, ripiego img/restart.png. None se mancano
+        entrambe."""
+        try:
+            bmp = self._vectorToolbarBitmap('img/restart.png', 16)
+            if bmp is not None:
+                return bmp
+            path = glb.AddPath('img/restart.png')
+            if os.path.isfile(path):
+                img = wx.Image(path, wx.BITMAP_TYPE_PNG)
+                if img.IsOk():
+                    if img.GetWidth() != 16 or img.GetHeight() != 16:
+                        img = img.Scale(16, 16, wx.IMAGE_QUALITY_HIGH)
+                    return wx.Bitmap(img)
+        except Exception:
+            pass
+        return None
+
     def _ApplyRestartMenuVisibility(self):
         """Mostra o nasconde la voce 'Riavvia Songpress++' nel menu File
         in base alla preferenza showRestartMenuItem.
@@ -1550,11 +1569,18 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 file_menu.InsertSeparator(exit_pos)
                 item = wx.MenuItem(file_menu, self._restartMenuId,
                                    _("Restart Songpress++"), _("Close and restart Songpress++"))
-                _icon_path = glb.AddPath('img/restart.png')
-                if os.path.isfile(_icon_path):
-                    item.SetBitmap(wx.Bitmap(_icon_path, wx.BITMAP_TYPE_PNG))
+                bmp = self._RestartMenuBitmap()
+                if bmp is not None:
+                    item.SetBitmap(bmp)
                 file_menu.Insert(exit_pos + 1, item)
                 self.frame.Bind(wx.EVT_MENU, self.OnRestart, id=self._restartMenuId)
+
+        elif show:
+            # Voce creata dall'XRC (con il PNG): applica l'icona vettoriale
+            item = file_menu.FindItemByPosition(restart_pos)
+            bmp = self._RestartMenuBitmap()
+            if bmp is not None:
+                item.SetBitmap(bmp)
 
         elif not show and restart_pos is not None:
             # Rimuove la voce e il separatore immediatamente sopra
@@ -7803,14 +7829,13 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self.UpdateTitle()
 
     def _UpdateReadOnlyMenuIcon(self):
-        """Voce di menu File -> Sola lettura: icona PNG lucchetto chiuso (attiva)
-        o aperto (spenta)."""
+        """Voce di menu File -> Sola lettura: icona lucchetto chiuso (attiva)
+        o aperto (spenta), 16x16: SVG se presente, altrimenti PNG."""
         try:
             item = self.menuBar.FindItemById(self.readOnlyMenuId)
             if item is None:
                 return
-            name = 'img/readonly_lock.png' if self._readOnly else 'img/readonly_unlock.png'
-            bmp = wx.Bitmap(wx.Image(glb.AddPath(name)))
+            bmp = self._ReadOnlyBitmap(self._readOnly, 16)
             if bmp.IsOk():
                 item.SetBitmap(bmp)
         except Exception:
@@ -11106,19 +11131,25 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
     def _dep_icon_bitmaps(self):
         """Carica le icone immagine per la colonna Stato della finestra
-        'Verifica dipendenze': (bmp_ok, bmp_ko) da img/checked_box.png e
-        img/not_checked_box.png. Ritorna None al posto del bitmap mancante o
-        non valido, così il chiamante può ripiegare sui glifi di testo.
+        'Verifica dipendenze': (bmp_ok, bmp_ko), 16x16. Prima scelta
+        img/vector/checked_box.svg e not_checked_box.svg, ripiego i PNG omonimi
+        in img/. Ritorna None al posto del bitmap mancante o non valido, così
+        il chiamante può ripiegare sui glifi di testo.
         """
         import os
         out = []
         for fn in ("checked_box.png", "not_checked_box.png"):
             bmp = None
             try:
+                # 1) vettoriale (None se manca o non è utilizzabile)
+                bmp = self._vectorToolbarBitmap("img/" + fn, 16)
+                # 2) ripiego PNG, alla stessa dimensione
                 p = glb.AddPath("img/" + fn)
-                if os.path.isfile(p):
+                if bmp is None and os.path.isfile(p):
                     img = wx.Image(p, wx.BITMAP_TYPE_PNG)
                     if img.IsOk():
+                        if img.GetWidth() != 16 or img.GetHeight() != 16:
+                            img = img.Scale(16, 16, wx.IMAGE_QUALITY_HIGH)
                         bmp = wx.Bitmap(img)
             except Exception:
                 bmp = None

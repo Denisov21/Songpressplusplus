@@ -6,11 +6,16 @@ Songpress++ is focused on song formatting. Once the song is ready, you can copy/
 
 ## Installation on Windows
 
+> **⚠️ From version 8.2, Songpress++ requires 64-bit Windows.** The 32-bit (x86)
+> installer is no longer distributed. On 32-bit Windows, the 8.2 setup shows a
+> message and closes without changing anything: any version already installed
+> stays in place.
+
 ### End Users
 
-1. Download and run `songpress++-setup.exe`
+1. Download and run `songpress++64bit-setup.exe`
 2. The installer will guide you through the installation step by step
-3. **No manual setup required**: the installer automatically downloads Python (if not already present on the system) and all necessary packages directly from the internet
+3. **No manual setup required**: the installer automatically downloads Python 3.14 (if not already present on the system) and all necessary packages directly from the internet
 4. Available as either a portable or installable version
 
 > **Note:** An internet connection is required during the first installation.
@@ -388,7 +393,7 @@ songpressplusplus
 
 ### Linux technical notes
 
-- Tested on **Debian 13 / Ubuntu 24.04** with Python 3.13 and wxPython 8.2.0 GTK3
+- Tested on **Debian 13 / Ubuntu 24.04** with Python 3.13 and wxPython 4.2.3 GTK3
 - GTK console messages (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) are harmless and do not indicate errors. The root cause is fixed by **Patch 11** (see `patch_debian.md`), which calls `SetBitmap()` before `Append()` as required by the wxWidgets documentation; the wrapper filters them anyway as a safety net for cases the patch does not reach. No other message is hidden
 - The `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` critical appears **only on exit**: wxGTK repopulates/destroys a `ComboBox` while the underlying GTK widget is already being torn down, so it is no longer a valid combo. It is harmless (the app is quitting) and is filtered by the wrapper as well. With `SONGPRESS_VERBOSE=1` you can still see it, useful for debugging
 - The `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` warning is a **layout-measurement** message: the `entry` node of the `GtkSpinButton` (the `wxSpinCtrl` widgets) has a `min-height` of 30px in the Breeze-GTK theme but is allocated 29px. The 1px discrepancy is purely cosmetic — the widget is drawn correctly — and depends on the theme/display scaling, not on the code. Filtered by the wrapper; visible again with `SONGPRESS_VERBOSE=1`

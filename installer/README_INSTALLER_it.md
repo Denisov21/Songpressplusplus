@@ -1,17 +1,17 @@
 # Come compilare il programma di installazione Windows
 
+> **A partire dalla versione 8.2** Songpress++ per Windows viene distribuito **solo a 64 bit**.
+> L'installer a 32 bit non viene più compilato né pubblicato.
+
 Per compilare il programma di installazione Windows è necessario scaricare:
 
 - I binari Windows x64 di `uv`, ad esempio [Releases · astral-sh/uv](https://github.com/astral-sh/uv/releases/)
-- Il [compilatore NSIS](https://nsis.sourceforge.io/Download) — scaricare la versione **64 bit** (`amd64` / `x64`), che compila sia installer a 64 bit sia a 32 bit. La versione a 32 bit (`x86`) non supporta la compilazione per `amd64`.
+- Il [compilatore NSIS](https://nsis.sourceforge.io/Download) — scaricare la versione **64 bit** (`amd64` / `x64`).
   Per uso in CI/CD: [Install NSIS compiler 64bit · GitHub Actions Marketplace](https://github.com/marketplace/actions/install-nsis-compiler)
 
-Estrarre `uv.exe` dallo zip nella sottocartella corrispondente all'architettura:
-
-- `uv-x86_64\uv.exe` — per l'installer a **64 bit** (architettura x86_64 / AMD64, la più comune sui PC moderni)
-- `uv-i686\uv.exe` — per l'installer a **32 bit** (architettura i686 / x86, per sistemi a 32 bit o per distribuire un installer universale)
-
-Gli script `.nsi` puntano direttamente a queste sottocartelle — non è necessario copiare `uv.exe` nella cartella `installer\` principale.
+Estrarre `uv.exe` dallo zip nella sottocartella `uv-x86_64\` (architettura x86_64 / AMD64).
+Lo script `.nsi` punta direttamente a questa sottocartella: non è necessario copiare `uv.exe`
+nella cartella `installer\` principale.
 
 > **Nota antivirus — `uv.exe` non è un virus:** Alcuni antivirus potrebbero segnalare
 > `uv.exe` come sospetto a causa dell'euristica sui file eseguibili di nuova generazione.
@@ -20,17 +20,14 @@ Gli script `.nsi` puntano direttamente a queste sottocartelle — non è necessa
 > ([astral-sh/uv](https://github.com/astral-sh/uv)). Se il tuo antivirus lo blocca,
 > aggiungi un'eccezione per la cartella `installer/`.
 
-Avviare poi il compilatore NSIS e compilare lo script `.nsi` appropriato:
-
-- **Installer a 64 bit**: compilare `songpress__x64.nsi`
-- **Installer a 32 bit**: compilare `songpress__x86.nsi`
+Avviare poi il compilatore NSIS e compilare `songpress__x64.nsi`.
 
 ## Compilazione passo per passo
 
 1. Apri il programma NSIS
 2. Clicca su **Compile NSI scripts**
 3. Premi **File → Load Script**
-4. Seleziona `songpress__x64.nsi` (64 bit) oppure `songpress__x86.nsi` (32 bit)
+4. Seleziona `songpress__x64.nsi`
 5. Clicca **Compile**
 
 ## File NSI
@@ -46,15 +43,28 @@ Unicode true
 !include "MUI2.nsh"
 ```
 
-Non sono necessarie DLL esterne né direttive `!addplugindir`: entrambi gli installer
-usano i plugin **NScurl**, **ExecDos**, **nsExec** e **System**, tutti già inclusi in NSIS.
+Non sono necessarie DLL esterne né direttive `!addplugindir`: l'installer
+usa i plugin **NScurl**, **ExecDos**, **nsExec** e **System**, tutti già inclusi in NSIS.
 
 La versione viene letta automaticamente da `pyproject.toml` tramite `!searchparse`,
 quindi non è necessario aggiornarla manualmente nello script NSI.
 
+## Versione di Python e dipendenze
+
+Lo script fissa la versione di Python con `--python` in `uv tool install`, tramite la riga
+`!define PYTHON_VERSION "3.14"`. Senza questo parametro `uv` può scegliere una versione troppo
+recente, per cui alcune dipendenze non hanno ancora un pacchetto pronto (wheel): `uv` prova
+allora a compilarle dai sorgenti e l'installazione può fallire. È successo con Python 3.15: la
+compilazione di Pillow 11.3.0 si fermava con un errore su `zlib`.
+
+Prima di cambiare `PYTHON_VERSION`, controlla su [PyPI](https://pypi.org) che tutte le
+dipendenze con codice compilato (ad esempio wxPython e Pillow) abbiano un wheel a 64 bit per
+quella versione di Python e che `pyproject.toml` consenta quelle versioni. Poi ricompila e
+prova l'installazione.
+
 ## Plugin per la verifica della connessione Internet
 
-Entrambi gli installer usano **NScurl** (built-in NSIS) — nessuna DLL esterna richiesta.
+L'installer usa **NScurl** (built-in NSIS) — nessuna DLL esterna richiesta.
 
 ```nsi
 NScurl::http GET "http://1.1.1.1/" "$INSTDIR\nettest.tmp" /TIMEOUT 10000 /END
@@ -67,13 +77,8 @@ senza SSL, evitando possibili blocchi TLS.
 
 ## Plugin usati e cartelle Unicode
 
-Gli script usano `Unicode true`, quindi NSIS carica i plugin solo dalle cartelle `*-unicode`
-della sua directory `Plugins\`:
-
-| Installer | Cartella plugin |
-|-----------|-----------------|
-| 64 bit (`songpress__x64.nsi`) | `amd64-unicode` |
-| 32 bit (`songpress__x86.nsi`) | `x86-unicode` |
+Lo script usa `Unicode true`, quindi NSIS carica i plugin solo dalle cartelle `*-unicode`
+della sua directory `Plugins\`; per l'installer a 64 bit la cartella è `amd64-unicode`.
 
 Le cartelle `*-ansi` non vengono usate. Plugin utilizzati: `NScurl`, `ExecDos`, `nsExec`,
 `nsDialogs`, `System`, `StartMenu`. Sono tutti presenti nell'installazione standard di NSIS.
@@ -81,7 +86,7 @@ Le cartelle `*-ansi` non vengono usate. Plugin utilizzati: `NScurl`, `ExecDos`, 
 ## Schermata di installazione: barra, rotella e log di uv
 
 `uv tool install` può durare diversi minuti. Per evitare che l'installer sembri bloccato
-(barra ferma e log immobile) gli script usano tre funzioni:
+(barra ferma e log immobile) lo script usa tre funzioni:
 
 | Funzione | Cosa fa |
 |----------|---------|
@@ -98,22 +103,17 @@ al termine dell'installazione.
 ```
 installer/
 ├── songpress__x64.nsi
-├── songpress__x86.nsi
 ├── songpressplusplus.ico
 ├── license.txt
-├── uv-x86_64/               ← uv per installer 64 bit (x86_64 / AMD64)
-│   └── uv.exe
-├── uv-i686/                 ← uv per installer 32 bit (i686 / x86)
+├── uv-x86_64/               ← uv a 64 bit (x86_64 / AMD64)
 │   └── uv.exe
 └── tools/
     ├── rcedit-x64.exe
-    ├── rcedit-i686.exe
-    ├── set_iconx64.bat
-    └── set_iconx86.bat
+    └── set_iconx64.bat
 ```
 
-> La cartella `plugins/` non è necessaria: entrambi gli installer usano soltanto plugin
-> già inclusi in NSIS (NScurl, ExecDos, nsExec, ...) e non richiedono DLL esterne.
+> La cartella `plugins/` non è necessaria: l'installer usa soltanto plugin
+> già inclusi in NSIS (NScurl, ExecDos, nsExec, ...) e non richiede DLL esterne.
 
 ## Cartella tools/
 
@@ -122,26 +122,21 @@ incluse nell'installer né nell'applicazione finale.
 
 | File | Scopo |
 |------|-------|
-| `rcedit-x64.exe` | Tool da riga di comando per incorporare un'icona in un `.exe` Windows (sistemi 64 bit) |
-| `rcedit-i686.exe` | Tool da riga di comando per incorporare un'icona in un `.exe` Windows (sistemi 32 bit) |
-| `set_iconx64.bat` | Script di supporto per sistemi **64 bit** — usa `rcedit-x64.exe` |
-| `set_iconx86.bat` | Script di supporto per sistemi **32 bit** — usa `rcedit-i686.exe` |
+| `rcedit-x64.exe` | Tool da riga di comando per incorporare un'icona in un `.exe` Windows |
+| `set_iconx64.bat` | Script di supporto che usa `rcedit-x64.exe` |
 
-### Come usare i bat
+### Come usare il bat
 
-Eseguire il bat appropriato **dopo** aver compilato l'applicazione con cx_Freeze e **prima**
+Eseguire `set_iconx64.bat` **dopo** aver compilato l'applicazione con cx_Freeze e **prima**
 di compilare l'installer NSIS, in modo che il `.exe` finale abbia già l'icona corretta.
 
-- Su sistemi **64 bit**: usare `set_iconx64.bat`
-- Su sistemi **32 bit**: usare `set_iconx86.bat`
-
-1. Fare doppio clic sul bat corretto (richiederà i privilegi di amministratore automaticamente)
+1. Fare doppio clic sul bat (richiederà i privilegi di amministratore automaticamente)
 2. Quando richiesto, trascinare `SongPressPlusPlus.exe` nella finestra (oppure incollare il percorso)
 3. Quando richiesto, trascinare `songpressplusplus.ico` nella finestra (oppure incollare il percorso)
 4. Lo script applicherà l'icona, confermerà il successo e **riavvierà automaticamente Explorer** per aggiornare la cache delle icone
 
-> **Download rcedit**: https://github.com/electron/rcedit/releases — scaricare entrambi
-> `rcedit-x64.exe` e `rcedit-i686.exe` e posizionarli nella cartella `tools/`.
+> **Download rcedit**: https://github.com/electron/rcedit/releases — scaricare
+> `rcedit-x64.exe` e posizionarlo nella cartella `tools/`.
 
 > **Nota antivirus**: Windows Defender potrebbe segnalare rcedit come `Exploit.PayloadProtect`.
 > Si tratta di un **falso positivo** dovuto alla natura dello strumento (modifica binari exe).
@@ -253,12 +248,12 @@ La lingua dell'installer (italiano/inglese) viene selezionata all'avvio.
 
 ## Associazione file e pulizia ProgID legacy
 
-Gli installer registrano le estensioni di file sotto il ProgID `SongpressPlusPlus.ChordPro`
+L'installer registra le estensioni di file sotto il ProgID `SongpressPlusPlus.ChordPro`
 nel registro utente (`HKCU\Software\Classes`).
 
 Versioni precedenti dell'installer usavano i ProgID `Songpress.crd` e `Songpress.ChordPro`
 (errati), che potevano impedire l'apertura dei file `.crd` con doppio clic anche dopo una
-reinstallazione. Gli script `.nsi` attuali includono una **pulizia automatica** di entrambi
+reinstallazione. Lo script `.nsi` attuale include una **pulizia automatica** di entrambi
 i ProgID legacy:
 
 - **In fase di installazione**: prima di registrare le nuove associazioni, vengono rimossi
@@ -278,8 +273,7 @@ i ProgID legacy:
 Nella pagina di scelta della cartella il wizard mostra lo spazio richiesto (ad esempio
 `Spazio richiesto: 249.0 MB`). Il valore **non è calcolato da NSIS**: va scritto **a mano**
 nel file `.nsi`, nella riga `AddSize` della `Section "Songpress++"`. Quando la dimensione
-reale dell'installazione cambia, va aggiornato a mano in **entrambi** i file
-(`songpress__x64.nsi` e `songpress__x86.nsi`).
+reale dell'installazione cambia, va aggiornato a mano in `songpress__x64.nsi`.
 
 Senza `AddSize` il wizard mostrerebbe solo **100 KB**, perché NSIS conta soltanto i file
 fisicamente inclusi nel pacchetto (in questo caso la sola icona `.ico`). Il grosso
@@ -325,9 +319,8 @@ Il valore per `AddSize` si misura a mano dopo un'installazione completa:
    ```
 
    Le cartelle da aspettarsi sono `bin`, `tools`, `python` e `Songpress` (template e font).
-3. **Aggiorna `AddSize` in entrambi i `.nsi`** (x64 e x86). Le dimensioni possono essere diverse:
-   misura entrambe le installazioni, non copiare il numero dall'una all'altra. Conviene
-   arrotondare per eccesso di qualche percento, così il wizard non sottostima lo spazio.
+3. **Aggiorna `AddSize`** in `songpress__x64.nsi`. Conviene arrotondare per eccesso di qualche
+   percento, così il wizard non sottostima lo spazio.
 
 Usa la **somma dei byte** come sopra: la "Dimensione su disco" di Esplora file è più alta, perché
 conta i cluster interi per ogni file.
@@ -336,8 +329,7 @@ In alternativa, lo script grafico `misura_installazione.py` (Python, solo librer
 stesso: chiede l'unità di installazione (ad esempio `E:`), trova la cartella di Songpress++, mostra
 il peso di ogni sottocartella, il totale e l'`AddSize` suggerito (+5 %), e può aggiornare la riga
 `AddSize` nei file `.nsi` scelti mantenendo BOM UTF-8 e fine riga. Avvio:
-`python misura_installazione.py`. Scegli il `.nsi` della stessa architettura dell'installazione
-misurata.
+`python misura_installazione.py`. Scegli `songpress__x64.nsi`.
 
 ## Modifica nome e versione programma
 
@@ -345,17 +337,16 @@ misurata.
 
 ## Risultato finale
 
-Se la compilazione va a buon fine, nella cartella `installer/` appariranno i file:
+Se la compilazione va a buon fine, nella cartella `installer/` apparirà il file:
 
 ```
 songpress++64bit-setup.exe         ← installer a 64 bit
-songpress++x86-setup.exe           ← installer a 32 bit
 ```
 
 ### Ordine di build consigliato
 
 1. Compilare l'applicazione con cx_Freeze
-2. Eseguire `tools\set_iconx64.bat` (o `set_iconx86.bat` su 32 bit) per incorporare l'icona in `SongPressPlusPlus.exe`
+2. Eseguire `tools\set_iconx64.bat` per incorporare l'icona in `SongPressPlusPlus.exe`
 3. Compilare lo script NSIS per generare l'installer
 
 
@@ -369,7 +360,7 @@ Esplora file, nel menu contestuale "Apri con" e nella barra delle applicazioni.
 
 **Causa:** `uv tool install` genera l'exe senza icona incorporata.
 
-**Fix applicato negli script `.nsi`:** Durante l'installazione, `rcedit` viene estratto
+**Fix applicato nello script `.nsi`:** Durante l'installazione, `rcedit` viene estratto
 in `$PLUGINSDIR` e incorpora automaticamente l'icona nell'exe subito dopo che `uv`
 lo ha creato:
 
@@ -388,7 +379,7 @@ ${EndIf}
 termine) e non viene incluso nell'installazione finale.
 
 **Workaround manuale (con installer precedenti):** Usare il bat `tools\set_iconx64.bat`
-(o `set_iconx86.bat` su 32 bit) — trascinare l'exe e l'ico quando richiesto. Il bat
+— trascinare l'exe e l'ico quando richiesto. Il bat
 aggiorna automaticamente la cache icone di Windows e riavvia Explorer.
 
 > **Nota:** Se si reinstalla Songpress++ tramite `uv tool install` senza ricompilare
@@ -404,7 +395,7 @@ app del menu Start di Windows 11.
 non viene trovato), l'esecuzione esce dalla `Section` principale prima che il
 collegamento nel menu Start venga creato.
 
-**Fix applicato negli script `.nsi`:** Nella `Section -Post` (eseguita sempre,
+**Fix applicato nello script `.nsi`:** Nella `Section -Post` (eseguita sempre,
 anche in caso di `Abort`) è stato aggiunto un blocco di fallback che ricrea il
 collegamento se mancante, e forza l'aggiornamento della cache di Windows tramite
 `SHChangeNotify`. Inoltre, nella pagina finale del wizard viene mostrato il messaggio:
@@ -465,22 +456,6 @@ Esempio di output:
 ```
 uv 0.11.14 (3fdfdc7d4 2026-05-12 x86_64-pc-windows-msvc)
 ```
-
-**32 bit (`uv-i686`):**
-
-```powershell
-& "<percorso-installer>\uv-i686\uv.exe" --version
-```
-
-Esempio di output:
-
-```
-uv 0.11.14 (3fdfdc7d4 2026-05-12 i686-pc-windows-msvc)
-```
-
-
-
-
 
 ---
 *Questo file è codificato UTF-8 senza BOM.*

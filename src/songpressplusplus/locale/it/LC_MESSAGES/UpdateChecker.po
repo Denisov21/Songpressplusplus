@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: songpress\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-11-18 12:00+0100\n"
+"PO-Revision-Date: 2026-11-30 12:00+0100\n"
 "Last-Translator: Denisov21\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -45,6 +45,21 @@ msgstr ""
 "\n"
 "Puoi scaricarla da:\n"
 "{url}"
+
+#: UpdateChecker.py
+#, python-brace-format
+msgid ""
+"Songpress++ {new} is available, but starting with version 8.2 it requires 64-bit Windows.\n"
+"\n"
+"Installed version: {cur}\n"
+"\n"
+"This computer will not receive further updates. You can keep using the installed version."
+msgstr ""
+"È disponibile Songpress++ {new}, ma dalla versione 8.2 richiede Windows a 64 bit.\n"
+"\n"
+"Versione installata: {cur}\n"
+"\n"
+"Questo computer non riceverà altri aggiornamenti. Puoi continuare a usare la versione installata."
 
 #: UpdateChecker.py
 #, python-brace-format

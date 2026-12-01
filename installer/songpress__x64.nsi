@@ -1,7 +1,7 @@
 ﻿; ============================================================
 ;  Songpress++ - Installer LOCALE (da sorgente)
 ;  Richiede nella cartella installer\:
-;    uv.exe           - Windows x64 binary di uv
+;    uv-x86_64\uv.exe - binario Windows a 64 bit di uv
 ;   NScurl (built-in NSIS) - usato per test connessione internet
 ; ============================================================
 
@@ -19,6 +19,15 @@
   !error "Impossibile leggere la versione da pyproject.toml."
 !endif
 
+; Versione di Python usata da uv. Si legge da pyproject.toml, nella sezione
+; [tool.songpress] (chiave installer-python): un solo posto da modificare.
+; Va fissata: senza, uv puo' scegliere una versione troppo recente e non ancora
+; provata con le dipendenze (es. senza pacchetti pronti, che verrebbero compilati).
+!searchparse /file "${SRCDIR}\pyproject.toml" `installer-python = "` PYTHON_VERSION `"`
+!ifndef PYTHON_VERSION
+  !error "Impossibile leggere installer-python da pyproject.toml."
+!endif
+
 ; URL usato per testare la connessione: IP Cloudflare, risponde sempre
 !define NET_TEST_URL "http://1.1.1.1/"
 
@@ -32,6 +41,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "WinMessages.nsh"
 !include "FileFunc.nsh"
+!include "x64.nsh"
 !insertmacro GetParent
 
 ; ---------------------------------------------------------------
@@ -162,6 +172,7 @@ LangString STR_NET_ABORT           ${LANG_ITALIAN} "Installazione annullata: con
 LangString STR_WELCOME_TEXT        ${LANG_ITALIAN} "Il programma di installazione ti guiderà nell'installazione di $(^Name) $\r$\n$\r$\nATTENZIONE: è richiesta una connessione a Internet attiva durante l'installazione per scaricare i pacchetti necessari.$\r$\n$\r$\nChiudi tutte le altre applicazioni prima di continuare."
 LangString UninstallComplete       ${LANG_ITALIAN} "$(^Name) è stato rimosso con successo."
 LangString UninstallConfirm        ${LANG_ITALIAN} "Sei sicuro di voler rimuovere $(^Name)?"
+LangString STR_NEED_X64            ${LANG_ITALIAN} "${PRODUCT_NAME} ${PRODUCT_VERSION} richiede Windows a 64 bit.$\r$\nQuesto computer usa Windows a 32 bit.$\r$\n$\r$\nL'installazione verrà chiusa senza modificare nulla. Un'eventuale versione già installata rimane al suo posto."
 LangString STR_PREV_FOUND          ${LANG_ITALIAN} "È stata trovata una versione precedente di ${PRODUCT_NAME} (versione $0).$\r$\nVerrà rimossa prima di procedere con l'installazione.$\r$\n$\r$\nI tuoi template e font personalizzati verranno conservati."
 LangString STR_PREV_UNINSTALLING   ${LANG_ITALIAN} "Rimozione versione precedente in corso..."
 LangString STR_PREV_UNINSTALL_FAIL ${LANG_ITALIAN} "La rimozione della versione precedente non è riuscita.$\r$\n$\r$\nL'installazione verrà annullata. Chiudi Songpress++ se è in esecuzione, rimuovi la versione precedente da Impostazioni > App e riprova."
@@ -199,6 +210,7 @@ LangString STR_NET_ABORT           ${LANG_ENGLISH} "Installation cancelled: inte
 LangString STR_WELCOME_TEXT        ${LANG_ENGLISH} "This wizard will guide you through the installation of $(^Name) version ${PRODUCT_VERSION}.$\r$\n$\r$\nNOTE: An active Internet connection is required during installation to download the necessary packages.$\r$\n$\r$\nPlease close all other applications before continuing."
 LangString UninstallComplete       ${LANG_ENGLISH} "$(^Name) has been successfully removed."
 LangString UninstallConfirm        ${LANG_ENGLISH} "Are you sure you want to remove $(^Name)?"
+LangString STR_NEED_X64            ${LANG_ENGLISH} "${PRODUCT_NAME} ${PRODUCT_VERSION} requires 64-bit Windows.$\r$\nThis computer is running 32-bit Windows.$\r$\n$\r$\nSetup will close without changing anything. Any version already installed stays in place."
 LangString STR_PREV_FOUND          ${LANG_ENGLISH} "⚠ A previous version of ${PRODUCT_NAME} (version $0) was found.$\r$\nIt will be removed before proceeding with the installation.$\r$\n$\r$\nYour custom templates and fonts will be kept."
 LangString STR_PREV_UNINSTALLING   ${LANG_ENGLISH} "Removing previous version..."
 LangString STR_PREV_UNINSTALL_FAIL ${LANG_ENGLISH} "The previous version could not be removed.$\r$\n$\r$\nThe installation will be cancelled. Close Songpress++ if it is running, remove the previous version from Settings > Apps and try again."
@@ -287,6 +299,13 @@ FunctionEnd
 ; ---------------------------------------------------------------
 Function .onInit
   !insertmacro MUI_LANGDLL_DISPLAY
+
+  ; Solo Windows a 64 bit. Il controllo deve restare prima della rimozione
+  ; della versione precedente: su Windows a 32 bit non si tocca nulla.
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP|MB_OK "$(STR_NEED_X64)" /SD IDOK
+    Abort
+  ${EndIf}
 
   ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
   ${If} $0 != ""
@@ -494,11 +513,11 @@ Function RunUvSpinner
   StrCpy $UvLog "$PLUGINSDIR\uv_install.log"
   StrCpy $UvLogPos 0
   Delete "$UvLog"
-  ExecDos::exec /NOUNLOAD /ASYNC 'cmd.exe /c ""$UvPath" tool install --force "$ProjDir" > "$UvLog" 2>&1"' "" ""
+  ExecDos::exec /NOUNLOAD /ASYNC 'cmd.exe /c ""$UvPath" tool install --python ${PYTHON_VERSION} --force "$ProjDir" > "$UvLog" 2>&1"' "" ""
   Pop $3   ; handle del processo
   ${If} $3 == ""
   ${OrIf} $3 == "error"
-    nsExec::ExecToLog '"$UvPath" tool install --force "$ProjDir"'
+    nsExec::ExecToLog '"$UvPath" tool install --python ${PYTHON_VERSION} --force "$ProjDir"'
     Pop $0
     Goto spin_exit
   ${EndIf}

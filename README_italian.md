@@ -6,11 +6,16 @@ Songpress++ è incentrato sulla formattazione delle canzoni. Una volta che la ca
 
 ## Installazione su Windows
 
+> **⚠️ Dalla versione 8.2 Songpress++ richiede Windows a 64 bit.** Il setup a
+> 32 bit (x86) non viene più distribuito. Su Windows a 32 bit il setup della 8.2
+> mostra un avviso e si chiude senza modificare nulla: l'eventuale versione già
+> installata rimane al suo posto.
+
 ### Utenti finali
 
-1. Scarica ed esegui il file `songpress++-setup.exe`
+1. Scarica ed esegui il file `songpress++64bit-setup.exe`
 2. L'installer guida l'utente attraverso l'installazione passo passo
-3. **Nessuna configurazione manuale richiesta**: l'installer scarica automaticamente Python (se non già presente nel sistema) e tutti i pacchetti necessari direttamente da internet
+3. **Nessuna configurazione manuale richiesta**: l'installer scarica automaticamente Python 3.14 (se non già presente nel sistema) e tutti i pacchetti necessari direttamente da internet
 4. Disponibile in versione portabile o installabile
 
 > **Nota:** È necessaria una connessione internet durante la prima installazione.
@@ -393,7 +398,7 @@ songpressplusplus
 
 ### Note tecniche Linux
 
-- Il pacchetto è testato su **Debian 13 / Ubuntu 24.04** con Python 3.13 e wxPython 8.2.0 GTK3
+- Il pacchetto è testato su **Debian 13 / Ubuntu 24.04** con Python 3.13 e wxPython 4.2.3 GTK3
 - I messaggi GTK alla console (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) sono innocui e non indicano errori. La causa è corretta alla radice dalla **Patch 11** (vedi `patch_debian.md`), che chiama `SetBitmap()` prima di `Append()` come richiesto dalla documentazione di wxWidgets; il wrapper li filtra comunque come rete di sicurezza per i casi che la patch non copre. Nessun altro messaggio viene nascosto
 - Il critical `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` compare **solo alla chiusura**: wxGTK ripopola/distrugge un `ComboBox` mentre il widget GTK sottostante è già in fase di teardown, quindi non è più un combo valido. È innocuo (l'app sta uscendo) ed è filtrato anch'esso dal wrapper. Con `SONGPRESS_VERBOSE=1` lo rivedi comunque, utile in debug
 - Il warning `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` è un messaggio di **misurazione del layout**: il nodo `entry` del `GtkSpinButton` (i widget `wxSpinCtrl`) ha un `min-height` di 30px nel tema Breeze-GTK ma riceve 29px. La discrepanza di 1px è puramente cosmetica — il widget viene disegnato correttamente — e dipende dal tema/fattore di scala, non dal codice. Filtrato dal wrapper; di nuovo visibile con `SONGPRESS_VERBOSE=1`

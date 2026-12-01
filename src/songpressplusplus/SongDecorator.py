@@ -9,6 +9,7 @@
 # License:     GNU GPL v2
 ##############################################################
 
+import math
 import wx
 from .SongFormat import *
 from .SongBoxes import *
@@ -509,7 +510,7 @@ class SongDecorator(object):
         textMaxTH = 0
         chordsOnly = True
         hasChords = False
-        iconDrop = 0
+        iconBoxes = []   # (box, altezza del disegno dell'icona, linea di base)
         for t in line.boxes:
             self.dc.SetFont(t.font)
             text = t.text
@@ -532,15 +533,13 @@ class SongDecorator(object):
             # disegna l'icona e poi il testo, quindi la larghezza riservata deve
             # comprendere anche l'icona (+2px di distanza) e un piccolo respiro a
             # destra; altrimenti l'elemento successivo la sovrascrive.
-            iw = self._TempoIconWidth(t)
+            iw, ih = self._TempoIconSize(t)
             if iw:
+                # DrawText appoggia la base dell'icona sulla linea di base del
+                # testo: si annota la distanza di questa dall'alto del box
+                descent = self.dc.GetFullTextExtent(t.text)[2]
+                iconBoxes.append((t, ih, t.h - descent))
                 t.w += iw + 2 + self.dc.GetTextExtent(" ")[0]
-                # L'icona parte dall'alto del testo ma puo' essere piu' alta
-                # (16/24/32 px dalle opzioni): quanto sporge sotto va riservato,
-                # altrimenti la riga seguente le si sovrappone.
-                _icon_size = getattr(self, 'tempoIconSize', None)
-                if _icon_size:
-                    iconDrop = max(iconDrop, int(_icon_size) - int(t.h))
             if t.type == SongText.chord:
                 hasChords = True
                 self.SetMarginChord(t)
@@ -662,9 +661,21 @@ class SongDecorator(object):
         else:
             line.h = line.textBaseline + textMaxH * (line.parent.format.textSpacing - 1) + line.parent.format.lineSpacing
 
-        # Spazio sotto la riga per la frazione di tempo abbassata e per le
-        # icone di tempo piu' alte del testo (basta il maggiore dei due).
-        line.h += max(tsDrop, iconDrop)
+        # Spazio sotto la riga per la frazione di tempo abbassata.
+        line.h += tsDrop
+
+        # Le icone di tempo poggiano sulla linea di base e salgono verso l'alto:
+        # se sporgono sopra la riga, la si abbassa di quanto serve, altrimenti
+        # coprirebbero la riga precedente.
+        iconRise = 0
+        for t, ih, base in iconBoxes:
+            icon_top = (line.textBaseline - t.GetTotalHeight() + t.marginTop
+                        + base - ih)
+            iconRise = max(iconRise, int(math.ceil(-icon_top)))
+        if iconRise:
+            line.textBaseline += iconRise
+            line.chordBaseline += iconRise
+            line.h += iconRise
 
         # ── Riquadri ({comment_box:}, cambio di tonalita') ────────────────────
         # Il bordo e' disegnato _BOX_PAD px fuori dal testo (PostDrawText): si
@@ -1210,6 +1221,18 @@ class SongDecorator(object):
 
     _TEMPO_SVG_CACHE = {}
 
+    @staticmethod
+    def _ink_rows(img, bgr):
+        """(prima riga, ultima riga + 1) di img che contengono pixel diversi
+        dallo sfondo bgr; l'intera altezza se l'immagine e' vuota."""
+        w, h = img.GetWidth(), img.GetHeight()
+        data = bytes(img.GetData())
+        # tolleranza: ignora le sfumature quasi invisibili dell'antialiasing
+        rows = [y for y in range(h)
+                if any(abs(v - bgr[i % 3]) > 24
+                       for i, v in enumerate(data[y * w * 3:(y + 1) * w * 3]))]
+        return (rows[0], rows[-1] + 1) if rows else (0, h)
+
     def _tempo_svg_bitmap(self, svg_name, new_h, tint, bgr):
         """Rasterizza img/vector/<svg_name>.svg alla risoluzione del dispositivo.
 
@@ -1259,6 +1282,10 @@ class SongDecorator(object):
                 mdc.Clear()
                 mdc.DrawBitmap(src, 0, 0, True)
                 mdc.SelectObject(wx.NullBitmap)
+                # Via le righe vuote sopra e sotto il disegno: cosi' il bordo
+                # inferiore della bitmap e' la base della nota
+                top, bottom = self._ink_rows(bmp.ConvertToImage(), bgr)
+                bmp = bmp.GetSubBitmap(wx.Rect(0, top, dw, bottom - top))
                 if len(self._TEMPO_SVG_CACHE) > 64:
                     self._TEMPO_SVG_CACHE.clear()
                 self._TEMPO_SVG_CACHE[key] = bmp
@@ -1277,8 +1304,9 @@ class SongDecorator(object):
         ('is_tempo_metro', 'metronomeWindows', 'img/metronomeWindows.png'),
     )
 
-    def _TempoIconWidth(self, text):
-        """Larghezza logica dell'icona di tempo del box (0 se non ne ha una).
+    def _TempoIconSize(self, text):
+        """(larghezza, altezza del disegno) in unita' logiche dell'icona di
+        tempo del box; (0, 0) se non ne ha una.
         Usa le stesse regole di altezza e lo stesso ripiego PNG di DrawText."""
         for flag, svg_name, png_name in self._TEMPO_ICONS:
             if not getattr(text, flag, False):
@@ -1292,16 +1320,30 @@ class SongDecorator(object):
                 _tint = (_tc.Red(), _tc.Green(), _tc.Blue()) if _tc else None
                 vec = self._tempo_svg_bitmap(svg_name, new_h, _tint, _bgr)
                 if vec is not None:
-                    return vec[1]
+                    sy = self.dc.GetUserScale()[1]
+                    sy = sy if sy > 0 else 1.0
+                    return vec[1], vec[0].GetHeight() / sy
                 import os
                 _png = _glb.AddPath(png_name.replace('img/', 'img/32/', 1))
                 if not os.path.isfile(_png):
                     _png = _glb.AddPath(png_name)
                 img = wx.Image(_png)
-                return int(img.GetWidth() * new_h / img.GetHeight())
+                new_w = int(img.GetWidth() * new_h / img.GetHeight())
+                img = img.Scale(new_w, new_h, wx.IMAGE_QUALITY_HIGH)
+                top, bottom = self._png_ink_rows(img, _bgr)
+                return new_w, bottom - top
             except Exception:
-                return 0
-        return 0
+                return 0, 0
+        return 0, 0
+
+    def _png_ink_rows(self, img, bgr):
+        """Come _ink_rows, ma per i PNG con canale alpha."""
+        if not img.HasAlpha():
+            return self._ink_rows(img, bgr)
+        w, h = img.GetWidth(), img.GetHeight()
+        a = bytes(img.GetAlpha())
+        rows = [y for y in range(h) if max(a[y * w:(y + 1) * w]) > 24]
+        return (rows[0], rows[-1] + 1) if rows else (0, h)
 
     def DrawText(self, text, tx, ty):
         # tx, ty: coordinates of top-left corner of drawable area
@@ -1316,6 +1358,8 @@ class SongDecorator(object):
                 new_h = int(_icon_size) if _icon_size else int(text.h)
                 by = int(ty + text.marginTop)
                 bx = int(tx + text.marginLeft)
+                # linea di base di "= 135": qui poggia la base della nota
+                baseline = by + text.h - self.dc.GetFullTextExtent(text.text)[2]
                 _bg = getattr(self, 'bgColour', None)
                 _bgr = (_bg.Red(), _bg.Green(), _bg.Blue()) if _bg else (255, 255, 255)
                 _tc = getattr(self, 'tempoIconColour', None)
@@ -1327,7 +1371,9 @@ class SongDecorator(object):
                     sx, sy = self.dc.GetUserScale()
                     self.dc.SetUserScale(1.0, 1.0)
                     try:
-                        self.dc.DrawBitmap(vbmp, int(round(bx * sx)), int(round(by * sy)), True)
+                        self.dc.DrawBitmap(vbmp, int(round(bx * sx)),
+                                           int(round(baseline * sy)) - vbmp.GetHeight(),
+                                           True)
                     finally:
                         self.dc.SetUserScale(sx, sy)
                     self.dc.DrawText(text.text, bx + vw + 2, by)
@@ -1342,6 +1388,9 @@ class SongDecorator(object):
                 orig_w = img.GetWidth()
                 new_w = int(orig_w * new_h / orig_h)
                 img = img.Scale(new_w, new_h, wx.IMAGE_QUALITY_HIGH)
+                top, bottom = self._png_ink_rows(img, _bgr)
+                img = img.GetSubImage(wx.Rect(0, top, new_w, bottom - top))
+                new_h = bottom - top
                 # Precomponi l'alpha su sfondo bianco: il PrinterDC su Windows
                 # non gestisce la trasparenza nativa della PNG (appare come nero).
                 if img.HasAlpha():
@@ -1359,7 +1408,7 @@ class SongDecorator(object):
                     bmp = wx.Bitmap(bg_img)
                 else:
                     bmp = wx.Bitmap(img)
-                self.dc.DrawBitmap(bmp, bx, by, True)
+                self.dc.DrawBitmap(bmp, bx, int(round(baseline - new_h)), True)
                 self.dc.DrawText(text.text, bx + new_w + 2, by)
                 return True
             except Exception:
