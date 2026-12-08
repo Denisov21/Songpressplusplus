@@ -347,3 +347,9 @@ msgstr "Parti dal numero:"
 
 msgid "Number of the first page printed (e.g. the page of the song in the songbook)."
 msgstr "Numero della prima pagina stampata (ad es. la pagina del brano nel libro di canti)."
+
+msgid "Every {new_page} part on a separate sheet"
+msgstr "Ogni parte {new_page} su un foglio separato"
+
+msgid "Off: Fit uses as few sheets as possible, placing the parts side by side. On: every part separated by {new_page} starts on a new sheet and can be larger. Only with 2 pages per sheet and a song that contains {new_page}."
+msgstr "Disattivata: Adatta usa il minor numero di fogli, affiancando le parti. Attivata: ogni parte separata da {new_page} inizia su un nuovo foglio e può essere più grande. Vale solo con 2 pagine per foglio e un brano che contiene {new_page}."

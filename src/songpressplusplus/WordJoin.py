@@ -54,7 +54,7 @@ class _Collector(SongDecorator):
         return SongDecorator.Draw(self, s, dc)
 
 
-def _layout(text, song_format, notations, decorator):
+def _layout(text, song_format, notations, decorator, show_voicing):
     """Impagina il brano e restituisce {numero riga: [SongLine, ...]}."""
     fmt = SongFormat(song_format)
     # Con gli accordi nascosti del tutto si ragiona come se fossero visibili
@@ -64,6 +64,9 @@ def _layout(text, song_format, notations, decorator):
         for name in ('showVoicing', 'showDurationBeats', 'smp_via_bitmap'):
             if hasattr(decorator, name):
                 setattr(collector, name, copy.copy(getattr(decorator, name)))
+    # Note nascoste nella pagina: non devono allargare gli accordi
+    if not show_voicing:
+        collector.showVoicing = False
     bitmap = wx.Bitmap(16, 16)
     dc = wx.MemoryDC(bitmap)
     Renderer(fmt, collector, notations).Render(text, dc)
@@ -89,7 +92,7 @@ def _underscores(dc, box, gap):
 
 
 def join_split_words(text, song_format, notations, decorator=None,
-                     first=0, last=None):
+                     first=0, last=None, show_voicing=True):
     """Restituisce text con gli '_' ricalcolati nelle righe first..last.
 
     Gli '_' gia' presenti davanti a un accordo in mezzo a una parola vengono
@@ -105,7 +108,7 @@ def join_split_words(text, song_format, notations, decorator=None,
             work[i] = _OLD_RE.sub('', work[i])
 
     lines, dc, _bitmap = _layout('\n'.join(work), song_format, notations,
-                                 decorator)
+                                 decorator, show_voicing)
     result = list(source)
     for i in selected:
         line = work[i]

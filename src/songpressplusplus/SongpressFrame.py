@@ -2536,7 +2536,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             last = first + new_text.count(u'\n')
             joined = join_split_words(
                 before + new_text + after, self.pref.format,
-                self.pref.notations, self.pref.decorator, first, last)
+                self.pref.notations, self.pref.decorator, first, last,
+                show_voicing=getattr(self, '_showVoicing', True))
             result = u'\n'.join(joined.split(u'\n')[first:last + 1])
             # Selezione che finisce prima di un CR+LF: il '\r' non ne fa parte
             if result.endswith(u'\r') and not new_text.endswith(u'\r'):

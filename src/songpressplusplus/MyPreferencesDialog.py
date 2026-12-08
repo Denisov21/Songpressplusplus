@@ -12,6 +12,7 @@
 import os
 import wx
 
+from .SongDecorator import _svg_to_wximage
 from . import i18n
 from .PreferencesDialog import PreferencesDialog
 from .MyDecoSlider import MyDecoSlider
@@ -60,6 +61,17 @@ class MyPreferencesDialog(PreferencesDialog):
             lang = self.pref.locale
         import os as _os
         def _make_flag_bmp(lang_code):
+            # prima la bandiera vettoriale (nitida a ogni DPI), poi il PNG
+            try:
+                _svg_path = glb.AddPath('img/vector/flags/%s.svg' % lang_code)
+                if _os.path.isfile(_svg_path):
+                    with open(_svg_path, encoding='utf-8') as _f:
+                        _size = self.FromDIP(wx.Size(20, 14))
+                        _img = _svg_to_wximage(_f.read(), _size.width, _size.height)
+                    if _img is not None:
+                        return wx.Bitmap(_img)
+            except Exception:
+                pass
             try:
                 _path = glb.AddPath('img/flags/%s.png' % lang_code)
                 if not _os.path.isfile(_path):

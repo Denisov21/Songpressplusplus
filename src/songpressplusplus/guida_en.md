@@ -2573,6 +2573,7 @@ The **Print options** dialog (button in the preview bar) is organised in boxes o
 | **Columns per page** | 1 column / 2 columns | Distributes text across one or two columns (8 mm between columns). With 2 columns `{column_break}` forces a jump to the next column |
 | | Show column break marker | Shows or hides the dashed line between the two columns with the "column break" label, in preview and in print. Available only with **2 columns** (with 1 column it is disabled and the choice is remembered). Default: on. Key `colbreak` in the `print_options` line |
 | **Page breaks** | Do not split verses and choruses across pages *(prevent bottom clipping)* | A block that does not fit at the bottom of the page moves whole to the next page instead of being cut; if the song exceeds the page by only a little, the margins are reduced first. See *What does "Do not split verses and choruses across pages" do?*. Default: off |
+| **Page breaks** | Every {new_page} part on a separate sheet | Available with *2 pages per sheet* and a song containing `{new_page}`: every part starts on a new sheet and **Fit** sizes it for that sheet. When off, the parts are placed side by side and **Fit** uses as few sheets as possible. Default: off |
 | | Minimum margin to recover space (mm) | Floor below which margins never drop (0–20, default 5). Enabled only when the checkbox above is ticked |
 | **Advanced options** | Remove blank pages | Removes nearly-empty logical pages from the print output |
 | | Blank page threshold (%) | Maximum page fill percentage below which a page is removed (1–95, default 5). Enabled only with *Remove blank pages* |
@@ -2621,6 +2622,7 @@ The line starts with `#`, so it does not appear in the preview or in print. In t
 | `scale`     | 50–200  | Scale (%)                                                  |
 | `pos`       | 0–1     | Song position: 0 = left, 1 = centered — **optional**       |
 | `colbreak`  | 0–1     | Show the "column break" marker (2 columns only): 0 = hidden, 1 = shown — **optional** |
+| `perpart`   | 0–1     | Every `{new_page}` part on a new sheet (2 pages per sheet only) — **optional** |
 | `kbd`       | 50–200  | Keyboard size (%) — **optional**                           |
 | `paper`     | 0–200   | Paper size                                                 |
 | `orient`    | 1–2     | Orientation (1 = portrait, 2 = landscape)                  |
@@ -2714,7 +2716,7 @@ Even with the option off, the page cut never falls between the `{beats_time:}` n
 
 **What does "Fit" do?**
 
-The **Fit** button (next to *100%*) sets the **Scale** to the largest value, **up to 100%**, at which the song fits in the pages of the sheet without being cut: 1 page, or 2 with *2 pages per sheet* (each part of the song separated by `{new_page}` may take 2 pages); with 2 columns each page has two. The calculation uses the settings **currently shown in the dialog** — pages per sheet, columns, keyboard size, *Do not split verses and choruses*, and also the paper size, orientation and margins loaded with *Load from editor* but not yet applied — and measures the song with the real pagination, so it accounts for the space lost with block-based page breaks. The `{beats_time:}` numbers stay above their chords.
+The **Fit** button (next to *100%*) sets the **Scale** to the largest value, **up to 100%**, at which the song fits in the pages of the sheet without being cut: 1 page, or 2 with *2 pages per sheet* (the parts separated by `{new_page}` are placed side by side and the total number of pages counts, unless *Every {new_page} part on a separate sheet* is on); with 2 columns each page has two. The calculation uses the settings **currently shown in the dialog** — pages per sheet, columns, keyboard size, *Do not split verses and choruses*, and also the paper size, orientation and margins loaded with *Load from editor* but not yet applied — and measures the song with the real pagination, so it accounts for the space lost with block-based page breaks. The `{beats_time:}` numbers stay above their chords.
 
 - If the song is wider than the available space (half a sheet with 2 pages per sheet, one column with 2 columns), printing already shrinks it by itself in width: if that is enough, the scale stays at **100%**.
 - The value is rounded down to a whole number.

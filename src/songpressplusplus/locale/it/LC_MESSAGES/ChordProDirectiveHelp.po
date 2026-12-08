@@ -791,3 +791,12 @@ msgstr "Chiave di fa."
 #: ChordProDirectiveHelp.py
 msgid "Piano grand staff: treble and bass joined by a brace."
 msgstr "Doppio rigo per pianoforte: chiavi di sol e di fa unite dalla graffa."
+
+msgid "1 = every {new_page} part starts on a new sheet (only with 2 pages per sheet). Optional."
+msgstr "1 = ogni parte {new_page} inizia su un nuovo foglio (solo con 2 pagine per foglio). Facoltativa."
+
+msgid "The parts are placed side by side."
+msgstr "Le parti vengono affiancate."
+
+msgid "Every part starts on a new sheet."
+msgstr "Ogni parte inizia su un nuovo foglio."

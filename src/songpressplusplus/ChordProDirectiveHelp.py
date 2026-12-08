@@ -238,6 +238,8 @@ _DIRECTIVE_OPTION_HELP = {
                      "1 = centered (only with 1 column and 1 page per sheet). Optional.",
         'colbreak':  "Shows (1) or hides (0) the \"column break\" marker between "
                      "the two columns (only with 2 columns). Optional.",
+        'perpart':   "1 = every {new_page} part starts on a new sheet (only with "
+                     "2 pages per sheet). Optional.",
         'kbd':       "Size of the chord keyboards, in %, for printing only (50-200). "
                      "Optional.",
         'paper':     "Paper size, as a numeric ID (3 = A4).",
@@ -288,6 +290,8 @@ _DIRECTIVE_VALUE_HELP = {
                      '1': "Column break marker shown."},
         'blank':    {'0': "Blank pages are kept.", '1': "Blank pages are removed."},
         'pos':      {'0': "Left, against the margin.", '1': "Centered on the page."},
+        'perpart':  {'0': "The parts are placed side by side.",
+                     '1': "Every part starts on a new sheet."},
         'orient':   {'1': "Portrait.", '2': "Landscape."},
         'paper':    {'3': "A4 paper."},
     },

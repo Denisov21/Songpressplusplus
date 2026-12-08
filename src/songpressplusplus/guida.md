@@ -2601,6 +2601,7 @@ Il dialogo **Opzioni di stampa** (pulsante nella barra dell'anteprima) è organi
 | **Colonne per pagina** | 1 colonna / 2 colonne | Distribuisce il testo su una o due colonne (8 mm tra le colonne). Con 2 colonne `{column_break}` forza il passaggio alla colonna successiva |
 | | Mostra interruzione di colonna | Mostra o nasconde la linea tratteggiata tra le due colonne con l'etichetta «interruzione di colonna», in anteprima e in stampa. Disponibile solo con **2 colonne** (con 1 colonna è disattivata e la scelta viene ricordata). Predefinito: attivo. Chiave `colbreak` nella riga `print_options` |
 | **Interruzioni di pagina** | Non spezzare strofe e ritornelli tra le pagine *(evita il taglio in basso)* | Un blocco che non entra in fondo alla pagina passa per intero alla successiva invece di essere tagliato; se il brano sfora di poco si riducono prima i margini. Vedi *Cosa fa «Non spezzare strofe e ritornelli tra le pagine»?*. Predefinito: disattivo |
+| **Interruzioni di pagina** | Ogni parte {new_page} su un foglio separato | Attivabile con *2 pagine per foglio* e un brano con `{new_page}`: ogni parte inizia su un nuovo foglio e **Adatta** la ingrandisce per quel foglio. Disattiva, le parti vengono affiancate e **Adatta** usa il minor numero di fogli. Predefinito: disattivo |
 | | Margine minimo per recuperare spazio (mm) | Limite sotto il quale i margini non scendono mai (0–20, predefinito 5). Attivo solo se la casella precedente è spuntata |
 | **Opzioni avanzate** | Rimuovi pagine vuote | Rimuove le pagine logiche quasi vuote dall'output di stampa |
 | | Soglia pagina vuota (%) | Percentuale massima di pagina occupata sotto cui la pagina viene rimossa (1–95, predefinito 5). Attivo solo con *Rimuovi pagine vuote* |
@@ -2649,6 +2650,7 @@ La riga comincia con `#`, quindi non compare né in anteprima né in stampa. Nel
 | `scale`     | 50–200  | Scala (%)                                                  |
 | `pos`       | 0–1     | Posizione del brano: 0 = sinistra, 1 = centrale — **facoltativa** |
 | `colbreak`  | 0–1     | Mostra «interruzione di colonna» (solo con 2 colonne): 0 = nascosta, 1 = mostrata — **facoltativa** |
+| `perpart`   | 0–1     | Ogni parte `{new_page}` su un nuovo foglio (solo con 2 pagine per foglio) — **facoltativa** |
 | `kbd`       | 50–200  | Dimensione tastiere (%) — **facoltativa**                  |
 | `paper`     | 0–200   | Formato carta                                              |
 | `orient`    | 1–2     | Orientamento (1 = verticale, 2 = orizzontale)              |
@@ -2742,7 +2744,7 @@ Anche con l'opzione disattivata il taglio di pagina non cade fra i numeri di `{b
 
 **Cosa fa «Adatta»?**
 
-Il pulsante **Adatta** (accanto a *100%*) imposta la **Scala** sul valore più alto, **al massimo 100%**, con cui il brano entra nelle pagine del foglio senza essere tagliato: 1 pagina, oppure 2 con *2 pagine per foglio* (ogni parte del brano separata da `{new_page}` può occupare 2 pagine); con 2 colonne ogni pagina ne ha due. Il calcolo usa le impostazioni **mostrate in quel momento nel dialogo** — pagine per foglio, colonne, dimensione tastiere, *Non spezzare strofe e ritornelli*, e anche formato carta, orientamento e margini caricati con *Carica dall'editor* ma non ancora applicati — e misura il brano con l'impaginazione vera, quindi tiene conto dello spazio perso con le interruzioni a blocchi. I numeri di `{beats_time:}` restano sopra i loro accordi.
+Il pulsante **Adatta** (accanto a *100%*) imposta la **Scala** sul valore più alto, **al massimo 100%**, con cui il brano entra nelle pagine del foglio senza essere tagliato: 1 pagina, oppure 2 con *2 pagine per foglio* (le parti separate da `{new_page}` vengono affiancate e si conta il totale delle pagine, a meno che non sia attiva *Ogni parte {new_page} su un foglio separato*); con 2 colonne ogni pagina ne ha due. Il calcolo usa le impostazioni **mostrate in quel momento nel dialogo** — pagine per foglio, colonne, dimensione tastiere, *Non spezzare strofe e ritornelli*, e anche formato carta, orientamento e margini caricati con *Carica dall'editor* ma non ancora applicati — e misura il brano con l'impaginazione vera, quindi tiene conto dello spazio perso con le interruzioni a blocchi. I numeri di `{beats_time:}` restano sopra i loro accordi.
 
 - Se il brano è più largo dello spazio disponibile (metà foglio con 2 pagine per foglio, una colonna con 2 colonne), la stampa lo riduce già da sola in larghezza: se questo basta, la scala resta al **100%**.
 - Il valore è arrotondato per difetto a un intero.

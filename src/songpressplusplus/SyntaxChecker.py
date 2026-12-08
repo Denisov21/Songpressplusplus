@@ -577,6 +577,7 @@ PRINT_OPTIONS_SPEC = {
     'scale':     (50, 200),
     'pos':       (0, 1),      # posizione orizzontale: 0 = sinistra, 1 = centrale; facoltativa
     'colbreak':  (0, 1),      # mostra «interruzione di colonna» (2 colonne); facoltativa
+    'perpart':   (0, 1),      # ogni parte {new_page} su un foglio; facoltativa
     'paper':     (0, 200),
     'orient':    (1, 2),
     'kbd':       (50, 200),   # dimensione tastiere (%), facoltativa
@@ -587,7 +588,7 @@ PRINT_OPTIONS_SPEC = {
 # 'fit': opzione facoltativa scritta dal dialogo di stampa; accettata con
 # qualunque valore (nessun controllo di intervallo).
 PRINT_OPTIONS_OPTIONAL = ('kbd', 'pos', 'colbreak', 'nomirror', 'fit',
-                          'pagenum', 'pagestart')
+                          'pagenum', 'pagestart', 'perpart')
 PRINT_OPTIONS_FREE = ('fit',)
 PRINT_OPTIONS_MARGINS_RANGE = (0, 100)
 _PRINT_HEAD_RE = re.compile(r'^\s*#\s*\{\s*print_options\b', re.IGNORECASE)

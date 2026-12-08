@@ -887,6 +887,9 @@ class SongpressPrintout(wx.Printout):
         self._kbd_scale         = kbd_scale
         self.frame_obj          = frame_obj
         self.two_pages_per_sheet = two_pages_per_sheet
+        # «Ogni parte {new_page} su un nuovo foglio» (solo con 2 pagine)
+        self._per_part = bool(two_pages_per_sheet) and bool(
+            getattr(frame_obj, '_sheet_per_part', False))
         self._font_scale        = font_scale / 100.0
         # force_full=True → ignora la selezione e stampa sempre l'intero documento
         self._force_full        = force_full
@@ -1065,9 +1068,12 @@ class SongpressPrintout(wx.Printout):
                         calcolo ne tiene conto.
         block_aware   : vecchio nome di `shrink`, usato solo se `shrink` è None
 
-        Spazio disponibile: con «2 pagine per foglio» ogni parte del brano
-        ({new_page}) può occupare 2 pagine (sinistra e destra), altrimenti 1.
-        Con 2 colonne ogni pagina ne ha due (altezza di colonna fissa).
+        Spazio disponibile: il MINIMO numero di fogli. Ogni parte del brano
+        ({new_page}) inizia in una nuova pagina; con «2 pagine per foglio» due
+        parti stanno affiancate sullo stesso foglio (una per pagina), una parte
+        sola può occuparle entrambe. Conta il totale delle pagine, non quelle
+        della singola parte. Con «ogni parte su un nuovo foglio» invece ciascuna
+        parte ha un foglio tutto suo (2 pagine). Con 2 colonne ogni pagina ne ha due (altezza di colonna fissa).
 
         Come ragiona la stampa (vedi _ensure_layout):
           • scala effettiva  E = min(scala impostata, E_larghezza): se il
@@ -1111,9 +1117,15 @@ class SongpressPrintout(wx.Printout):
         self._columns_override = columns
         self._prepare_segments()
         self._render_cache = {}
+        skip_blank = getattr(self.frame_obj, '_remove_blank_pages', False)
+        n_parts = [1]       # parti stampate (aggiornato da measure)
+
+        def capacity():
+            """Pagine logiche del minimo numero di fogli possibile."""
+            return int(math.ceil(n_parts[0] / float(n_pages))) * n_pages
 
         def measure(E):
-            """(wmax, hmax, pagine_necessarie) alla scala effettiva E."""
+            """(wmax, hmax, pagine_totali) alla scala effettiva E."""
             if progress is not None:
                 progress()      # lascia girare la rotella di «Adatta»
             self._scale_x = self._scale_y = ppi / self._SCREEN_PPI * E
@@ -1159,14 +1171,19 @@ class SongpressPrintout(wx.Printout):
                             ppp = base_ppp + red_px
                     # 2 colonne: oltre la fase 1 la stampa non cambia nulla
 
-            pages = 1
+            pages = count = 0
             for info in segs:
+                if skip_blank and info['h'] <= 2:
+                    continue
+                count += 1
                 if block_aware:
                     n = len(self._paginate_blocks(info['h'], ppp, info['ys']))
                 else:
                     n = len(self._paginate_fixed(info['h'], ppp, info['guards']))
-                pages = max(pages, n)
-            return wmax, hmax, pages
+                # un foglio per parte: conta la parte con più pagine
+                pages = max(pages, n) if self._per_part else pages + n
+            n_parts[0] = 1 if self._per_part else max(1, count)
+            return wmax, hmax, max(1, pages)
 
         try:
             # 1) Stima analitica (limite superiore): larghezza e altezza
@@ -1178,7 +1195,9 @@ class SongpressPrintout(wx.Printout):
             for _it in range(5):
                 wmax, hmax, pages = measure(E)
                 e_w = text_w_logical / wmax
-                e_h = n_pages * (usable_h_logical + red_logical) / hmax
+                # la parte più alta ha al massimo le pagine non prese dalle altre
+                e_h = ((capacity() - n_parts[0] + 1)
+                       * (usable_h_logical + red_logical) / hmax)
                 fs  = 1.0 if e_w <= e_h else e_h
                 E_new = min(min(fs, 1.0), e_w)
                 if abs(E_new - E) < 0.005:
@@ -1190,13 +1209,13 @@ class SongpressPrintout(wx.Printout):
                 """(entra?, scala effettiva, pagine) con scala impostata pct%."""
                 E_p = min(pct / 100.0, e_w)
                 _w, _h, n = measure(E_p)
-                return n <= n_pages, E_p, n
+                return n <= capacity(), E_p, n
 
             fs_hi = min(fs, 1.0)
             hi_pct = int(math.floor(fs_hi * 100.0 + 1e-6))
             if hi_pct < 50:
                 # Nemmeno la stima ottimistica arriva al minimo: non entra.
-                return (fs_hi, E, n_pages, None, e_w, e_h,
+                return (fs_hi, E, capacity(), None, e_w, e_h,
                         usable_h_logical, hmax)
 
             # 2) Verifica con l'impaginazione vera. Se la stima non entra
@@ -1207,7 +1226,7 @@ class SongpressPrintout(wx.Printout):
             if not ok:
                 ok50, E50, used50 = fits(50)
                 if not ok50:
-                    return (0.5, E50, n_pages, None, e_w, e_h,
+                    return (0.5, E50, capacity(), None, e_w, e_h,
                             usable_h_logical, hmax)
                 lo, hi = 50, hi_pct - 1
                 best, E_best, used = 50, E50, used50
@@ -1218,7 +1237,7 @@ class SongpressPrintout(wx.Printout):
                         lo, best, E_best, used = mid, mid, E_m, used_m
                     else:
                         hi = mid - 1
-            return (best / 100.0, E_best, n_pages, used, e_w, e_h,
+            return (best / 100.0, E_best, capacity(), used, e_w, e_h,
                     usable_h_logical, hmax)
         finally:
             self._render_cache = {}
@@ -1585,12 +1604,14 @@ class SongpressPrintout(wx.Printout):
         ps = 2 if self.two_pages_per_sheet else 1
 
         def sheets(p):
-            return sum(-(-len(self._paginate_blocks(h, p, ys)) // ps)
-                       for h, ys in segs)
+            n = [len(self._paginate_blocks(h, p, ys)) for h, ys in segs]
+            if self._per_part or ps == 1:
+                return sum(-(-k // ps) for k in n)
+            return -(-sum(n) // ps)          # le parti si affiancano
 
         n0 = sheets(ppp)
-        if n0 <= len(segs):
-            return 0.0                       # già un foglio per segmento
+        if n0 <= (len(segs) if self._per_part else -(-len(segs) // ps)):
+            return 0.0                       # già il minimo dei fogli
         for d in range(1, int(red_px) + 1):
             if sheets(ppp + d) < n0:
                 return min(float(d) + 1.0, float(red_px))   # +1 px: arrotondamenti
@@ -1889,6 +1910,10 @@ class SongpressPrintout(wx.Printout):
                 pages = self._paginate_blocks(sh, px_per_page, info['ys'])
             else:
                 pages = self._paginate_fixed(sh, px_per_page, info['guards'])
+            # nuovo foglio: la metà destra rimasta libera resta bianca
+            if self._per_part and len(self._page_offsets) % 2:
+                self._page_offsets.append((None, 0.0))
+                self._page_clip_px.append(None)
             for start_y, page_h in pages:
                 self._page_offsets.append((seg_idx, start_y))
                 self._page_clip_px.append(page_h)
@@ -1923,14 +1948,17 @@ class SongpressPrintout(wx.Printout):
             if remaining < px_per_page * threshold:
                 self._page_offsets.pop()
                 self._page_clip_px.pop()
+                if self._page_offsets[-1][0] is None:
+                    self._page_offsets.pop()
+                    self._page_clip_px.pop()
 
         self._render_cache = {}      # solo numeri, ma non serve più
 
     def pages_at_scale(self, pct, paper_mm, margins_mm, columns, shrink,
                        min_margin_mm, ppis=(600, 1200)):
         """Pagine che l'impaginazione VERA (_compute_layout) usa, al caso
-        peggiore tra i `ppi` dati, con scala `pct`%. Conta, per ogni parte
-        ({new_page}), le pagine logiche e restituisce il massimo: è lo stesso
+        peggiore tra i `ppi` dati, con scala `pct`%. Restituisce il totale delle
+        pagine logiche di tutte le parti ({new_page}): è lo stesso
         criterio di compute_fit_scale, ma sull'algoritmo di stampa vero (scala
         sulla larghezza, margini ridotti, interruzioni a blocchi, tastiere).
         Serve a «Adatta» per non fermarsi a una scala che in stampa sfora."""
@@ -1945,10 +1973,12 @@ class SongpressPrintout(wx.Printout):
             self._compute_layout(ppi, ppi, pw, ph, margins_mm=margins_mm,
                                  columns=columns, shrink=shrink,
                                  min_margin_mm=min_margin_mm)
-            counts = {}
-            for seg_idx, _y in self._page_offsets:
-                counts[seg_idx] = counts.get(seg_idx, 0) + 1
-            worst = max(worst, max(counts.values()) if counts else 1)
+            if self._per_part:
+                parts = [i for i, _y in self._page_offsets if i is not None]
+                n = max([parts.count(i) for i in set(parts)] or [1])
+            else:
+                n = len(self._page_offsets)
+            worst = max(worst, n)
         self._page_offsets = None
         self._render_cache = {}
         return worst
@@ -2010,7 +2040,10 @@ class SongpressPrintout(wx.Printout):
             sy = ppi_y / float(self._SCREEN_PPI)
             ml, mt, mr, mb = self._margin_du
             ph = self._page_h_du
-            text = str(self._page_start + logical_idx)
+            # le mezze pagine lasciate bianche non vengono numerate
+            blank = sum(1 for seg, _y in self._page_offsets[:logical_idx]
+                        if seg is None)
+            text = str(self._page_start + logical_idx - blank)
 
             dc.SetUserScale(sx * kx, sy * ky)
             dc.SetDeviceOrigin(0, 0)
@@ -2079,7 +2112,8 @@ class SongpressPrintout(wx.Printout):
 
     @_with_kbd_scale
     def _render_logical_page(self, dc, logical_page_idx, origin_x, origin_y):
-        if logical_page_idx >= len(self._page_offsets):
+        if (logical_page_idx >= len(self._page_offsets)
+                or self._page_offsets[logical_page_idx][0] is None):
             return
 
         seg_idx, y_offset_px = self._page_offsets[logical_page_idx]
@@ -2345,7 +2379,7 @@ class SongpressPrintout(wx.Printout):
             left_idx  = (page - 1) * 2
             right_idx = left_idx + 1
             n_logical = len(self._page_offsets)
-            if right_idx >= n_logical:
+            if right_idx >= n_logical or self._page_offsets[right_idx][0] is None:
                 # Numero dispari di pagine (o brano di una sola pagina): nel
                 # foglio finale la metà destra resta bianca. Il testo non viene
                 # più ripetuto a destra.
@@ -2657,6 +2691,17 @@ class PrintOptionsDialog:
         box_resize.Add(_spin_row(self.lbl_min_margin, self.spin_min_margin, INDENT),
                        0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD)
 
+        self.cb_per_part = wx.CheckBox(
+            dlg, label=_("Every {new_page} part on a separate sheet"))
+        self.cb_per_part.SetValue(bool(getattr(owner, '_sheet_per_part', False)))
+        self.cb_per_part.SetToolTip(_(
+            "Off: Fit uses as few sheets as possible, placing the parts side by "
+            "side. On: every part separated by {new_page} starts on a new sheet "
+            "and can be larger. Only with 2 pages per sheet and a song that "
+            "contains {new_page}."))
+        box_resize.Add(self.cb_per_part, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD)
+        self._update_per_part_enabled()
+
         self.lbl_min_margin.Enable(owner._shrink_to_fit)
         self.spin_min_margin.Enable(owner._shrink_to_fit)
 
@@ -2958,8 +3003,18 @@ class PrintOptionsDialog:
             self.ch_position.SetSelection(getattr(self, '_pos_saved', 0))
         self.lbl_position.Enable(ok)
         self.ch_position.Enable(ok)
+        self._update_per_part_enabled()
         # «Mostra interruzione di colonna» vale solo con 2 colonne.
         self.cb_colbreak.Enable(self.rb_col2.GetValue())
+
+    def _update_per_part_enabled(self):
+        """La casella ha effetto solo con 2 pagine per foglio e {new_page}."""
+        if getattr(self, 'cb_per_part', None) is None:
+            return              # il dialogo è ancora in costruzione
+        stc = getattr(self.owner, 'text', None)
+        parts = (SongpressPrintout._split_on_new_page(stc.GetText())
+                 if stc is not None else [])
+        self.cb_per_part.Enable(self.rb_page2.GetValue() and len(parts) > 1)
 
     def _on_col1(self, evt):
         self.rb_col1.SetValue(True)
@@ -3098,6 +3153,7 @@ class PrintOptionsDialog:
                     kbd_scale=None if kbd == pref else kbd,
                     page_pos=self.ch_pagenum.GetSelection())
                 printout._progress = self._fit_tick
+                printout._per_part = bool(two and self.cb_per_part.GetValue())
                 (fs, eff, n_avail, n_used, e_w, e_h,
                  h_ok, h_max) = printout.compute_fit_scale(
                     cols, (w_mm, h_mm), (mt, mb, ml, mr), shrink=shrink,
@@ -3277,6 +3333,9 @@ class PrintOptionsDialog:
             _i = [k for k, _v in settings].index('paper')
             settings.insert(_i, ('pagenum', self.ch_pagenum.GetSelection()))
             settings.insert(_i + 1, ('pagestart', self.spin_pagenum_start.GetValue()))
+        if self.cb_per_part.GetValue():
+            _i = [k for k, _v in settings].index('paper')
+            settings.insert(_i, ('perpart', 1))
         return settings
 
     def _first_line(self, stc):
@@ -3379,6 +3438,8 @@ class PrintOptionsDialog:
         v = _int('colbreak', 0, 1)
         if v is not None:
             self.cb_colbreak.SetValue(bool(v))
+        # 'perpart' è facoltativa: se manca la casella è disattivata
+        self.cb_per_part.SetValue(_int('perpart', 0, 1) == 1)
         # 'kbd' è facoltativa: se manca (o non è valida) si torna al valore
         # delle preferenze, per non portarsi dietro quello di un altro brano.
         v = _int('kbd', 50, 200)
@@ -3448,6 +3509,7 @@ class PrintOptionsDialog:
         o._show_column_break    = self.cb_colbreak.GetValue()
         o._shrink_to_fit        = self.cb_shrink.GetValue()
         o._min_margin_shrink    = self.spin_min_margin.GetValue()
+        o._sheet_per_part       = self.cb_per_part.GetValue()
         o._remove_blank_pages   = self.cb_remove_blank.GetValue()
         o._blank_page_threshold = self.spin_blank_threshold.GetValue()
         o._print_font_scale     = self.spin_font_scale.GetValue()
@@ -3517,6 +3579,7 @@ class PrintManager:
         self._shrink_to_fit        = False
         self._min_margin_shrink    = 5
         self._print_font_scale     = 100
+        self._sheet_per_part       = False  # ogni parte {new_page} su un foglio
         self._print_h_center       = False  # Posizione: False = sinistra, True = centrale
         self._print_page_pos       = 0      # numero di pagina: 0 nessuno, 1 sx, 2 centro, 3 dx
         self._print_page_start     = 1      # primo numero di pagina
@@ -3561,6 +3624,7 @@ class PrintManager:
             self.config.Write('print_options_pinned', '1' if self._print_options_pinned else '0')
             self.config.Write('print_debug',          '1' if self._print_debug else '0')
             self.config.Write('print_h_center',       '1' if self._print_h_center else '0')
+            self.config.Write('sheet_per_part',       '1' if self._sheet_per_part else '0')
             self.config.Write('print_page_pos',       str(self._print_page_pos))
             self.config.Write('print_page_start',     str(self._print_page_start))
             # Scala volutamente NON salvata (reset a 100 ad ogni riapertura).
@@ -3631,6 +3695,7 @@ class PrintManager:
             self._blank_page_threshold = _ri('blank_page_threshold', self._blank_page_threshold, 1, 95)
             self._print_options_pinned = _rb('print_options_pinned', self._print_options_pinned)
             self._print_h_center       = _rb('print_h_center',       self._print_h_center)
+            self._sheet_per_part       = _rb('sheet_per_part',       self._sheet_per_part)
             self._print_page_pos       = _ri('print_page_pos',       self._print_page_pos, 0, 3)
             self._print_page_start     = _ri('print_page_start',     self._print_page_start, 1, 9999)
             global PRINT_DEBUG
