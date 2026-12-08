@@ -1745,6 +1745,7 @@ Il pannello **Opzioni ortografia…** raccoglie tutte le impostazioni:
 | **Sottolinea le parole errate all'avvio** | Accende automaticamente l'ondina live all'apertura del programma |
 | **Unisci le parole spezzate dagli accordi inline** | Ricompone parole come `sal[LA-]varmi` (vedi sopra) |
 | **Colore sottolineatura** | Colore dell'ondina (default rosso) |
+| **Parole da scrivere maiuscole** | Parole (es. `Dio`, `Signore`, `Gesù`) segnalate come errore se scritte in minuscolo, solo con lingua italiana; l'elenco è modificabile e, se vuoto, il controllo è disattivato |
 
 Le impostazioni vengono salvate e mantenute tra una sessione e l'altra.
 

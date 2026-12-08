@@ -38,6 +38,7 @@
 ###############################################################
 
 import os
+import re
 import sys
 import platform
 
@@ -418,14 +419,20 @@ class SpellSettings(object):
 
     PATH = '/SpellCheck'
     DEFAULT_COLOUR = '#DC1E1E'   # rosso (220, 30, 30), come l'ondina classica
+    # Parole che il dizionario italiano accetta anche minuscole ma che nei
+    # canti vanno scritte maiuscole (elenco modificabile nelle opzioni)
+    DEFAULT_CAPITALS = (u'Dio, Signore, Ges\u00f9, Cristo, Maria, Messia, '
+                        u'Emmanuele, Israele, Trinit\u00e0')
 
     def __init__(self, language='it_IT', live_at_startup=False, enabled=True,
-                 merge_chords=True, colour=None):
+                 merge_chords=True, colour=None, capitals=None):
         self.language = language
         self.live_at_startup = live_at_startup
         self.enabled = enabled          # controllo ortografico attivo del tutto
         self.merge_chords = merge_chords  # ricomponi parole spezzate da accordi
         self.colour = colour or self.DEFAULT_COLOUR  # colore ondina "#RRGGBB"
+        # '' = nessuna parola obbligatoriamente maiuscola
+        self.capitals = self.DEFAULT_CAPITALS if capitals is None else capitals
 
     @classmethod
     def load(cls, default_language='it_IT'):
@@ -439,6 +446,7 @@ class SpellSettings(object):
             s.merge_chords = cfg.ReadBool('mergeChords', True)
             s.colour = cfg.Read('underlineColour', cls.DEFAULT_COLOUR) \
                 or cls.DEFAULT_COLOUR
+            s.capitals = cfg.Read('capitalizedWords', cls.DEFAULT_CAPITALS)
             cfg.SetPath('/')
         except Exception:
             pass
@@ -453,6 +461,7 @@ class SpellSettings(object):
             cfg.WriteBool('enabled', bool(self.enabled))
             cfg.WriteBool('mergeChords', bool(self.merge_chords))
             cfg.Write('underlineColour', self.colour or self.DEFAULT_COLOUR)
+            cfg.Write('capitalizedWords', self.capitals)
             cfg.SetPath('/')
             cfg.Flush()
         except Exception:
@@ -605,6 +614,20 @@ def iter_words(text, merge_chords=True):
         yield r
 
 
+def _keep_chords(original, repl):
+    """Se repl differisce da original solo per le maiuscole, le applica
+    lettera per lettera lasciando accordi e '-'/'_' dove sono."""
+    parts = re.split(r'(\[[^\]]*\]|[-_])', original)
+    if u''.join(parts[::2]).lower() != repl.lower():
+        return repl
+    pos = 0
+    for i in range(0, len(parts), 2):
+        n = len(parts[i])
+        parts[i] = repl[pos:pos + n]
+        pos += n
+    return u''.join(parts)
+
+
 # ---------------------------------------------------------------------------
 # Core: wrapper sul dizionario Enchant + dizionario personale (PWL)
 # ---------------------------------------------------------------------------
@@ -626,6 +649,33 @@ class SpellChecker(object):
                 pass
 
         self._dict = self._make_dict(lang, self.pwl)
+        self._accepted = set()    # minuscole ignorate o aggiunte dall'utente
+        self.set_capitals(SpellSettings.load().capitals)
+
+    def set_capitals(self, words):
+        """Elenco (separato da virgole o spazi) delle parole da maiuscolare."""
+        self._capitals = dict(
+            (w.lower(), w) for w in re.split(r'[,;\s]+', words or u'')
+            if w and w != w.lower())
+
+    def capitalized(self, word):
+        """La forma corretta se word e' scritta minuscola ma va maiuscola,
+        altrimenti None. Riconosce anche l'elisione (d'israele)."""
+        if not self.lang.lower().startswith('it') or word in self._accepted:
+            return None
+        cut = max(word.rfind(u"'"), word.rfind(u'\u2019')) + 1
+        part = word[cut:]
+        fixed = self._capitals.get(part)    # solo se tutta minuscola
+        if fixed is None or part in self._personal_words():
+            return None
+        return word[:cut] + fixed
+
+    def _personal_words(self):
+        try:
+            with open(self.pwl, encoding='utf-8') as f:
+                return set(f.read().split())
+        except (OSError, UnicodeError):
+            return set()
 
     @staticmethod
     def _make_dict(lang, pwl):
@@ -654,6 +704,9 @@ class SpellChecker(object):
         return self._dict.check(word)
 
     def suggest(self, word):
+        fixed = self.capitalized(word)
+        if fixed:
+            return [fixed]
         try:
             return self._dict.suggest(word)
         except Exception:
@@ -666,6 +719,7 @@ class SpellChecker(object):
     def ignore_session(self, word):
         """Ignora la parola solo per la sessione corrente (non salva su file)."""
         self._dict.add_to_session(word)
+        self._accepted.add(word)
 
     def errors_in(self, text):
         """Genera (word, start, end) per ogni parola NON riconosciuta."""
@@ -673,7 +727,7 @@ class SpellChecker(object):
             # ignora token con cifre (es. residui) o tutto maiuscolo (sigle)
             if any(c.isdigit() for c in word):
                 continue
-            if not self.check(word):
+            if self.capitalized(word) or not self.check(word):
                 yield word, start, end
 
 
@@ -984,6 +1038,7 @@ class SpellCheckDialog(wx.Dialog):
     def _apply_replacement(self, s, e, repl):
         b_s = self._char_to_byte(s)
         b_e = self._char_to_byte(e)
+        repl = _keep_chords(self.stc.GetText()[s:e], repl)
         self.stc.SetTargetStart(b_s)
         self.stc.SetTargetEnd(b_e)
         self.stc.ReplaceTarget(repl)
@@ -1111,6 +1166,14 @@ class SpellPrefsDialog(wx.Dialog):
         col_row.Add(self.cpColour, 0, wx.ALIGN_CENTER_VERTICAL)
         box.Add(col_row, 0, wx.ALL, 6)
 
+        # parole che vanno scritte con l'iniziale maiuscola
+        box.Add(wx.StaticText(self, label=_tr(
+            "Words that must be capitalized (Italian), comma separated:")),
+            0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+        self.txtCapitals = wx.TextCtrl(
+            self, value=settings.capitals, size=(-1, 60), style=wx.TE_MULTILINE)
+        box.Add(self.txtCapitals, 0, wx.EXPAND | wx.ALL, 6)
+
         # icone accanto ai pulsanti del dialogo di controllo (Ignora /
         # Aggiungi / Cambia ...). Legata a Preferences.showSpellButtonIcons:
         # e' la stessa opzione della scheda Preferenze -> Controllo ortografico.
@@ -1183,6 +1246,7 @@ class SpellPrefsDialog(wx.Dialog):
         self.settings.live_at_startup = self.cbLive.GetValue()
         self.settings.merge_chords = self.cbMerge.GetValue()
         self.settings.colour = colour_to_str(self.cpColour.GetColour())
+        self.settings.capitals = u' '.join(self.txtCapitals.GetValue().split())
         self.settings.save()
         # icone pulsanti -> preferenza globale (sincronizzata con Preferenze)
         if self.pref is not None:
@@ -1534,6 +1598,7 @@ class SpellManager(object):
             if self.checker:
                 self.set_language(self.settings.language)
                 self.checker.merge_chords = self.settings.merge_chords
+                self.checker.set_capitals(self.settings.capitals)
                 if self.highlighter:
                     self.highlighter.set_colour(
                         colour_from_str(self.settings.colour))

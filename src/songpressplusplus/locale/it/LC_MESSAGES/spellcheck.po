@@ -153,3 +153,6 @@ msgstr "Controllo ortografico completato. Nessun errore trovato."
 
 msgid "Show icons next to buttons"
 msgstr "Mostra icone accanto ai pulsanti"
+
+msgid "Words that must be capitalized (Italian), comma separated:"
+msgstr "Parole da scrivere maiuscole (italiano), separate da virgola:"

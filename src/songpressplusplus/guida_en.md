@@ -1717,6 +1717,7 @@ The **Spell check options…** panel gathers all settings:
 | **Underline misspelled words at startup** | Turns the live squiggle on automatically when the program opens |
 | **Merge words split by inline chords** | Reassembles words such as `sal[LA-]varmi` (see above) |
 | **Underline colour** | Squiggle colour (red by default) |
+| **Words that must be capitalized** | Words (e.g. `Dio`, `Signore`, `Gesù`) flagged when written in lowercase, Italian language only; the list is editable and an empty list turns the check off |
 
 Settings are saved and persist between sessions.
 
