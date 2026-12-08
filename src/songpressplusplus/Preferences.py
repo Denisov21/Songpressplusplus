@@ -1202,6 +1202,8 @@ class Preferences(object):
         self.tb_insertTempoLabel    = _rb('tb_insertTempoLabel')
         self.tb_insertTime          = _rb('tb_insertTime')
         self.tb_insertKey           = _rb('tb_insertKey')
+        self.tb_insertKeySig        = _rb('tb_insertKeySig')
+        self.tb_insertMeta          = _rb('tb_insertMeta')
         self.tb_insertDuration      = _rb('tb_insertDuration')
         self.tb_insertVoicing       = _rb('tb_insertVoicing')
         self.tb_insertTaste         = _rb('tb_insertTaste')
@@ -1241,6 +1243,7 @@ class Preferences(object):
         _w('tb_insertBridge');      _w('tb_insertGrid')
         _w('tb_insertTempo');       _w('tb_insertTempoLabel')
         _w('tb_insertTime');        _w('tb_insertKey')
+        _w('tb_insertKeySig');      _w('tb_insertMeta')
         _w('tb_insertDuration');    _w('tb_insertVoicing')
         _w('tb_insertTaste');       _w('tb_insertFingering')
         _w('tb_insertDefine')
@@ -1330,7 +1333,7 @@ class Preferences(object):
                 continue  # riga di commento: la direttiva non è attiva
             m = rx.search(stripped)
             if m:
-                title = re.sub(r'\[[^\]]*\]', '', m.group(1))  # via gli accordi
+                title = re.sub(r'(?<!\[)\[(?!\[)[^\]]*\]', '', m.group(1))  # via gli accordi
                 title = title.strip()
                 if title:
                     return title

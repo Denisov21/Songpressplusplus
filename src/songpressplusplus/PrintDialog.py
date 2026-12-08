@@ -2266,6 +2266,7 @@ class SongpressPrintout(wx.Printout):
         r.sd.showColumnBreakLines = bool(getattr(self.frame_obj, '_show_column_break', True))
 
         r.sd.smp_via_bitmap = True
+        r.sd.vector_music = not _is_preview   # armatura vettoriale su carta
         # Su carta/PDF (IsPreview False) usa la bitmap a risoluzione device →
         # nitida. In anteprima di stampa (IsPreview True) usa il blit a coordinate
         # logiche, altrimenti la trasformazione di anteprima nasconde il glifo.
@@ -2297,6 +2298,7 @@ class SongpressPrintout(wx.Printout):
             else:
                 raise
         finally:
+            r.sd.vector_music = False
             if _had_beats_ovr:
                 _sd._DrawBeatsApex = _orig_beats
             else:

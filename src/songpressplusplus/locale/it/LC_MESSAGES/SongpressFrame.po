@@ -1062,19 +1062,21 @@ msgstr ""
 #: SongpressFrame.py OnNormalizeSpaces checkbox underscore tooltip
 msgid ""
 "Deletes every '_' character from the text (the underscore used to join the "
-"parts of a word)."
+"parts of a word). Directives such as {beats_time:} are not changed."
 msgstr ""
 "Elimina tutti i caratteri '_' dal testo (il trattino basso usato per unire "
-"le parti di una parola)."
+"le parti di una parola). Le direttive come {beats_time:} non vengono "
+"modificate."
 
 #: SongpressFrame.py OnNormalizeSpaces checkbox dash tooltip
 msgid ""
 "Deletes every '-' character from the text, such as syllable hyphens. "
-"Warning: it also removes the '-' in minor chords (e.g. MI-)."
+"Directives and tab blocks are not changed. Warning: it also removes the '-' "
+"in minor chords (e.g. MI-)."
 msgstr ""
 "Elimina tutti i caratteri '-' dal testo, ad esempio i trattini di "
-"sillabazione. Attenzione: rimuove anche il '-' degli accordi minori (es. "
-"MI-)."
+"sillabazione. Direttive e blocchi tab non vengono modificati. Attenzione: "
+"rimuove anche il '-' degli accordi minori (es. MI-)."
 
 #: SongpressFrame.py OnNormalizeSpaces checkbox leading tooltip
 msgid "Removes the spaces and tabs at the beginning of every line."
@@ -1087,10 +1089,12 @@ msgstr "Unisci le parole spezzate con '_' (solo se necessario)"
 #: SongpressFrame.py OnNormalizeSpaces checkbox join split words tooltip
 msgid ""
 "Where a wide chord pushes apart the syllables of a word (e.g. d[LA-]i), "
-"insert '_' before the next chord so the parts stay visually joined."
+"insert before the next chord as many '_' as needed so the parts stay "
+"visually joined."
 msgstr ""
 "Dove un accordo largo allontana le sillabe di una parola (es. d[LA-]i), "
-"inserisce '_' davanti all'accordo successivo così le parti restano unite."
+"inserisce davanti all'accordo successivo tutti i '_' che servono così le "
+"parti restano unite."
 
 #: SongpressFrame.py OnInsertBeatsTime multicursor notice
 msgid "Multi-cursor active: %d positions."
@@ -2297,3 +2301,52 @@ msgstr "Croma"
 #: SongpressFrame.py — OnInsertTempo note tooltip
 msgid "Dotted eighth note"
 msgstr "Croma puntata"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Key signature"
+msgstr "Armatura di chiave"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Accidentals"
+msgstr "Alterazioni"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Sharps ♯"
+msgstr "Diesis ♯"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Flats ♭"
+msgstr "Bemolli ♭"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Number (0-7):"
+msgstr "Numero (0-7):"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Size (%):"
+msgstr "Dimensione (%):"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Clef"
+msgstr "Chiave"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Treble (G)"
+msgstr "Violino (sol)"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Bass (F)"
+msgstr "Basso (fa)"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Piano (both)"
+msgstr "Pianoforte (doppio)"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Alignment"
+msgstr "Allineamento"
+
+#: SongpressFrame.py OnInsertKeySig
+#, python-format
+msgid "Key: %s or %s"
+msgstr "Tonalità: %s oppure %s"

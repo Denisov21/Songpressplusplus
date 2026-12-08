@@ -588,6 +588,12 @@
           <bitmap>../img/key.png</bitmap>
           <help>Inserisci la direttiva ChordPro per impostare la tonalità (es. Am, Do, Sol)</help>
         </object>
+        <object class="wxMenuItem" name="insertKeySig">
+          <label>_Armatura di chiave {keysig:}...</label>
+          <accel></accel>
+          <bitmap>../img/KeySignature.png</bitmap>
+          <help>Disegna l'armatura di chiave (diesis o bemolli) in chiave di sol, di fa o su doppio rigo</help>
+        </object>
         <object class="wxMenuItem" name="insertMeta">
           <label>_Metadato {meta:}...</label>
           <accel></accel>

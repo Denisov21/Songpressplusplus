@@ -115,7 +115,7 @@ _QUAL = (r"(?:-|min(?![a-z])|maj(?![a-z])|dim(?![a-z])|aug(?![a-z])"
 # Estensioni e sospensioni
 _EXT = r"(?:sus(?![a-z])|add(?![a-z]))?\d*"
 
-BRACKETED_RE = re.compile(r"\[[^\]]*\]")
+BRACKETED_RE = re.compile(r"\[\[[^\[\]]*\]\]|\[[^\]]*\]")
 DIRECTIVE_RE = re.compile(r"^\s*\{.*\}\s*$")
 
 

@@ -26,6 +26,8 @@ class SongTokenizer(Tokenizer):
     normalToken = TokenType('([^[{]+)', 'normalToken')
     commandToken = TokenType('([^}:]+)', 'commandToken')
     attrToken = TokenType('([^}]+)', 'attrToken')
+    # [[testo]]: testo tra parentesi quadre, non e' un accordo
+    literalToken = TokenType(r'(\[\[[^\[\]]*\]\])', 'literalToken')
     chordToken = TokenType(r'(\[[^]]*)', 'chordToken')
     closeChordToken = TokenType(r'(\])', 'closeChordToken')
     colonToken = TokenType('(:)', 'colonToken')
@@ -39,6 +41,7 @@ class SongTokenizer(Tokenizer):
     transition = {
         normal: (
             (openCurlyToken, command),
+            (literalToken, normal),
             (chordToken, normal),
             (closeChordToken, normal),
             (commentToken, normal),

@@ -61,6 +61,8 @@ A ChordPro file is a text file where **chords** are inserted directly in the son
 | `{tempo_label:Text}` |             | 🔧  | ⌨️   | Textual tempo marking (e.g. `{tempo_label:Andante}`, `{tempo_label:Allegro moderato}`); displayed as text alongside other tempo directives |
 | `{time:N/M}`        |              | ✅  | ⌨️   | Time signature (e.g. `{time:4/4}`, `{time:3/4}`); rendered with a graphical time symbol. Inside a verse, chorus or grid it applies only to that block (shown beside the block, under its label) and does not split the block |
 | `{beats_time: Ch=N …}` |           | 🔧  | ⌨️   | Beat duration of chords (e.g. `{beats_time: C=2 G=1}`); displays a number, dots, or both above chords (configurable in preferences) |
+| `[[text]]` |            | 🔧  | ⌨️   | Not a chord: the page shows the text in square brackets, `[text]` |
+| `{keysig: N# \| Nb}` |            | 🔧  | ⌨️   | Key signature: staff with treble clef (bass clef with `clef=F`, piano grand staff with `clef=both`) and 0 to 7 sharps or flats (e.g. `{keysig: 3#}`, `{keysig: 2b}`); `left`/`center`/`right` and `size=` (30-300 %) options |
 | `{voicing: Notes …}` |           | 🔧  | ⌨️   | Chord notes (inversion) written above the chords of the next line (e.g. `{voicing: C-E-G E-G-C}`); `colour=` and `size=` options |
 | `{duration:mm:ss}`  |              | ✅  | 🖊    | Total song duration (e.g. `{duration:12:45}`); not shown in preview or print, but displayed in **Song Statistics** as the actual «Duration» instead of the automatic estimate. Commenting out the line with `#` restores automatic duration calculation. |
 | `{sorttitle:Text}`  |              | ✅  | 🖊    | Alternative title used for alphabetical sorting (metadata only, not displayed)           |

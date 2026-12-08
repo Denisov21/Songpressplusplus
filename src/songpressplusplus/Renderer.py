@@ -21,6 +21,7 @@ from .ChordArrow import split_arrow, arrow_glyph
 from .Transpose import translateChord, autodetectNotation
 from .EditDistance import minEditDist
 from . import Voicing as _Voicing
+from . import KeySignature as _KeySignature
 
 _ = wx.GetTranslation
 
@@ -352,6 +353,8 @@ class Renderer(object):
         if not stripped:
             return []
 
+        _LITERAL = _re.compile(r'\[(\[[^\[\]]*\])\]')   # [[x]] -> [x]
+
         def _clean_cell(s):
             """Normalizza spazi interni."""
             return ' '.join(s.split())
@@ -360,7 +363,8 @@ class Renderer(object):
         if '|' in stripped:
             def replace_chord(m):
                 return m.group(1)
-            plain = _re.sub(r'\[([^\]]+)\]', replace_chord, stripped)
+            plain = _re.sub(r'(?<!\[)\[(?!\[)([^\]]+)\]', replace_chord, stripped)
+            plain = _LITERAL.sub(r'\1', plain)
             parts = plain.split('|')
             # Rimuovi bordi vuoti (prima del primo | e dopo l'ultimo |)
             inner = parts[1:-1] if len(parts) >= 2 else parts
@@ -375,7 +379,9 @@ class Renderer(object):
             return [_clean_cell(p) for p in inner]
 
         # ── Solo chord token separati da spazio: ogni accordo = cella ──
-        chords = _re.findall(r'\[([^\]]+)\]', l)
+        # accordi e [[testo]], nell'ordine in cui compaiono
+        chords = [m.group(1) or m.group(2) for m in _re.finditer(
+            r'\[(\[[^\[\]]*\])\]|(?<!\[)\[(?!\[)([^\]]+)\]', l)]
         if chords:
             return chords
 
@@ -861,6 +867,9 @@ class Renderer(object):
                 empty = False
                 if t == SongTokenizer.normalToken:
                     self.AddText(tok.content)
+                elif t == SongTokenizer.literalToken:
+                    # [[testo]] -> testo normale "[testo]"
+                    self.AddText(tok.content[1:-1])
                 elif t == SongTokenizer.chordToken:
                     self.AddText(tok.content[1:], SongText.chord)
                 elif t == SongTokenizer.commandToken:
@@ -1397,6 +1406,26 @@ class Renderer(object):
                                 box.src_line = self.lineCount
                                 box.src_text = l.strip()
                                 self.song.AddBox(box)
+                    elif cmd in _KeySignature.DIRECTIVES:
+                        # Armatura di chiave: {keysig: 3#} / {keysig: 2b}.
+                        # E' un'immagine SVG incorporata, come {image: data:...}.
+                        a = self.GetAttribute()
+                        info, _errors = _KeySignature.parse(a)
+                        if info is not None:
+                            box = SongImageBox(
+                                _KeySignature.data_uri(
+                                    info['count'], info['kind'], info['size'],
+                                    info['clef']),
+                                align=info['align'])
+                            box.keysig = True   # disegnabile in vettoriale
+                            self.EndBlock()
+                            box.src_line = self.lineCount
+                            box.src_text = l.strip()
+                            box.pageBreakBefore = self._next_page_break
+                            box.columnBreakBefore = self._next_column_break
+                            self._next_page_break = False
+                            self._next_column_break = False
+                            self.song.AddBox(box)
                     elif cmd == 'voicing':
                         # Direttiva custom: {voicing: DO-MI-SOL MI-SOL-DO - ...}
                         # Note (rivolto) da scrivere sopra ciascun accordo della

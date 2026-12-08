@@ -180,6 +180,7 @@ class Editor(StyledTextCtrl):
             SongTokenizer.normalToken: self.STC_STYLE_NORMAL,
             SongTokenizer.commandToken: self.STC_STYLE_COMMAND,
             SongTokenizer.attrToken: self.STC_STYLE_ATTR,
+            SongTokenizer.literalToken: self.STC_STYLE_NORMAL,
             SongTokenizer.chordToken: self.STC_STYLE_CHORD,
             SongTokenizer.closeChordToken: self.STC_STYLE_CHORD,
             SongTokenizer.colonToken: self.STC_STYLE_COMMAND,
@@ -468,7 +469,7 @@ class Editor(StyledTextCtrl):
                 duration_pending = False
                 # Trova tutti gli accordi [X] nella riga e il testo tra essi
                 # Disegna i puntini sul testo normale tra ] e il prossimo [
-                tokens = list(_re.finditer(r'\[([^\]]+)\]', line))
+                tokens = list(_re.finditer(r'(?<!\[)\[(?!\[)([^\]]+)\]', line))
                 for i, m in enumerate(tokens):
                     chord_end_byte = byte_offset + len(line[:m.end()].encode('utf-8'))
                     if i + 1 < len(tokens):
@@ -678,6 +679,8 @@ class Editor(StyledTextCtrl):
                 start = self.PositionAfter(start)
             else:
                 start = 0
+        if char == '[' and self._IsLiteralBracket(start):
+            return None
         if char == '[':
             end = self.PositionBefore(pos)
             l = self.GetLength()
@@ -688,6 +691,15 @@ class Editor(StyledTextCtrl):
                 return (start, end, self.GetTextRange(self.PositionAfter(start), self.PositionBefore(end)))
         return None
 
+    def _IsLiteralBracket(self, pos):
+        """True se la '[' in posizione pos fa parte di [[testo]]."""
+        if self.GetTextRange(pos, self.PositionAfter(pos)) != '[':
+            return False
+        after = self.PositionAfter(pos)
+        if self.GetTextRange(after, self.PositionAfter(after)) == '[':
+            return True
+        return pos > 0 and self.GetTextRange(self.PositionBefore(pos), pos) == '['
+
     def SelectNextChord(self):
         dummy, pos = self.GetSelection()
         n = self.GetLength()
@@ -696,6 +708,9 @@ class Editor(StyledTextCtrl):
             while pos < n and c != '[':
                 c = self.GetTextRange(pos, self.PositionAfter(pos))
                 pos = self.PositionAfter(pos)
+            if c == '[' and self._IsLiteralBracket(self.PositionBefore(pos)):
+                c = ''            # [[testo]]: non e' un accordo
+                continue
             if c == '[':
                 start = pos
                 while pos < n and c != ']' and c != '\n':
@@ -730,6 +745,9 @@ class Editor(StyledTextCtrl):
                     pos = 0
                 else:
                     pos = self.PositionAfter(pos)
+                if c == '[' and self._IsLiteralBracket(pos):
+                    c = ''        # [[testo]]: non e' un accordo
+                    continue
                 if c == '[':
                     self.SetSelection(pos, self.PositionAfter(self.PositionAfter(end)))
                     return True
@@ -1047,9 +1065,11 @@ class Editor(StyledTextCtrl):
             for tok in tkz:
                 n = len(tok.content.encode('utf-8'))
                 t = tok.token
-                if in_tg and t == SongTokenizer.normalToken:
+                is_text = t in (SongTokenizer.normalToken,
+                                SongTokenizer.literalToken)
+                if in_tg and is_text:
                     t = self.tabGridToken
-                elif bold and t == SongTokenizer.normalToken:
+                elif bold and is_text:
                     t = self.chorusToken
                 base_style = self.tokenStyle[t]
                 if self._is_linux:

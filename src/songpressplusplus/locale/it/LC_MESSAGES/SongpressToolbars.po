@@ -455,3 +455,9 @@ msgstr "Compositore"
 #: SongpressToolbars.py — _BuildInsertToolBar
 msgid "Insert a command to display the song composer"
 msgstr "Inserisce un comando che mostra il compositore della canzone"
+
+msgid "Key signature {keysig:}..."
+msgstr "Armatura di chiave {keysig:}..."
+
+msgid "Insert a {keysig:} command"
+msgstr "Inserisce un comando {keysig:}"

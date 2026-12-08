@@ -588,6 +588,12 @@
           <bitmap>../img/key.png</bitmap>
           <help>Insert ChordPro directive to set song key (e.g. Am, C, G)</help>
         </object>
+        <object class="wxMenuItem" name="insertKeySig">
+          <label>Key si_gnature {keysig:}...</label>
+          <accel></accel>
+          <bitmap>../img/KeySignature.png</bitmap>
+          <help>Draw the key signature (sharps or flats) on a treble, bass or piano staff</help>
+        </object>
         <object class="wxMenuItem" name="insertMeta">
           <label>_Metadata {meta:}...</label>
           <accel></accel>

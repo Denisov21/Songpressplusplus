@@ -11,6 +11,7 @@
 
 import math
 import wx
+from . import KeySignature
 from .SongFormat import *
 from .SongBoxes import *
 from .ChordArrow import arrow_points, render_icon, ARROW_ASPECT
@@ -2382,6 +2383,50 @@ class SongDecorator(object):
         except Exception:
             pass
 
+    def _VectorTarget(self):
+        """True se il DC corrente e' una stampa o un'esportazione vettoriale
+        (a schermo il disegno sfumato della bitmap rende meglio)."""
+        if getattr(self, 'vector_music', False):      # stampa su carta
+            return True
+        dc = self.dc
+        return (getattr(dc, 'is_vector', False)       # PDF
+                or isinstance(dc, (wx.SVGFileDC, getattr(wx, 'PostScriptDC', wx.SVGFileDC)))
+                or type(dc).__name__ == 'MetafileDC')
+
+    def _ImageLeft(self, imgbox, final_w):
+        """Ascissa dell'immagine secondo allineamento e larghezza disponibile."""
+        available_w = self.s.GetTotalWidth() - self.s.marginLeft - self.s.marginRight
+        if imgbox.align == 'left':
+            return int(self.s.marginLeft)
+        if imgbox.align == 'right':
+            return int(self.s.marginLeft + max(0, available_w - final_w))
+        return int(self.s.marginLeft + max(0, (available_w - final_w) // 2))
+
+    def _DrawKeySigVector(self, svg, x, y, w, h):
+        """Armatura di chiave disegnata a poligoni (nessuna bitmap)."""
+        vw, vh, shapes = KeySignature.outlines(svg)
+        fine = 20    # il DC accetta coordinate intere: si disegna ingrandito
+        sx, sy = self.dc.GetUserScale()
+        self.dc.SetUserScale(sx / fine, sy / fine)
+        try:
+            self.dc.SetPen(wx.TRANSPARENT_PEN)
+            self.dc.SetBrush(wx.BLACK_BRUSH)
+            fx, fy = w * fine / vw, h * fine / vh
+            for contours in shapes:
+                # Un solo poligono per forma: ogni contorno torna al punto di
+                # partenza del primo, cosi' i buchi restano vuoti
+                points = []
+                for c in contours:
+                    points.extend(c + [c[0]])
+                    if points[-1] != contours[0][0]:
+                        points.append(contours[0][0])
+                self.dc.DrawPolygon(
+                    [wx.Point(int(round(x * fine + px * fx)),
+                              int(round(y * fine + py * fy)))
+                     for px, py in points])
+        finally:
+            self.dc.SetUserScale(sx, sy)
+
     def _DrawImageBox(self, imgbox):
         """Disegna una SongImageBox sul DC corrente."""
         if not imgbox.path or not getattr(imgbox, '_final_w', 0) or not getattr(imgbox, '_final_h', 0):
@@ -2395,6 +2440,13 @@ class SongDecorator(object):
             _p = imgbox.resolve_path()
             _svg = _read_svg_text(_p)
             _sx = _sy = 1.0
+            if (_svg is not None and getattr(imgbox, 'keysig', False)
+                    and self._VectorTarget()):
+                bx = self._ImageLeft(imgbox, final_w)
+                by = int(self.s.marginTop + imgbox.y)
+                imgbox._draw_rect = (bx, by, final_w, final_h)
+                self._DrawKeySigVector(_svg, bx, by, final_w, final_h)
+                return
             if _svg is not None:
                 # SVG: rasterizzato alla risoluzione REALE del dispositivo
                 # (dimensione logica x scala utente del DC, come le icone del
@@ -2448,13 +2500,7 @@ class SongDecorator(object):
                 SongDecorator._IMG_SVG_CACHE[_ckey] = bmp
 
             # Calcola x in base ad align e larghezza disponibile
-            available_w = self.s.GetTotalWidth() - self.s.marginLeft - self.s.marginRight
-            if imgbox.align == 'left':
-                bx = int(self.s.marginLeft)
-            elif imgbox.align == 'right':
-                bx = int(self.s.marginLeft + max(0, available_w - final_w))
-            else:  # center
-                bx = int(self.s.marginLeft + max(0, (available_w - final_w) // 2))
+            bx = self._ImageLeft(imgbox, final_w)
 
             by = int(self.s.marginTop + imgbox.y)
             # Rettangolo realmente disegnato (coordinate renderer): usato

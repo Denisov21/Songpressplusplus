@@ -748,6 +748,8 @@ class _SongDC(object):
                      'FloodFill', 'CrossHair', 'SetClippingRegion',
                      'SetDeviceClippingRegion', 'SetLogicalFunction'])
 
+    is_vector = True    # il decorator disegna a poligoni cio' che puo'
+
     def __init__(self, canvas, pt_per_dev):
         self.c = canvas
         self._k = pt_per_dev or 1.0

@@ -341,3 +341,6 @@ msgstr ""
 #: SongpressToolbars.py VIEW_TOOLBAR_ITEMS (showKeyboards, etichetta di ripiego)
 msgid "Keyboards"
 msgstr "Tastiere"
+
+msgid "Key signature {keysig:}..."
+msgstr "Armatura di chiave {keysig:}..."

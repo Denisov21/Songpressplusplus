@@ -569,3 +569,11 @@ msgstr "Opzioni mancanti: {names}."
 #: SyntaxChecker.py
 msgid "print_options is read only from the first line of the song; this line is ignored."
 msgstr "print_options viene letto solo dalla prima riga del brano; questa riga viene ignorata."
+
+#: SyntaxChecker.py
+msgid "{%s}: invalid value '%s' — expected 0-7 sharps or flats (e.g. 3# or 2b), clef=G|F|both, left|center|right or size=30-300"
+msgstr "{%s}: valore non valido '%s' — attesi da 0 a 7 diesis o bemolli (es. 3# o 2b), clef=G|F|both, left|center|right oppure size=30-300"
+
+#: SyntaxChecker.py
+msgid "Text in double square brackets must end with ']]'"
+msgstr "Il testo tra doppie parentesi quadre deve terminare con ']]'"

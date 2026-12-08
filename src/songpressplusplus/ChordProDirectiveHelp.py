@@ -42,6 +42,9 @@ _HELP = {
     'album':      ("Album the song belongs to.", ""),
     'year':       ("Year of publication.", ""),
     'key':        ("Musical key of the song.", ""),
+    'keysig':     ("Draws the key signature on a staff: number "
+                   "of sharps (3#) or flats (2b), from 0 to 7.",
+                   "{keysig: 3#}"),
     'time':       ("Time signature.", ""),
     'tempo':      ("Tempo in beats per minute.", ""),
     'capo':       ("Capo position (fret number).", ""),
@@ -213,6 +216,13 @@ _CLOSE_HELP = {
 # the same name can mean different things, e.g. 'scale' is a percentage for
 # print_options but a factor or percentage of the image for {image:}.
 _DIRECTIVE_OPTION_HELP = {
+    'keysig': {
+        'clef':   "Clef: G = treble (default), F = bass, both = piano grand staff.",
+        'size':   "Size of the staff in % (30-300, default 100).",
+        'left':   "Aligns the key signature to the left (default).",
+        'center': "Centres the key signature.",
+        'right':  "Aligns the key signature to the right.",
+    },
     'print_options': {
         'pages':     "Pages per sheet: 1 or 2.",
         'cols':      "Columns per page: 1 or 2.",
@@ -250,6 +260,10 @@ _FINGER_HELP = ("Finger number = note. 0=NOTE draws only a dot "
                 "(the key is not coloured).")
 
 _DIRECTIVE_VALUE_HELP = {
+    'keysig': {
+        'clef': {'G': "Treble clef (default).", 'F': "Bass clef.",
+                 'both': "Piano grand staff: treble and bass joined by a brace."},
+    },
     'voicing': {
         'colour': {
                    'red': "Red notes.",

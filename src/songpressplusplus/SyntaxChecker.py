@@ -17,6 +17,7 @@ import wx
 from .ChordArrow import split_arrow
 from .KlavierRenderer import _MIDDLE_C_MODES
 from . import Voicing as _Voicing
+from . import KeySignature as _KeySignature
 
 def _(s):
     """Lazy wrapper for wx.GetTranslation.
@@ -111,6 +112,7 @@ _KNOWN_COMMANDS = {
     "artist", "composer", "lyricist", "arranger",
     "album", "year", "copyright",
     "key", "capo",
+    "keysig",
     "beats_time", "voicing", "ccli",
     "duration",
     # Metadata — extended (ChordPro 6, metadata-only, not rendered)
@@ -728,11 +730,24 @@ def check(text: str) -> SyntaxCheckResult:
     return result
 
 
+_LITERAL_RE = re.compile(r'\[\[[^\[\]]*\]\]')
+
+
 def _check_square_brackets(line: str, line_num: int, result: SyntaxCheckResult):
     i = 0
     while i < len(line):
         ch = line[i]
-        if ch == '[':
+        if line.startswith('[[', i):
+            # [[testo]]: testo tra quadre, il contenuto non e' un accordo
+            m = _LITERAL_RE.match(line, i)
+            if m is None:
+                result.errors.append(SyntaxError(
+                    line=line_num, column=i + 1,
+                    message=_("Text in double square brackets must end with ']]'")
+                ))
+                break
+            i = m.end()
+        elif ch == '[':
             close = line.find(']', i + 1)
             if close == -1:
                 result.errors.append(SyntaxError(
@@ -1025,7 +1040,7 @@ def _extract_inline_chords(line: str):
     """Estrae, nell'ordine di comparsa, gli accordi [..] di una riga di testo,
     scartando stanghette e token non-accordo. Restituisce i nomi grezzi."""
     chords = []
-    for m in re.finditer(r'\[([^\]]*)\]', line):
+    for m in re.finditer(r'(?<!\[)\[(?!\[)([^\]]*)\]', line):
         content = m.group(1).strip()
         if _is_real_chord_token(content):
             chords.append(content)
@@ -1292,6 +1307,7 @@ def _validate_command(content: str, line_num: int, col: int,
         "artist", "composer", "lyricist", "arranger",
         "album", "year", "copyright",
         "key", "capo",
+        "keysig",
         "beats_time", "voicing", "ccli",
         "duration",
         "tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp",
@@ -1558,6 +1574,17 @@ def _validate_command(content: str, line_num: int, col: int,
                     "{voicing}: invalid value '%s' — expected notes like "
                     "Do-Mi-Sol, '-' for no label, colour=RRGGBB or size=small|medium|large"
                 ) % bad
+            ))
+
+    # ── Validazione specifica per {keysig:} ────────
+    if cmd_name in _KeySignature.DIRECTIVES and cmd_value:
+        for bad in _KeySignature.parse(cmd_value)[1]:
+            result.errors.append(SyntaxError(
+                line=line_num, column=col,
+                message=_(
+                    "{%s}: invalid value '%s' — expected 0-7 sharps or flats "
+                    "(e.g. 3# or 2b), clef=G|F|both, left|center|right or size=30-300"
+                ) % (cmd_name, bad)
             ))
 
     # ── Validazione specifica per {duration:} ────────────────────

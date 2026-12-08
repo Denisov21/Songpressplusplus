@@ -500,7 +500,7 @@ def translateChord(chord, sNotation=enNotation, dNotation=enNotation):
 
 
 def transposeChordPro(s, d, text, notation=enNotation, accidentals=ACCIDENTALS_AUTO):
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     p = 0
     b = ''
     for m in r.finditer(text):
@@ -513,7 +513,7 @@ def transposeChordPro(s, d, text, notation=enNotation, accidentals=ACCIDENTALS_A
 
 
 def translateChordPro(text, sNotation=enNotation, dNotation=enNotation):
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     p = 0
     b = ''
     for m in r.finditer(text):
@@ -526,7 +526,7 @@ def translateChordPro(text, sNotation=enNotation, dNotation=enNotation):
 
 
 def autodetectNotation(text, notations):
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     cnt = [0 for x in notations]
     for m in r.finditer(text):
         for i in range(0, len(notations)):
@@ -555,7 +555,7 @@ def scalarProduct(v1, v2):
 
 
 def vectorizeChords(text, notation=enNotation):
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     v = [0 for x in range(12 * len(vectorModes))]
     for m in r.finditer(text):
         chord = split_arrow(translateChord(m.group(1), notation, enNotation))[0]
@@ -715,7 +715,7 @@ def findEasiestKey(text, fav, notation=enNotation):
     """
     current_key = autodetectKey(text, notation)
     ws = dict([(k, 0) for k in scales])
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     count = 0
     for m in r.finditer(text):
         count += 1
@@ -749,7 +749,7 @@ def removeChords(text):
         text: song text
         return: text without chords
     """
-    return re.sub(r'\[([^]]*)\]', "", text)
+    return re.sub(r'(?<!\[)\[(?!\[)([^]]*)\]', "", text)
 
 
 def removeChordPro(text):
@@ -759,7 +759,7 @@ def removeChordPro(text):
         text: song text
         return: text without ChordPro stuff and chords
     """
-    return removeSpuriousLines(re.sub(r'(\[([^]]*)\]|{[^}]*})', "", text))
+    return removeSpuriousLines(re.sub(r'((?<!\[)\[(?!\[)([^]]*)\]|{[^}]*})', "", text))
 
 
 def replaceTitles(text, replace_string):
@@ -786,7 +786,7 @@ def pasteChords(src, dest):
     sd = dest.splitlines()
     out = []
     m = min(len(ss), len(sd))
-    r = re.compile(r'\[([^]]*)\]')
+    r = re.compile(r'(?<!\[)\[(?!\[)([^]]*)\]')
     for i in range(0, m):
         cd = r.sub("", sd[i])
         for x in r.finditer(ss[i]):

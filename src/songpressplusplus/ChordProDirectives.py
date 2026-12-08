@@ -37,6 +37,7 @@ SPPLUSPLUS_DIRECTIVES = {
     # Metadati estesi non ufficiali
     'beats_time',                              # S++ – battiti per accordo
     'voicing',                                 # S++ – note/rivolto sopra l'accordo
+    'keysig',                                  # S++ – armatura di chiave
     'ccli',                                    # S++ – codice CCLI (non in spec)
     'arranger',                                # S++ – non in spec ufficiale
     'keywords', 'topic', 'collection',        # S++ – non in spec ufficiale
@@ -77,6 +78,7 @@ DIRECTIVES = [
     'arranger',                                        # non in spec
     'beats_time',                                      # S++ esclusivo
     'voicing',                                         # S++ esclusivo – note/rivolto
+    'keysig',                                          # S++ – armatura di chiave
     'ccli',                                            # non in spec
     'keywords', 'topic', 'collection', 'language',    # non in spec
     'watermark',                                       # S++ – filigrana per-documento
@@ -136,6 +138,14 @@ _KEYBOARD_OPTIONS = [
 ]
 
 DIRECTIVE_OPTIONS = {
+    # {keysig: 3# center size=150}: allineamento e dimensione in %
+    'keysig': [
+        ('clef',   ['G', 'F', 'both']),
+        ('size',   []),
+        ('left',   None),
+        ('center', None),
+        ('right',  None),
+    ],
     'taste':     _KEYBOARD_OPTIONS,
     'fingering': _KEYBOARD_OPTIONS,
     'start_of_grid': [

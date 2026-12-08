@@ -389,7 +389,7 @@ def voicing_text(notes):
 
 
 # ── Accordi di una riga dell'editor ──────────────────────────────────────────
-_BRACKET_CHORD_RE = re.compile(r'\[([^\]]+)\]')
+_BRACKET_CHORD_RE = re.compile(r'(?<!\[)\[(?!\[)([^\]]+)\]')
 
 
 def chords_in_line(line):

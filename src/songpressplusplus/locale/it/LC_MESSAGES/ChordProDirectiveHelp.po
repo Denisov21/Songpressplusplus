@@ -755,3 +755,39 @@ msgstr "Guida al passaggio del mouse"
 
 msgid "Show or hide the help tooltip over ChordPro directives"
 msgstr "Mostra o nasconde la descrizione sulle direttive ChordPro"
+
+#: ChordProDirectiveHelp.py
+msgid "Draws the key signature on a staff: number of sharps (3#) or flats (2b), from 0 to 7."
+msgstr "Disegna l'armatura di chiave su un rigo: numero di diesis (3#) o di bemolli (2b), da 0 a 7."
+
+#: ChordProDirectiveHelp.py
+msgid "Size of the staff in % (30-300, default 100)."
+msgstr "Dimensione del rigo in % (30-300, predefinito 100)."
+
+#: ChordProDirectiveHelp.py
+msgid "Aligns the key signature to the left (default)."
+msgstr "Allinea l'armatura a sinistra (predefinito)."
+
+#: ChordProDirectiveHelp.py
+msgid "Centres the key signature."
+msgstr "Centra l'armatura."
+
+#: ChordProDirectiveHelp.py
+msgid "Aligns the key signature to the right."
+msgstr "Allinea l'armatura a destra."
+
+#: ChordProDirectiveHelp.py
+msgid "Clef: G = treble (default), F = bass, both = piano grand staff."
+msgstr "Chiave: G = sol/violino (predefinita), F = fa/basso, both = doppio rigo per pianoforte."
+
+#: ChordProDirectiveHelp.py
+msgid "Treble clef (default)."
+msgstr "Chiave di sol (predefinita)."
+
+#: ChordProDirectiveHelp.py
+msgid "Bass clef."
+msgstr "Chiave di fa."
+
+#: ChordProDirectiveHelp.py
+msgid "Piano grand staff: treble and bass joined by a brace."
+msgstr "Doppio rigo per pianoforte: chiavi di sol e di fa unite dalla graffa."

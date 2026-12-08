@@ -50,6 +50,10 @@ from .utils import temp_dir, undo_action, set_pin_state, setup_maximize_button
 from . import chordpro_import
 from . import UpdateChecker
 from .chordpro_import import get_roots, convert as chordpro_convert
+from .WordJoin import join_split_words, remove_from_text
+from . import KeySignature
+from .Transpose import enNotation, translateChord
+from .SongDecorator import _svg_natural_size, _svg_to_wximage
 from .SyntaxChecker import check as syntax_check
 from .SyntaxCheckerDialog import SyntaxCheckerDialog, EVT_SYNTAX_GOTO, RESULT_FIXED
 from .MusicalSymbolDialog import MusicalSymbolDialog
@@ -2120,6 +2124,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         Bind(self.OnInsertTime, 'insertTime')
         Bind(self.OnInsertKey, 'insertKey')
         Bind(self.OnInsertMeta, 'insertMeta')
+        Bind(self.OnInsertKeySig, 'insertKeySig')
+        self._KeySigMenuIcon()
         Bind(self.OnInsertBeatsTime, 'insertDuration')
         Bind(self.OnInsertVoicing, 'insertVoicing')
         Bind(self.OnCopyAIBeatsPrompt, 'copyAIBeatsPrompt')
@@ -2436,11 +2442,11 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         cb_underscore = wx.CheckBox(dlg, label=_(u"Remove '_' characters from text"))
         cb_underscore.SetValue(False)
-        cb_underscore.SetToolTip(_(u"Deletes every '_' character from the text (the underscore used to join the parts of a word)."))
+        cb_underscore.SetToolTip(_(u"Deletes every '_' character from the text (the underscore used to join the parts of a word). Directives such as {beats_time:} are not changed."))
 
         cb_dash = wx.CheckBox(dlg, label=_(u"Remove '-' characters from text"))
         cb_dash.SetValue(False)
-        cb_dash.SetToolTip(_(u"Deletes every '-' character from the text, such as syllable hyphens. Warning: it also removes the '-' in minor chords (e.g. MI-)."))
+        cb_dash.SetToolTip(_(u"Deletes every '-' character from the text, such as syllable hyphens. Directives and tab blocks are not changed. Warning: it also removes the '-' in minor chords (e.g. MI-)."))
 
         cb_leading = wx.CheckBox(dlg, label=_(u"Remove leading whitespace from each line"))
         cb_leading.SetValue(False)
@@ -2451,8 +2457,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         cb_join.SetValue(False)
         cb_join.SetToolTip(_(
             u"Where a wide chord pushes apart the syllables of a word "
-            u"(e.g. d[LA-]i), insert '_' before the next chord so the "
-            u"parts stay visually joined."))
+            u"(e.g. d[LA-]i), insert before the next chord as many '_' "
+            u"as needed so the parts stay visually joined."))
 
         # "Remove '_'" and "Join with '_'" are mutually exclusive:
         # checking one unchecks and disables the other.
@@ -2502,48 +2508,40 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # ── Applica le operazioni ────────────────────────────────────────
         s, e = self.text.GetSelection()
         use_selection = (s != e)
+        if use_selection and do_join:
+            # Per misurare le parole servono righe intere
+            first_line = self.text.LineFromPosition(s)
+            last_line = self.text.LineFromPosition(e - 1)
+            s = self.text.PositionFromLine(first_line)
+            e = self.text.GetLineEndPosition(last_line)
+            self.text.SetSelection(s, e)
         text = self.text.GetTextRange(s, e) if use_selection else self.text.GetText()
 
         new_text = text
         if do_spaces:
             new_text = re.sub(r' {2,}', ' ', new_text)
         if do_underscore:
-            new_text = new_text.replace('_', '')
+            new_text = remove_from_text(new_text, u'_')
         if do_dash:
-            new_text = new_text.replace('-', '')
+            new_text = remove_from_text(new_text, u'-')
         if do_leading:
             new_text = '\n'.join(line.lstrip() for line in new_text.split('\n'))
         if do_join:
-            # Inserisce '_' SOLO dove serve: quando l'accordo e' piu' largo della
-            # sillaba che lo segue, il prossimo accordo spinge via il testo e la
-            # parola appare spezzata ("d i"). Se la spaziatura cade in mezzo a
-            # una parola (lettera prima e dopo il confine), si mette '_' davanti
-            # al prossimo accordo. Larghezza accordo ~ 1.3 volte quella del testo
-            # (maiuscole/grassetto). Idempotente: dopo l'inserimento il segmento
-            # termina con '_' e non viene piu' toccato.
-            _CHORD_W = 1.3
-            _letter = re.compile(r'[^\W\d_]')
-            _split = re.compile(r'(\[[^\]]*\])')
-
-            def _join_line(line):
-                if line.lstrip().startswith(('{', '#')):
-                    return line
-                parts = _split.split(line)   # [txt0, chord1, txt1, chord2, txt2, ...]
-                if len(parts) < 5:           # servono almeno due accordi
-                    return line
-                for k in range(1, len(parts) - 2, 2):
-                    chord = parts[k][1:-1].strip()
-                    seg = parts[k + 1]
-                    nxt = parts[k + 3] if k + 3 < len(parts) else ''
-                    if not seg or not nxt:
-                        continue
-                    if not (_letter.match(seg[-1]) and _letter.match(nxt[0])):
-                        continue             # confine non in mezzo a una parola
-                    if len(chord) * _CHORD_W > len(seg.replace('_', '')):
-                        parts[k + 1] = seg + '_'
-                return ''.join(parts)
-
-            new_text = '\n'.join(_join_line(l) for l in new_text.split('\n'))
+            # Si impagina il brano intero (le direttive di stile precedenti
+            # contano) e si modificano solo le righe interessate.
+            before = self.text.GetTextRange(0, s) if use_selection else u''
+            after = (self.text.GetTextRange(e, self.text.GetLength())
+                     if use_selection else u'')
+            first = before.count(u'\n')
+            last = first + new_text.count(u'\n')
+            joined = join_split_words(
+                before + new_text + after, self.pref.format,
+                self.pref.notations, self.pref.decorator, first, last)
+            result = u'\n'.join(joined.split(u'\n')[first:last + 1])
+            # Selezione che finisce prima di un CR+LF: il '\r' non ne fa parte
+            if result.endswith(u'\r') and not new_text.endswith(u'\r'):
+                result = result[:-1]
+            new_text = result
 
         if new_text == text:
             return  # nessuna modifica, evita undo inutile
@@ -2705,7 +2703,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                             if l.strip() and not l.strip().startswith('#')
                             and not re.match(r'\s*\{[^}]+\}\s*$', l)]
 
-            all_chords_raw = re.findall(r'\[([^\]]+)\]', text)
+            all_chords_raw = re.findall(r'(?<!\[)\[(?!\[)([^\]]+)\]', text)
             all_chords     = [c.strip() for c in all_chords_raw
                               if c.strip() and _is_valid_chord(c)]
             unique_chords  = set(_chord_root(c) for c in all_chords)
@@ -2760,7 +2758,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             n_pages  = len(re.findall(
                 r'\{\s*(?:new_page|np)\s*\}', text, re.IGNORECASE)) + 1
 
-            text_no_chords = re.sub(r'\[[^\]]*\]', '', text)
+            text_no_chords = re.sub(r'(?<!\[)\[(?!\[)[^\]]*\]', '', text)
             text_no_dir    = re.sub(r'\{[^}]*\}', '', text_no_chords)
             text_no_comm   = re.sub(r'^#.*$', '', text_no_dir, flags=re.MULTILINE)
             words  = re.findall(r"[\w'\u00C0-\u024F]+", text_no_comm)
@@ -3418,7 +3416,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         for i in range(self.text.GetLineCount()):
             if skip is not None and i in skip:
                 continue
-            raw = re.findall(r'\[([^\]]+)\]', self.text.GetLine(i))
+            raw = re.findall(r'(?<!\[)\[(?!\[)([^\]]+)\]', self.text.GetLine(i))
             chords = [c.strip() for c in raw if c.strip()]
             if chords:
                 return chords
@@ -3909,6 +3907,152 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
 
+    def OnInsertKeySig(self, evt):
+        """Finestra dell'armatura di chiave: inserisce {keysig: ...}, o modifica
+        quella su cui si trova il cursore."""
+        # Tonalita' maggiore e relativa minore per 0..7 alterazioni
+        keys = {
+            '#': ('C Am', 'G Em', 'D Bm', 'A F#m', 'E C#m', 'B G#m', 'F# D#m', 'C# A#m'),
+            'b': ('C Am', 'F Dm', 'Bb Gm', 'Eb Cm', 'Ab Fm', 'Db Bbm', 'Gb Ebm', 'Cb Abm'),
+        }
+        clefs = ('G', 'F', 'both')
+        aligns = ('left', 'center', 'right')
+
+        sp = self._FindDirectiveSpan('keysig')
+        init = {'count': 1, 'kind': '#', 'align': 'left', 'size': 100, 'clef': 'G'}
+        if sp is not None:
+            info = KeySignature.parse(sp['value'])[0]
+            if info is not None:
+                init = info
+
+        d = wx.Dialog(self.frame, title=_(u"Key signature"))
+        vbox = wx.BoxSizer(wx.VERTICAL)
+
+        kind = wx.RadioBox(d, -1, _(u"Accidentals"),
+                           choices=[_(u"Sharps \u266f"), _(u"Flats \u266d")])
+        kind.SetSelection(1 if init['kind'] == 'b' else 0)
+        vbox.Add(kind, 0, wx.EXPAND | wx.ALL, 8)
+
+        grid = wx.FlexGridSizer(cols=2, vgap=8, hgap=8)
+        grid.Add(wx.StaticText(d, -1, _(u"Number (0-7):")), 0, wx.ALIGN_CENTER_VERTICAL)
+        count = wx.SpinCtrl(d, -1, min=0, max=7, initial=init['count'])
+        grid.Add(count)
+        grid.Add(wx.StaticText(d, -1, _(u"Size (%):")), 0, wx.ALIGN_CENTER_VERTICAL)
+        size = wx.SpinCtrl(d, -1, min=KeySignature.SIZE_MIN,
+                           max=KeySignature.SIZE_MAX, initial=init['size'])
+        size.SetIncrement(10)
+        grid.Add(size)
+        vbox.Add(grid, 0, wx.LEFT | wx.RIGHT, 8)
+
+        key_label = wx.StaticText(d, -1, u"")
+        vbox.Add(key_label, 0, wx.ALL, 8)
+
+        clef = wx.RadioBox(d, -1, _(u"Clef"), choices=[
+            _(u"Treble (G)"), _(u"Bass (F)"), _(u"Piano (both)")])
+        clef.SetSelection(clefs.index(init['clef']))
+        vbox.Add(clef, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        align = wx.RadioBox(d, -1, _(u"Alignment"), choices=[
+            _(u"Left"), _(u"Center"), _(u"Right")])
+        align.SetSelection(aligns.index(init['align']))
+        vbox.Add(align, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        # Anteprima su fondo bianco, con l'allineamento scelto
+        pw, ph = 340, 200
+        preview = wx.Panel(d, -1, size=(pw, ph), style=wx.BORDER_SIMPLE)
+        preview.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        vbox.Add(preview, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 8)
+
+        code = wx.StaticText(d, -1, u"")
+        vbox.Add(code, 0, wx.ALL, 8)
+
+        def values():
+            return (count.GetValue(), 'b' if kind.GetSelection() else '#',
+                    size.GetValue(), clefs[clef.GetSelection()],
+                    aligns[align.GetSelection()])
+
+        def directive():
+            n, k, sz, cl, al = values()
+            parts = [u"%d%s" % (n, k) if n else u"0"]
+            if cl != 'G':
+                parts.append(u"clef=" + cl)
+            if al != 'left':
+                parts.append(al)
+            if sz != 100:
+                parts.append(u"size=%d" % sz)
+            return u"{keysig: %s}" % u" ".join(parts)
+
+        def on_paint(e):
+            dc = wx.AutoBufferedPaintDC(preview)
+            dc.SetBackground(wx.WHITE_BRUSH)
+            dc.Clear()
+            n, k, sz, cl, al = values()
+            svg = KeySignature.build_svg(n, k, sz, cl)
+            w, h = _svg_natural_size(svg)
+            cw, ch = preview.GetClientSize()
+            f = min(1.0, (cw - 16) / float(w), (ch - 12) / float(h))
+            w, h = int(w * f), int(h * f)
+            img = _svg_to_wximage(svg, w, h)
+            if img is not None:
+                x = {'left': 8, 'center': (cw - w) // 2, 'right': cw - w - 8}[al]
+                dc.DrawBitmap(wx.Bitmap(img), x, (ch - h) // 2, True)
+
+        def update(e=None):
+            n, k = values()[:2]
+            notation = (self.pref.notations[0] if self.pref.notations
+                        else enNotation)
+            major, minor = (translateChord(c, enNotation, notation)
+                            for c in keys[k][n].split())
+            key_label.SetLabel(_(u"Key: %s or %s") % (major, minor))
+            kind.Enable(n > 0)
+            code.SetLabel(directive())
+            preview.Refresh()
+
+        preview.Bind(wx.EVT_PAINT, on_paint)
+        for ctrl in (kind, clef, align):
+            ctrl.Bind(wx.EVT_RADIOBOX, update)
+        for ctrl in (count, size):
+            ctrl.Bind(wx.EVT_SPINCTRL, update)
+            ctrl.Bind(wx.EVT_TEXT, update)
+        update()
+
+        vbox.Add(d.CreateButtonSizer(wx.OK | wx.CANCEL), 0,
+                 wx.ALL | wx.ALIGN_RIGHT, 8)
+        d.SetSizerAndFit(vbox)
+        d.CentreOnParent()
+
+        if d.ShowModal() == wx.ID_OK:
+            text = directive()
+            if sp is not None:
+                self._ReplaceRange(sp['ds'], sp['de'], text)
+            else:
+                # La direttiva sta su una riga propria
+                self._StepOutOfBraces()
+                start, end = self.text.GetSelection()
+                line = self.text.LineFromPosition(start)
+                if self.text.GetTextRange(
+                        self.text.PositionFromLine(line), start).strip():
+                    text = u"\n" + text
+                line = self.text.LineFromPosition(end)
+                if self.text.GetTextRange(
+                        end, self.text.GetLineEndPosition(line)).strip():
+                    text += u"\n"
+                self.InsertWithCaret(text)
+            self.previewCanvas.Refresh(self._get_display_text())
+        d.Destroy()
+
+    def _KeySigMenuIcon(self):
+        """Voce Inserisci -> Armatura di chiave: SVG se disponibile, altrimenti
+        resta il PNG indicato nell'XRC."""
+        try:
+            item = self.menuBar.FindItemById(xrc.XRCID('insertKeySig'))
+            bb = wx.BitmapBundle.FromSVGFile(
+                glb.AddPath('img/vector/KeySignature.svg'), wx.Size(16, 16))
+            if item is not None and bb.IsOk():
+                item.SetBitmap(bb)
+        except Exception:
+            pass
+
     def OnInsertKey(self, evt):
         """Inserisce la direttiva {key: <tonalità>}."""
         d = wx.Dialog(self.frame, title=_(u"Key"))
@@ -4095,6 +4239,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         'tempo_label': 'OnInsertTempoLabel',
         'key':         'OnInsertKey',
         'meta':        'OnInsertMeta',
+        'keysig':      'OnInsertKeySig',
         'beats_time':  'OnInsertBeatsTime',
         'voicing':     'OnInsertVoicing',
         'image':       'OnInsertImage',
@@ -4516,7 +4661,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             ls = self.text.PositionFromLine(line)
             txt = self.text.GetLine(line).rstrip('\r\n')
             col = len(self.text.GetTextRange(ls, b))
-            for m in re.finditer(r'\[([^\[\]]*)\]', txt):
+            for m in re.finditer(r'(?<!\[)\[(?!\[)([^\[\]]*)\]', txt):
                 if m.start() < col <= m.end() - 1:
                     vs = ls + len(txt[:m.start() + 1].encode('utf-8'))
                     ve = ls + len(txt[:m.end() - 1].encode('utf-8'))
@@ -4691,7 +4836,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             return r
 
         def _extract_roots(line_text):
-            raw = re.findall(r'\[([^\]]+)\]', line_text)
+            raw = re.findall(r'(?<!\[)\[(?!\[)([^\]]+)\]', line_text)
             return [_mk_root(c) for c in raw if c.strip()]
 
         def _sig(roots):
@@ -4723,7 +4868,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             Una cella può contenere più accordi (| DO SOL | RE- LA- |): vengono
             restituiti come accordi distinti, uno per token.
             """
-            s = re.sub(r'\[([^\]]+)\]', r'\1', line_text).strip()
+            s = re.sub(r'(?<!\[)\[(?!\[)([^\]]+)\]', r'\1', line_text).strip()
             if not s or DIRECTIVE_ONLY_RE.match(s):
                 return []
             if '|' in s:
@@ -5177,7 +5322,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # E' attiva solo se nel brano c'e' almeno un accordo con freccia. Lo stato
         # e' salvato (chiave beatsTimeIncludeArrow); predefinito: senza freccia.
         _any_arrow = any(split_arrow(_c.strip())[1]
-                         for _c in re.findall(r'\[([^\]]+)\]', stc.GetText())
+                         for _c in re.findall(r'(?<!\[)\[(?!\[)([^\]]+)\]', stc.GetText())
                          if _c.strip())
         cb_arrow = wx.CheckBox(
             dlg, label=_(u"Include direction arrow (^ / v) in the directive"))
@@ -5513,7 +5658,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             _all_zero = all(v == 0 for v in spin_val.values()) if spin_val else False
             _default_val = 0 if _all_zero else 1
 
-            chord_pat    = re.compile(r'\[([^\]]+)\]')
+            chord_pat    = re.compile(r'(?<!\[)\[(?!\[)([^\]]+)\]')
             bt_pat       = re.compile(r'\{\s*beats_time[^}]*\}', re.IGNORECASE)
             directive_pat= re.compile(r'\{[^}]+\}')   # qualsiasi direttiva
 
@@ -8073,7 +8218,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         has_chords = False
         if s != e:
             try:
-                has_chords = re.search(r'\[[^\]\r\n]+\]', self.text.GetSelectedText()) is not None
+                has_chords = re.search(r'(?<!\[)\[(?!\[)[^\]\r\n]+\]', self.text.GetSelectedText()) is not None
             except Exception:
                 has_chords = True
         self.menuBar.Enable(self.removeChordsMenuId, has_chords)
@@ -8125,7 +8270,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         import re
         if not t or not t.strip():
             return False
-        if re.search(r'\[[^\]\r\n]+\]', t):
+        if re.search(r'(?<!\[)\[(?!\[)[^\]\r\n]+\]', t):
             return True
         try:
             if testTabFormat(t, self.pref.notations) is not None:
@@ -10171,7 +10316,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
     @staticmethod
     def _strip_chords_from_line(line):
         import re
-        return re.sub(r'\[[^\]]*\]', '', line)
+        return re.sub(r'(?<!\[)\[(?!\[)[^\]]*\]', '', line)
 
     @staticmethod
     def _visible_len(s):
@@ -10206,7 +10351,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         Visible position counts characters excluding ChordPro '_' (soft hyphen).
         """
         import re
-        CHORD_RE = re.compile(r'\[([^\]]*)\]')
+        CHORD_RE = re.compile(r'(?<!\[)\[(?!\[)([^\]]*)\]')
         result = []
         for line in lines:
             positions = []
