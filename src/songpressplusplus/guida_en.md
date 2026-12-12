@@ -1728,7 +1728,7 @@ Words added with **Add to dictionary** are saved, one per line, in a plain text 
 | System | Path |
 | --- | --- |
 | **Linux/Debian** | `~/.config/songpress/user_dict.txt` |
-| **Windows** | `%APPDATA%\Songpress\user_dict.txt` |
+| **Windows** | `<install folder>\Songpress\user_dict.txt` |
 | **macOS** | `~/Library/Application Support/Songpress/user_dict.txt` |
 
 From the *Spell check options…* panel the **Open…** and **Empty** buttons let you open the file in the system editor or clear it, respectively.

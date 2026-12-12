@@ -123,6 +123,10 @@ Var ICONS_GROUP
 Var hwndProgress
 Var UvLog
 Var UvLogPos
+Var OldDir          ; cartella della versione precedente ("" se non c'e')
+
+; Template, configurazione e dizionari: sull'unita' di installazione
+!define USER_DATA_DIR "$INSTDIR\Songpress"
 
 !define MUI_WELCOMEPAGE_TEXT "$(STR_WELCOME_TEXT)"
 !insertmacro MUI_PAGE_WELCOME
@@ -175,6 +179,11 @@ LangString UninstallConfirm        ${LANG_ITALIAN} "Sei sicuro di voler rimuover
 LangString STR_NEED_X64            ${LANG_ITALIAN} "${PRODUCT_NAME} ${PRODUCT_VERSION} richiede Windows a 64 bit.$\r$\nQuesto computer usa Windows a 32 bit.$\r$\n$\r$\nL'installazione verrà chiusa senza modificare nulla. Un'eventuale versione già installata rimane al suo posto."
 LangString STR_PREV_FOUND          ${LANG_ITALIAN} "È stata trovata una versione precedente di ${PRODUCT_NAME} (versione $0).$\r$\nVerrà rimossa prima di procedere con l'installazione.$\r$\n$\r$\nI tuoi template e font personalizzati verranno conservati."
 LangString STR_PREV_UNINSTALLING   ${LANG_ITALIAN} "Rimozione versione precedente in corso..."
+LangString STR_PREV_MISSING        ${LANG_ITALIAN} "La versione precedente risulta installata in:$\r$\n$OldDir$\r$\nma non è raggiungibile (unità scollegata, lettera cambiata o cartella cancellata).$\r$\n$\r$\nRiprova: dopo aver ricollegato l'unità.$\r$\nIgnora: installa senza rimuoverla.$\r$\nInterrompi: esce senza modificare nulla."
+LangString STR_PREV_SKIPPED        ${LANG_ITALIAN} "Versione precedente non raggiungibile, non rimossa: $OldDir"
+LangString STR_MIGRATING           ${LANG_ITALIAN} "Spostamento di template e dizionario da:"
+LangString STR_MIGRATE_FAIL        ${LANG_ITALIAN} "Non è stato possibile spostare template e dizionario. I file originali sono ancora in:"
+LangString STR_PREV_REMOVED        ${LANG_ITALIAN} "Versione precedente $0 rimossa."
 LangString STR_PREV_UNINSTALL_FAIL ${LANG_ITALIAN} "La rimozione della versione precedente non è riuscita.$\r$\n$\r$\nL'installazione verrà annullata. Chiudi Songpress++ se è in esecuzione, rimuovi la versione precedente da Impostazioni > App e riprova."
 LangString STR_COPY_ASSETS         ${LANG_ITALIAN} "Copia template e font in cartella utente..."
 LangString STR_INSTALL_FONTS       ${LANG_ITALIAN} "Installazione font FreeSerif (per l'utente corrente)..."
@@ -213,6 +222,11 @@ LangString UninstallConfirm        ${LANG_ENGLISH} "Are you sure you want to rem
 LangString STR_NEED_X64            ${LANG_ENGLISH} "${PRODUCT_NAME} ${PRODUCT_VERSION} requires 64-bit Windows.$\r$\nThis computer is running 32-bit Windows.$\r$\n$\r$\nSetup will close without changing anything. Any version already installed stays in place."
 LangString STR_PREV_FOUND          ${LANG_ENGLISH} "⚠ A previous version of ${PRODUCT_NAME} (version $0) was found.$\r$\nIt will be removed before proceeding with the installation.$\r$\n$\r$\nYour custom templates and fonts will be kept."
 LangString STR_PREV_UNINSTALLING   ${LANG_ENGLISH} "Removing previous version..."
+LangString STR_PREV_MISSING        ${LANG_ENGLISH} "The previous version is registered in:$\r$\n$OldDir$\r$\nbut it cannot be reached (drive disconnected, drive letter changed or folder deleted).$\r$\n$\r$\nRetry: after reconnecting the drive.$\r$\nIgnore: install without removing it.$\r$\nAbort: quit without changing anything."
+LangString STR_PREV_SKIPPED        ${LANG_ENGLISH} "Previous version unreachable, not removed: $OldDir"
+LangString STR_MIGRATING           ${LANG_ENGLISH} "Moving templates and dictionary from:"
+LangString STR_MIGRATE_FAIL        ${LANG_ENGLISH} "Templates and dictionary could not be moved. The original files are still in:"
+LangString STR_PREV_REMOVED        ${LANG_ENGLISH} "Previous version $0 removed."
 LangString STR_PREV_UNINSTALL_FAIL ${LANG_ENGLISH} "The previous version could not be removed.$\r$\n$\r$\nThe installation will be cancelled. Close Songpress++ if it is running, remove the previous version from Settings > Apps and try again."
 LangString STR_COPY_ASSETS         ${LANG_ENGLISH} "Copying templates and fonts to user folder..."
 LangString STR_INSTALL_FONTS       ${LANG_ENGLISH} "Installing FreeSerif fonts (current user)..."
@@ -286,59 +300,50 @@ Function FinishRun
   Exec "$SongpressExe"
 FunctionEnd
 
-; ---------------------------------------------------------------
-;  onInit: lingua + gestione versione precedente
-;  Flusso:
-;    trovata versione precedente
-;      -> avviso con OK / Annulla (rimozione obbligatoria)
-;           -> OK: disinstalla (cartella ricavata da UninstallString)
-;                -> riuscita: procede
-;                -> fallita: errore e installazione annullata
-;           -> Annulla: esce
-;      -> modalità /S: nessun avviso, disinstalla direttamente
+;  onInit: lingua + avviso versione precedente
+;  Qui non si rimuove nulla: la finestra dell'installer non esiste ancora e
+;  l'utente non vedrebbe niente. La rimozione avviene nella sezione
+;  RemovePrevious, sulla pagina di avanzamento.
+;      -> OK: prosegue con la procedura guidata
+;      -> Annulla: esce senza modificare nulla
+;      -> modalità /S: nessun avviso
 ; ---------------------------------------------------------------
 Function .onInit
   !insertmacro MUI_LANGDLL_DISPLAY
 
-  ; Solo Windows a 64 bit. Il controllo deve restare prima della rimozione
-  ; della versione precedente: su Windows a 32 bit non si tocca nulla.
+  ; Solo Windows a 64 bit: su Windows a 32 bit non si tocca nulla.
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP|MB_OK "$(STR_NEED_X64)" /SD IDOK
     Abort
   ${EndIf}
 
+  StrCpy $OldDir ""
   ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
-  ${If} $0 != ""
-    ; Rimozione obbligatoria: OK = procedi, Annulla = esci.
-    ; In modalità silenziosa (/S) nessun messaggio: si rimuove direttamente.
-    ${IfNot} ${Silent}
-      MessageBox MB_ICONEXCLAMATION|MB_OKCANCEL "$(STR_PREV_FOUND)" IDOK prev_uninst
-      Goto prev_abort
-    ${EndIf}
-
-    prev_uninst:
-      ReadRegStr $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
-      ${If} $1 != ""
-        ; Cartella della vecchia versione = cartella che contiene uninst.exe
-        ; (non $INSTDIR, che in .onInit può puntare altrove)
-        ${GetParent} "$1" $R0
-        DetailPrint "$(STR_PREV_UNINSTALLING)"
-        ExecWait '"$1" /S _?=$R0'
-        ; Verifica se la disinstallazione è riuscita
-        ReadRegStr $2 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
-        ${If} $2 != ""
-          ; Disinstallazione fallita: l'installazione viene annullata
-          MessageBox MB_ICONSTOP|MB_OK "$(STR_PREV_UNINSTALL_FAIL)" /SD IDOK
-          Goto prev_abort
-        ${EndIf}
-      ${EndIf}
-      Goto prev_done
-
-    prev_abort:
-      Abort
-
-    prev_done:
+  ReadRegStr $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
+  ${If} $1 == ""
+    Return
   ${EndIf}
+  ; Cartella della vecchia versione = cartella che contiene uninst.exe
+  ${GetParent} "$1" $OldDir
+
+  prev_check:
+  ${If} ${FileExists} "$1"
+    ; Propone la stessa cartella (anche su un'altra unità), ma non scavalca
+    ; una cartella indicata con /D=
+    ${If} $INSTDIR == "$LOCALAPPDATA\Songpress++"
+      StrCpy $INSTDIR "$OldDir"
+    ${EndIf}
+    ${IfNot} ${Silent}
+      MessageBox MB_ICONEXCLAMATION|MB_OKCANCEL "$(STR_PREV_FOUND)" IDOK prev_done
+      Abort
+    ${EndIf}
+  ${Else}
+    ; Unità scollegata, lettera cambiata o cartella cancellata a mano
+    MessageBox MB_ICONEXCLAMATION|MB_ABORTRETRYIGNORE "$(STR_PREV_MISSING)" \
+      /SD IDIGNORE IDRETRY prev_check IDIGNORE prev_done
+    Abort
+  ${EndIf}
+  prev_done:
 FunctionEnd
 
 ; ---------------------------------------------------------------
@@ -351,9 +356,9 @@ Function CheckInternet
   DetailPrint "$(STR_NET_CHECKING)"
 
   net_retry:
-  NScurl::http GET "${NET_TEST_URL}" "$INSTDIR\nettest.tmp" /TIMEOUT 10000 /END
+  NScurl::http GET "${NET_TEST_URL}" "$PLUGINSDIR\nettest.tmp" /TIMEOUT 10000 /END
   Pop $0  ; "OK" oppure stringa di errore
-  Delete "$INSTDIR\nettest.tmp"
+  Delete "$PLUGINSDIR\nettest.tmp"
 
   ${If} $0 == "OK"
     DetailPrint "$(STR_NET_OK)"
@@ -368,11 +373,9 @@ FunctionEnd
 
 ; ---------------------------------------------------------------
 ;  CopyAssetsToAppData
-;  Copia la cartella templates dal pacchetto uv in:
-;    $INSTDIR\Songpress\templates
-;  cioe' sull'unita' di installazione (non sempre C:). E' la stessa cartella
-;  dati usata da Globals.py (_windows_install_data_dir) e dal controllo
-;  ortografico (SpellChecker.py).
+;  Copia la cartella templates dal pacchetto uv in ${USER_DATA_DIR}\templates.
+;  E' la stessa cartella dati usata da Globals.py (_windows_install_data_dir) e
+;  dal controllo ortografico (SpellChecker.py).
 ;  Sorgente: $INSTDIR\tools\songpressplusplus\Lib\site-packages\songpressplusplus\
 ; ---------------------------------------------------------------
 Function CopyAssetsToAppData
@@ -388,14 +391,49 @@ Function CopyAssetsToAppData
     Return
   ${EndUnless}
 
-  ; Destinazione: cartella dati sull'unita' di installazione
+  ; Destinazione: cartella dati utente
   SetShellVarContext current
-  StrCpy $R1 "$INSTDIR\Songpress\templates"
+  StrCpy $R1 "${USER_DATA_DIR}\templates"
   CreateDirectory "$R1"
 
   ; Copia tutta la cartella templates (ricorsiva: include songs, slides, fonts
   ; e qualsiasi altra sottocartella futura), sovrascrive senza chiedere conferma
   nsExec::ExecToLog 'xcopy "$R0\templates" "$R1" /E /I /Y /Q'
+FunctionEnd
+
+; ---------------------------------------------------------------
+;  MigrateOldData: sposta in ${USER_DATA_DIR} i dati che la versione
+;  precedente teneva in <sua cartella>\Songpress. Va chiamata DOPO
+;  CopyAssetsToAppData: i file dell'utente prevalgono su quelli appena copiati.
+;  L'originale viene cancellato solo se la copia e' riuscita.
+; ---------------------------------------------------------------
+Function MigrateOldData
+  ${If} $OldDir == ""
+    Return
+  ${EndIf}
+  StrCpy $R0 "$OldDir\Songpress"
+  ${If} $R0 == "${USER_DATA_DIR}"
+    Return
+  ${EndIf}
+  ${Unless} ${FileExists} "$R0\*.*"
+    Return
+  ${EndUnless}
+
+  DetailPrint "$(STR_MIGRATING) $R0"
+  CreateDirectory "${USER_DATA_DIR}"
+  nsExec::ExecToLog 'xcopy "$R0" "${USER_DATA_DIR}" /E /I /Y /H /R /Q'
+  Pop $0
+  ${If} $0 == 0
+    RMDir /r "$R0"
+    ; se la vecchia cartella di installazione e' rimasta vuota, la toglie
+    ${If} $OldDir != $INSTDIR
+      Delete "$OldDir\uninst.exe"
+      RMDir "$OldDir"
+    ${EndIf}
+  ${Else}
+    DetailPrint "$(STR_MIGRATE_FAIL) $R0"
+    MessageBox MB_ICONEXCLAMATION|MB_OK "$(STR_MIGRATE_FAIL)$\r$\n$R0" /SD IDOK
+  ${EndIf}
 FunctionEnd
 
 ; ---------------------------------------------------------------
@@ -579,10 +617,8 @@ Function DoInstallLocal
     StrCpy $ProjDir $ProjDir $0
   ${Loop}
 
-  ; 1. Test connessione internet (solo se richiesto dall'utente)
-  ${If} $CheckNet == ${BST_CHECKED}
-    Call CheckInternet
-  ${EndIf}
+  ; 1. Test connessione internet: eseguito nella sezione RemovePrevious,
+  ;    prima di rimuovere la versione precedente.
 
   ; 2. Estrai uv.exe
   DetailPrint "$(STR_UV_CHECK)"
@@ -645,13 +681,52 @@ Function DoInstallLocal
     ${EndIf}
   ${EndIf}
 
-  ; 6c. Copia templates\songs e fonts in %APPDATA%\Songpress++
+  ; 6c. Copia i template nella cartella dati e vi porta quelli precedenti
   Call CopyAssetsToAppData
+  Call MigrateOldData
   Call InstallFonts
 
   ; 7. Pulizia cache
   RMDir /r "$INSTDIR\cache"
 FunctionEnd
+
+; ---------------------------------------------------------------
+;  RemovePrevious: deve restare la PRIMA sezione.
+;  Prima il test internet (se richiesto), poi la rimozione della versione
+;  precedente: senza connessione la vecchia versione resta al suo posto.
+; ---------------------------------------------------------------
+Section "-RemovePrevious"
+  ${If} $CheckNet == ${BST_CHECKED}
+    Call CheckInternet
+  ${EndIf}
+
+  ReadRegStr $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
+  ${If} $1 != ""
+  ${AndIfNot} ${FileExists} "$1"
+    DetailPrint "$(STR_PREV_SKIPPED)"
+  ${ElseIf} $1 != ""
+    ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
+    ; Cartella della vecchia versione = cartella che contiene uninst.exe
+    ${GetParent} "$1" $R0
+    DetailPrint "$(STR_PREV_UNINSTALLING)"
+    DetailPrint "$R0"
+    GetDlgItem $R1 $HWNDPARENT 1038
+    SendMessage $R1 ${WM_SETTEXT} 0 "STR:$(STR_PREV_UNINSTALLING)"
+    Call BusyBarStart
+    ExecWait '"$1" /S _?=$R0'
+    Call BusyBarStop
+    SendMessage $R1 ${WM_SETTEXT} 0 "STR:$(MUI_TEXT_INSTALLING_SUBTITLE)"
+
+    ; Verifica se la disinstallazione è riuscita
+    ReadRegStr $2 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
+    ${If} $2 != ""
+      DetailPrint "$(STR_PREV_UNINSTALL_FAIL)"
+      MessageBox MB_ICONSTOP|MB_OK "$(STR_PREV_UNINSTALL_FAIL)" /SD IDOK
+      Abort
+    ${EndIf}
+    DetailPrint "$(STR_PREV_REMOVED)"
+  ${EndIf}
+SectionEnd
 
 Section "Songpress++" SongpressSection
   SectionIn RO
@@ -766,7 +841,7 @@ SectionEnd
 
 Function un.onUninstSuccess
   HideWindow
-  MessageBox MB_ICONINFORMATION|MB_OK "$(UninstallComplete)"
+  MessageBox MB_ICONINFORMATION|MB_OK "$(UninstallComplete)" /SD IDOK
 FunctionEnd
 
 Function un.onInit
@@ -825,23 +900,24 @@ Section Uninstall
   RMDir /r "$INSTDIR\cache"
   RMDir /r "$INSTDIR\logs"   ; log di impaginazione (PrintDialog.py)
   Delete "$INSTDIR\startup.log"   ; log di avvio (nella cartella di installazione)
-  ; Dati utente (template, font, dizionario personale, dizionari scaricati):
-  ; vivono in $INSTDIR\Songpress e possono contenere file personali, quindi si
-  ; chiede conferma (default: No = conserva). In modalita' silenziosa (/S, usata
-  ; dall'aggiornamento: la vecchia versione viene rimossa da .onInit) /SD IDNO
-  ; li conserva sempre, cosi' un aggiornamento non perde le personalizzazioni.
-  ${If} ${FileExists} "$INSTDIR\Songpress\*.*"
-    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 \
-      "$(STR_UNINST_DATA)" /SD IDNO IDYES uninst_data IDNO uninst_skip_data
-    uninst_data:
-      RMDir /r "$INSTDIR\Songpress"
-    uninst_skip_data:
-  ${EndIf}
   Delete "$INSTDIR\songpressplusplus.ico"
   Delete "$INSTDIR\uninst.exe"
   RMDir  "$INSTDIR"
   ; Log di avvio delle versioni precedenti (era in %LOCALAPPDATA%\Songpress++)
   Delete "$LOCALAPPDATA\Songpress++\startup.log"
+  ; Dati utente (template, font, dizionario personale, dizionari scaricati):
+  ; possono contenere file personali, quindi si chiede conferma (default: No).
+  ; In modalita' silenziosa (/S, usata dall'aggiornamento) /SD IDNO li
+  ; conserva sempre.
+  SetShellVarContext current
+  ${If} ${FileExists} "${USER_DATA_DIR}\*.*"
+    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 \
+      "$(STR_UNINST_DATA)" /SD IDNO IDYES uninst_data IDNO uninst_skip_data
+    uninst_data:
+      RMDir /r "${USER_DATA_DIR}"
+    uninst_skip_data:
+  ${EndIf}
+  RMDir  "$INSTDIR"
   RMDir  "$LOCALAPPDATA\Songpress++"
 
   ; Rimuovi %APPDATA%\Songpress++ solo se confermato dall'utente

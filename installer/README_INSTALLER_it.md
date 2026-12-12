@@ -51,13 +51,15 @@ quindi non è necessario aggiornarla manualmente nello script NSI.
 
 ## Versione di Python e dipendenze
 
-Lo script fissa la versione di Python con `--python` in `uv tool install`, tramite la riga
-`!define PYTHON_VERSION "3.14"`. Senza questo parametro `uv` può scegliere una versione troppo
-recente, per cui alcune dipendenze non hanno ancora un pacchetto pronto (wheel): `uv` prova
-allora a compilarle dai sorgenti e l'installazione può fallire. È successo con Python 3.15: la
-compilazione di Pillow 11.3.0 si fermava con un errore su `zlib`.
+Lo script fissa la versione di Python con `--python` in `uv tool install`. Il valore **non è
+scritto nel file `.nsi`**: viene letto in fase di compilazione da `pyproject.toml`, sezione
+`[tool.songpress]`, chiave `installer-python` (se manca, la compilazione si ferma con un errore).
+Senza questo parametro `uv` può scegliere una versione troppo recente, per cui alcune dipendenze
+non hanno ancora un pacchetto pronto (wheel): `uv` prova allora a compilarle dai sorgenti e
+l'installazione può fallire. È successo con Python 3.15: la compilazione di Pillow 11.3.0 si
+fermava con un errore su `zlib`.
 
-Prima di cambiare `PYTHON_VERSION`, controlla su [PyPI](https://pypi.org) che tutte le
+Prima di cambiare `installer-python`, controlla su [PyPI](https://pypi.org) che tutte le
 dipendenze con codice compilato (ad esempio wxPython e Pillow) abbiano un wheel a 64 bit per
 quella versione di Python e che `pyproject.toml` consenta quelle versioni. Poi ricompila e
 prova l'installazione.
@@ -67,13 +69,16 @@ prova l'installazione.
 L'installer usa **NScurl** (built-in NSIS) — nessuna DLL esterna richiesta.
 
 ```nsi
-NScurl::http GET "http://1.1.1.1/" "$INSTDIR\nettest.tmp" /TIMEOUT 10000 /END
+NScurl::http GET "http://1.1.1.1/" "$PLUGINSDIR\nettest.tmp" /TIMEOUT 10000 /END
 Pop $0   ; "OK" oppure stringa di errore
-Delete "$INSTDIR\nettest.tmp"
+Delete "$PLUGINSDIR\nettest.tmp"
 ```
 
 URL di test: `http://1.1.1.1/` — IP di Cloudflare, risponde sempre in pochi millisecondi
 senza SSL, evitando possibili blocchi TLS.
+
+Il test (se l'opzione è spuntata) viene eseguito **prima** di rimuovere un'eventuale versione
+precedente: senza connessione la vecchia versione resta installata.
 
 ## Plugin usati e cartelle Unicode
 
@@ -98,19 +103,24 @@ Il testo della rotella è localizzato (`STR_WAIT_SPIN`, italiano/inglese). I fil
 (`uv_install.log` e la copia `uv_install.log.rd`) stanno in `$PLUGINSDIR`, che NSIS elimina
 al termine dell'installazione.
 
+`BusyBarStart` / `BusyBarStop` sono usate anche durante la rimozione della versione precedente
+(vedi [Disinstallazione e aggiornamento](#disinstallazione-e-aggiornamento)).
+
 ## Struttura delle cartelle
 
 ```
 installer/
 ├── songpress__x64.nsi
 ├── songpressplusplus.ico
-├── license.txt
 ├── uv-x86_64/               ← uv a 64 bit (x86_64 / AMD64)
 │   └── uv.exe
 └── tools/
     ├── rcedit-x64.exe
     └── set_iconx64.bat
 ```
+
+`license.txt` e `pyproject.toml` stanno invece nella radice del progetto, un livello sopra
+`installer/`.
 
 > La cartella `plugins/` non è necessaria: l'installer usa soltanto plugin
 > già inclusi in NSIS (NScurl, ExecDos, nsExec, ...) e non richiede DLL esterne.
@@ -176,13 +186,15 @@ che non richiede privilegi elevati.
 installato**, non sempre su `C:`: se si installa in `D:\Songpress++` i dati sono in
 `D:\Songpress++\Songpress\`.
 
-L'intera cartella `templates\` (incluse tutte le sottocartelle: `songs`, `slides`, `fonts`
-e qualsiasi aggiunta futura) viene copiata ricorsivamente dall'albero del pacchetto uv
-in `<cartella di installazione>\Songpress\templates\` durante l'installazione.
+L'intera cartella `templates\` del pacchetto uv viene copiata ricorsivamente in
+`<cartella di installazione>\Songpress\templates\` durante l'installazione.
+
+Se in un aggiornamento si sceglie una cartella diversa dalla precedente, l'installer **sposta**
+la cartella `Songpress` in quella nuova (i file dell'utente prevalgono; l'originale è cancellato
+solo se la copia riesce).
 
 Se la cartella di installazione non è scrivibile, il programma prova `X:\Songpress` sulla stessa
-unità e solo in ultima istanza ripiega su `%APPDATA%\Songpress++` (percorso usato dalle
-versioni precedenti).
+unità e solo in ultima istanza ripiega su `%APPDATA%\Songpress++`.
 
 Il log di avvio `startup.log` (diagnostica di avvio e doppio clic sui file) viene scritto nella
 `<cartella di installazione>`, quindi anch'esso **sull'unità dove Songpress++ è installato**. Lo scrive
@@ -199,18 +211,18 @@ impedisce di ripetere l'operazione.
 
 ### Disinstallazione e aggiornamento
 
-- **Disinstallazione normale**: poiché la cartella `Songpress` (template, font, dizionario
-  personale, dizionari scaricati) può contenere file personali, l'uninstaller **chiede
-  conferma** se rimuoverla insieme al programma (default: **No**, cioè conserva). Se esiste
-  ancora un residuo in `%APPDATA%\Songpress++` (versioni precedenti) viene chiesto
-  separatamente se eliminarlo (default: No). Scegliendo di conservare la cartella `Songpress`,
-  la cartella di installazione non viene rimossa.
-- **`startup.log`**: viene sempre rimosso dall'uninstaller, senza chiedere conferma (è solo un log
-  diagnostico). Viene rimosso anche l'eventuale `%LOCALAPPDATA%\Songpress++\startup.log` lasciato
-  dalle versioni precedenti, così la cartella di installazione può essere eliminata del tutto.
-- **Aggiornamento** (la versione precedente viene rimossa in modalità silenziosa `/S`): non
-  viene mostrata alcuna domanda e la cartella `Songpress` **viene sempre conservata**, così non
-  si perdono template e parole aggiunte al dizionario.
+- **Disinstallazione normale**: l'uninstaller **chiede conferma** prima di rimuovere
+  `<cartella di installazione>\Songpress\` (default: **No**, cioè conserva). Per un eventuale residuo in
+  `%APPDATA%\Songpress++` (versioni precedenti) la domanda è separata (default: No).
+- **`startup.log`**: viene sempre rimosso dall'uninstaller, senza chiedere conferma.
+- **Aggiornamento**: l'installer legge dal registro dove si trova la versione precedente (anche su
+  un'altra unità) e **propone la stessa cartella**. Dopo l'avviso OK / Annulla, la rimozione si
+  vede nella pagina di avanzamento (sezione `-RemovePrevious`, che deve restare la prima).
+  La vecchia versione è rimossa con `/S`, quindi i dati utente sono sempre conservati. Gli
+  uninstaller delle versioni precedenti possono mostrare ancora il messaggio finale di rimozione.
+- **Versione precedente irraggiungibile** (unità scollegata, lettera cambiata): si può scegliere
+  **Riprova**, **Ignora** (installa senza rimuoverla; con `/S` è automatico) o **Interrompi**.
+  Ignorando, i dati rimasti su quell'unità non vengono spostati.
 
 ## Font nella cartella `templates\fonts\` — obbligatori e facoltativi
 
@@ -235,8 +247,8 @@ fallback di sistema, che non è un file di questa cartella.
 
 ## Opzioni della pagina di installazione
 
-Songpress++ viene installato sempre in `%LOCALAPPDATA%\Songpress++` e crea le
-scorciatoie nel menu Start. La pagina delle opzioni permette di configurare:
+Songpress++ propone come cartella `%LOCALAPPDATA%\Songpress++` (modificabile, esclusa
+«Programmi») e crea le scorciatoie nel menu Start. La pagina delle opzioni permette di configurare:
 
 | Opzione | Default | Descrizione |
 |---------|---------|-------------|
@@ -259,19 +271,17 @@ i ProgID legacy:
 - **In fase di installazione**: prima di registrare le nuove associazioni, vengono rimossi
   `HKCU\Software\Classes\Songpress.crd`, `HKCU\Software\Classes\Songpress.ChordPro` e le
   relative voci `OpenWithProgids` per tutte le estensioni gestite (`.crd`, `.pro`, `.chopro`,
-  `.chordpro`, `.cho`).
+  `.chordpro`, `.cho`, `.tab`, `.sng`).
 - **In fase di disinstallazione**: vengono rimossi entrambi i ProgID legacy e le relative
-  voci `OpenWithProgids`; successivamente vengono rimossi in modo **selettivo** anche tutti
-  i riferimenti a `SongpressPlusPlus.ChordPro`: il valore `Default` e la voce
-  `OpenWithProgids` per ciascuna estensione gestita, più la chiave
-  `HKCU\Software\Classes\SongpressPlusPlus.ChordPro`. Le chiavi `.EXT` stesse **non vengono
-  cancellate**, per non rimuovere accidentalmente le associazioni di altri programmi
-  eventualmente presenti sullo stesso sistema.
+  voci `OpenWithProgids`; successivamente la macro `APP_UNASSOCIATE` cancella, per ogni estensione
+  gestita, l'intera chiave `HKCU\Software\Classes\.EXT`, più la chiave
+  `HKCU\Software\Classes\SongpressPlusPlus.ChordPro`. Attenzione: eventuali associazioni di
+  altri programmi registrate dall'utente sotto le stesse chiavi `.EXT` vengono rimosse.
 
 ## Spazio richiesto visualizzato dal wizard
 
 Nella pagina di scelta della cartella il wizard mostra lo spazio richiesto (ad esempio
-`Spazio richiesto: 249.0 MB`). Il valore **non è calcolato da NSIS**: va scritto **a mano**
+`Spazio richiesto: 266.0 MB`). Il valore **non è calcolato da NSIS**: va scritto **a mano**
 nel file `.nsi`, nella riga `AddSize` della `Section "Songpress++"`. Quando la dimensione
 reale dell'installazione cambia, va aggiornato a mano in `songpress__x64.nsi`.
 
@@ -284,11 +294,11 @@ dichiara una stima con `AddSize`:
 ```nsi
 Section "Songpress++" SongpressSection
   SectionIn RO
-  AddSize 255000   ; spazio stimato: ~250 MB (uv + Python + pacchetti)
+  AddSize 272349   ; spazio stimato: ~266 MB (uv + Python + pacchetti)
   SetOutPath "$INSTDIR"
 ```
 
-Il valore `255000` è espresso in KB e corrisponde a circa 250 MB (255000 ÷ 1024 ≈ 249 MB). Se l'installazione reale
+Il valore `272349` è espresso in KB e corrisponde a circa 266 MB (272349 ÷ 1024 ≈ 266 MB). Se l'installazione reale
 cambia dimensione in futuro, aggiorna questo valore misurando le cartelle
 `$INSTDIR\bin`, `$INSTDIR\tools` e `$INSTDIR\python` dopo un'installazione completa.
 
@@ -308,7 +318,7 @@ Il valore per `AddSize` si misura a mano dopo un'installazione completa:
    "{0:N0} KB  ({1:N1} MB)" -f ($b/1KB), ($b/1MB)
    ```
 
-   Il numero in **KB** è quello da scrivere in `AddSize` (ad esempio `255000` ≈ 249 MB). Per vedere
+   Il numero in **KB** è quello da scrivere in `AddSize` (ad esempio `272349` ≈ 266 MB). Per vedere
    quale parte pesa di più:
 
    ```powershell
@@ -318,7 +328,7 @@ Il valore per `AddSize` si misura a mano dopo un'installazione completa:
    }
    ```
 
-   Le cartelle da aspettarsi sono `bin`, `tools`, `python` e `Songpress` (template e font).
+   Le cartelle da aspettarsi sono `bin`, `tools` e `python`, più `Songpress` (template e font).
 3. **Aggiorna `AddSize`** in `songpress__x64.nsi`. Conviene arrotondare per eccesso di qualche
    percento, così il wizard non sottostima lo spazio.
 
@@ -391,14 +401,14 @@ aggiorna automaticamente la cache icone di Windows e riavvia Explorer.
 **Sintomo:** Dopo un'installazione standard, Songpress++ non appare nella griglia delle
 app del menu Start di Windows 11.
 
-**Causa:** Se `DoInstallLocal` chiama `Abort` (ad esempio perché `uv` fallisce o l'exe
-non viene trovato), l'esecuzione esce dalla `Section` principale prima che il
-collegamento nel menu Start venga creato.
+**Causa:** il collegamento può mancare se non viene creato dalla `Section` principale, oppure
+se Windows non aggiorna subito la cache del menu Start.
 
-**Fix applicato nello script `.nsi`:** Nella `Section -Post` (eseguita sempre,
-anche in caso di `Abort`) è stato aggiunto un blocco di fallback che ricrea il
-collegamento se mancante, e forza l'aggiornamento della cache di Windows tramite
-`SHChangeNotify`. Inoltre, nella pagina finale del wizard viene mostrato il messaggio:
+**Fix applicato nello script `.nsi`:** Nella `Section -Post` un blocco di fallback ricrea il
+collegamento se mancante e forza l'aggiornamento della cache di Windows tramite
+`SHChangeNotify`. Se l'installazione viene interrotta con `Abort` (ad esempio perché `uv`
+fallisce), `-Post` **non** viene eseguita. Inoltre, nella pagina finale del wizard viene mostrato
+il messaggio:
 
 - 🇮🇹 *Per completare l'installazione e visualizzare Songpress++ nel menu Start, è consigliato riavviare il computer.*
 - 🇬🇧 *To complete the installation and make Songpress++ appear in the Start menu, it is recommended to restart your computer.*

@@ -50,13 +50,14 @@ so it does not need to be updated manually in the NSI script.
 
 ## Python version and dependencies
 
-The script pins the Python version with `--python` in `uv tool install`, through the line
-`!define PYTHON_VERSION "3.14"`. Without it `uv` may pick a version so recent that some
-dependencies have no pre-built package (wheel) yet: `uv` then tries to build them from source
-and the installation may fail. This happened with Python 3.15: building Pillow 11.3.0 stopped
-with a `zlib` error.
+The script pins the Python version with `--python` in `uv tool install`. The value is **not
+written in the `.nsi` file**: it is read at compile time from `pyproject.toml`, section
+`[tool.songpress]`, key `installer-python` (if it is missing, compilation stops with an error).
+Without it `uv` may pick a version so recent that some dependencies have no pre-built package
+(wheel) yet: `uv` then tries to build them from source and the installation may fail. This
+happened with Python 3.15: building Pillow 11.3.0 stopped with a `zlib` error.
 
-Before changing `PYTHON_VERSION`, check on [PyPI](https://pypi.org) that every dependency with
+Before changing `installer-python`, check on [PyPI](https://pypi.org) that every dependency with
 compiled code (for example wxPython and Pillow) has a 64-bit wheel for that Python version and
 that `pyproject.toml` allows those versions. Then recompile and test the installation.
 
@@ -65,13 +66,16 @@ that `pyproject.toml` allows those versions. Then recompile and test the install
 The installer uses **NScurl** (built-in NSIS) — no external DLL required.
 
 ```nsi
-NScurl::http GET "http://1.1.1.1/" "$INSTDIR\nettest.tmp" /TIMEOUT 10000 /END
+NScurl::http GET "http://1.1.1.1/" "$PLUGINSDIR\nettest.tmp" /TIMEOUT 10000 /END
 Pop $0   ; "OK" or error string
-Delete "$INSTDIR\nettest.tmp"
+Delete "$PLUGINSDIR\nettest.tmp"
 ```
 
 URL: `http://1.1.1.1/` — Cloudflare's IP, always responds in milliseconds without SSL,
 avoiding potential TLS hangs.
+
+The check (if the option is ticked) runs **before** any previous version is removed: with no
+connection the old version stays installed.
 
 ## Plugins used and Unicode folders
 
@@ -96,19 +100,24 @@ The spinner text is localized (`STR_WAIT_SPIN`, Italian/English). The temporary 
 (`uv_install.log` and its copy `uv_install.log.rd`) live in `$PLUGINSDIR`, which NSIS
 deletes when the installation ends.
 
+`BusyBarStart` / `BusyBarStop` are also used while the previous version is being removed
+(see [Uninstall and upgrade](#uninstall-and-upgrade)).
+
 ## Folder structure
 
 ```
 installer/
 ├── songpress__x64.nsi
 ├── songpressplusplus.ico
-├── license.txt
 ├── uv-x86_64/               ← uv, 64-bit (x86_64 / AMD64)
 │   └── uv.exe
 └── tools/
     ├── rcedit-x64.exe
     └── set_iconx64.bat
 ```
+
+`license.txt` and `pyproject.toml` live in the project root instead, one level above
+`installer/`.
 
 > The `plugins/` folder is not needed: the installer only uses plugins already
 > bundled with NSIS (NScurl, ExecDos, nsExec, ...) and requires no external DLLs.
@@ -174,13 +183,15 @@ requires no elevated privileges.
 installed**, not always on `C:`: if you install to `D:\Songpress++` the data is in
 `D:\Songpress++\Songpress\`.
 
-The entire `templates\` folder (including all subfolders: `songs`, `slides`, `fonts`
-and any future additions) is copied recursively from the uv package tree
-into `<install folder>\Songpress\templates\` at install time.
+The entire `templates\` folder of the uv package is copied recursively into
+`<install folder>\Songpress\templates\` at install time.
 
-If the install folder is not writable, the program tries `X:\Songpress` on the same drive
-and only as a last resort falls back to `%APPDATA%\Songpress++` (the location used by
-earlier versions).
+If an upgrade uses a folder different from the previous one, the installer **moves** the
+`Songpress` folder to the new one (the user's files win; the original is deleted only if the
+copy succeeds).
+
+If the install folder is not writable, the program tries `X:\Songpress` on the same drive and
+only as a last resort falls back to `%APPDATA%\Songpress++`.
 
 The startup log `startup.log` (start-up and double-click diagnostics) is written to the
 `<install folder>`, so it too lives **on the drive where Songpress++ is installed**. A single
@@ -197,18 +208,18 @@ repeated.
 
 ### Uninstall and upgrade
 
-- **Normal uninstall**: since the `Songpress` folder (templates, fonts, personal dictionary,
-  downloaded dictionaries) may contain personal files, the uninstaller **asks for
-  confirmation** before removing it along with the program (default: **No**, i.e. keep it).
-  If a leftover still exists in `%APPDATA%\Songpress++` (earlier versions) the user is asked
-  separately whether to delete it (default: No). If the `Songpress` folder is kept, the
-  install folder itself is not removed.
-- **`startup.log`**: always removed by the uninstaller, without asking (it is only a diagnostic
-  log). Any `%LOCALAPPDATA%\Songpress++\startup.log` left by earlier versions is removed too, so
-  the install folder can be deleted completely.
-- **Upgrade** (the previous version is removed silently with `/S`): no question is shown and
-  the `Songpress` folder is **always kept**, so templates and words added to the dictionary
-  are not lost.
+- **Normal uninstall**: the uninstaller **asks for confirmation** before removing
+  `<install folder>\Songpress\` (default: **No**, i.e. keep it). A leftover in
+  `%APPDATA%\Songpress++` (earlier versions) is asked about separately (default: No).
+- **`startup.log`**: always removed by the uninstaller, without asking.
+- **Upgrade**: the installer reads from the registry where the previous version is (even on
+  another drive) and **suggests the same folder**. After the OK / Cancel warning, the removal is
+  shown on the progress page (`-RemovePrevious` section, which must remain first). The old version
+  is removed with `/S`, so user data is always kept. Uninstallers of earlier versions may still
+  show the final removal message.
+- **Previous version unreachable** (drive disconnected, letter changed): you can choose
+  **Retry**, **Ignore** (install without removing it; automatic with `/S`) or **Abort**.
+  When ignoring, data left on that drive is not moved.
 
 ## Fonts in the `templates\fonts\` folder — mandatory and optional
 
@@ -232,8 +243,8 @@ is not a file in this folder.
 
 ## Installer page options
 
-Songpress++ is always installed to `%LOCALAPPDATA%\Songpress++` and creates Start
-menu shortcuts. The options page lets you configure:
+Songpress++ suggests `%LOCALAPPDATA%\Songpress++` as the install folder (it can be
+changed, except to «Program Files») and creates Start menu shortcuts. The options page lets you configure:
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -256,18 +267,17 @@ legacy ProgIDs:
 - **During installation**: before registering the new associations, the script removes
   `HKCU\Software\Classes\Songpress.crd`, `HKCU\Software\Classes\Songpress.ChordPro` and
   their `OpenWithProgids` entries for each managed extension (`.crd`, `.pro`, `.chopro`,
-  `.chordpro`, `.cho`).
+  `.chordpro`, `.cho`, `.tab`, `.sng`).
 - **During uninstallation**: both legacy ProgID keys and their `OpenWithProgids` entries
-  are deleted; then all references to `SongpressPlusPlus.ChordPro` are removed
-  **selectively**: the `Default` value and the `OpenWithProgids` entry for each managed
-  extension, plus the `HKCU\Software\Classes\SongpressPlusPlus.ChordPro` key itself.
-  The `.EXT` keys are **not deleted outright**, to avoid accidentally removing associations
-  belonging to other programs on the same system.
+  are deleted; then the `APP_UNASSOCIATE` macro deletes, for each managed extension, the whole
+  `HKCU\Software\Classes\.EXT` key, plus the
+  `HKCU\Software\Classes\SongpressPlusPlus.ChordPro` key. Note: any associations of other
+  programs registered for the user under the same `.EXT` keys are removed.
 
 ## Required disk space shown by the wizard
 
 On the folder selection page the wizard shows the required space (for example
-`Space required: 249.0 MB`). The value is **not calculated by NSIS**: it must be written **by hand**
+`Space required: 266.0 MB`). The value is **not calculated by NSIS**: it must be written **by hand**
 in the `.nsi` file, on the `AddSize` line of `Section "Songpress++"`. When the real
 installation size changes, update it by hand in `songpress__x64.nsi`.
 
@@ -280,11 +290,11 @@ declares an estimate with `AddSize`:
 ```nsi
 Section "Songpress++" SongpressSection
   SectionIn RO
-  AddSize 255000   ; estimated size: ~250 MB (uv + Python + packages)
+  AddSize 272349   ; estimated size: ~266 MB (uv + Python + packages)
   SetOutPath "$INSTDIR"
 ```
 
-The value `255000` is expressed in KB and equals about 250 MB (255000 ÷ 1024 ≈ 249 MB). If the real installation size changes
+The value `272349` is expressed in KB and equals about 266 MB (272349 ÷ 1024 ≈ 266 MB). If the real installation size changes
 in the future, update this value by measuring the `$INSTDIR\bin`, `$INSTDIR\tools` and
 `$INSTDIR\python` folders after a complete installation.
 
@@ -304,7 +314,7 @@ The `AddSize` value is measured by hand after a complete installation:
    "{0:N0} KB  ({1:N1} MB)" -f ($b/1KB), ($b/1MB)
    ```
 
-   The number in **KB** is the one to write in `AddSize` (for example `255000` ≈ 249 MB). To see
+   The number in **KB** is the one to write in `AddSize` (for example `272349` ≈ 266 MB). To see
    which part weighs the most:
 
    ```powershell
@@ -314,7 +324,7 @@ The `AddSize` value is measured by hand after a complete installation:
    }
    ```
 
-   Expected folders are `bin`, `tools`, `python` and `Songpress` (templates and fonts).
+   Expected folders are `bin`, `tools` and `python`, plus `Songpress` (templates and fonts).
 3. **Update `AddSize`** in `songpress__x64.nsi`. Rounding up by a few percent is advisable,
    so the wizard does not underestimate the space.
 
@@ -387,12 +397,13 @@ refreshes the Windows icon cache and restarts Explorer.
 **Symptom:** After a standard installation, Songpress++ does not appear in the Windows 11
 Start menu app grid.
 
-**Cause:** If `DoInstallLocal` calls `Abort` (e.g. because `uv` fails or the exe is not
-found), execution jumps out of the main `Section` before the Start menu shortcut is created.
+**Cause:** the shortcut may be missing if the main `Section` does not create it, or if Windows
+does not refresh the Start menu cache right away.
 
-**Fix applied in the `.nsi` script:** A fallback block in `Section -Post` (which always
-runs, even after `Abort`) recreates the shortcut if missing and calls `SHChangeNotify` to
-notify Windows of the change. The installer's finish page also shows the message:
+**Fix applied in the `.nsi` script:** A fallback block in `Section -Post` recreates the shortcut
+if missing and calls `SHChangeNotify` to notify Windows of the change. If the installation is
+stopped by `Abort` (e.g. because `uv` fails), `-Post` is **not** run. The installer's finish page
+also shows the message:
 
 - 🇮🇹 *Per completare l'installazione e visualizzare Songpress++ nel menu Start, è consigliato riavviare il computer.*
 - 🇬🇧 *To complete the installation and make Songpress++ appear in the Start menu, it is recommended to restart your computer.*

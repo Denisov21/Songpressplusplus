@@ -1756,7 +1756,7 @@ Le parole aggiunte con **Aggiungi al dizionario** vengono salvate, una per riga,
 | Sistema | Percorso |
 | --- | --- |
 | **Linux/Debian** | `~/.config/songpress/user_dict.txt` |
-| **Windows** | `%APPDATA%\Songpress\user_dict.txt` |
+| **Windows** | `<cartella di installazione>\Songpress\user_dict.txt` |
 | **macOS** | `~/Library/Application Support/Songpress/user_dict.txt` |
 
 Dal pannello *Opzioni ortografia…* i pulsanti **Apri…** e **Svuota** permettono rispettivamente di aprire il file nell'editor di sistema o di azzerarlo.
