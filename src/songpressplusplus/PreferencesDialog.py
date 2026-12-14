@@ -581,7 +581,7 @@ class PreferencesDialog(wx.Dialog):
         self.labelTitleLine.Wrap(-1)
         bSizerTitleLine.Add(self.labelTitleLine, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
         self._titleSpinPanel = wx.Panel(self.formatPanel, wx.ID_ANY)
-        self.titleLineWidthSpin = wx.SpinCtrl(self._titleSpinPanel, wx.ID_ANY, "4", wx.DefaultPosition, wx.Size(60 + _SPIN_EXTRA_WIDTH, -1), wx.SP_ARROW_KEYS, 1, 5, 4)
+        self.titleLineWidthSpin = wx.SpinCtrl(self._titleSpinPanel, wx.ID_ANY, "2", wx.DefaultPosition, wx.Size(60 + _SPIN_EXTRA_WIDTH, -1), wx.SP_ARROW_KEYS, 1, 5, 2)
         titleSpinSizer = wx.BoxSizer(wx.HORIZONTAL)
         titleSpinSizer.Add(self.titleLineWidthSpin, 0, 0, 0)
         self._titleSpinPanel.SetSizer(titleSpinSizer)

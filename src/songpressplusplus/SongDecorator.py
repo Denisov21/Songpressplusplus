@@ -182,7 +182,7 @@ class SongDecorator(object):
         # Scale factor to compensate SetUserScale on DC (pen widths are scaled too)
         self.pen_scale = 1.0
         # Configurable line widths (logical pixels, compensated for DC scale)
-        self.titleLineWidth = 4
+        self.titleLineWidth = 2
         self.verseBoxWidth = 1
         # Whether to draw label rectangles (False when labelVerses is off)
         self.drawLabels = False

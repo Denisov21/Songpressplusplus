@@ -60,7 +60,7 @@ class Preferences(object):
         self.decorator = StandardVerseNumbers.Decorator(self.decoratorFormat)
         self.notations = [enNotation, itNotation, itUcNotation, deNotation, tradDeNotation, frNotation, ptNotation, nashvilleNotation, romanNotation]
         self.easyChordsGroup = {}
-        self.titleLineWidth = 4
+        self.titleLineWidth = 2
         self.verseBoxWidth = 1
         self.Load()
 
@@ -181,7 +181,7 @@ class Preferences(object):
             self.showRecentFiles = True
         self.config.SetPath('/Format/Style')
         titleLineWidth = self.config.Read('TitleLineWidth')
-        self.titleLineWidth = int(titleLineWidth) if titleLineWidth else 4
+        self.titleLineWidth = int(titleLineWidth) if titleLineWidth else 2
         verseBoxWidth = self.config.Read('VerseBoxWidth')
         self.verseBoxWidth = int(verseBoxWidth) if verseBoxWidth else 1
         self._LoadKlavierColour()
