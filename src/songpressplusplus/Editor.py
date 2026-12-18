@@ -362,6 +362,102 @@ class Editor(StyledTextCtrl):
         self.Colourise(0, -1)
         self.Refresh()
 
+    # --- Ricerca robusta con i simboli SMP -----------------------------------
+    # La ricerca di Scintilla non trova i simboli musicali (U+1D100...) scritti
+    # nel campo "Trova": per le stringhe con caratteri fuori dal BMP, e senza
+    # espressioni regolari, cerchiamo direttamente sui byte UTF-8 del documento.
+
+    @staticmethod
+    def _HasSmp(s):
+        return any(ord(c) > 0xFFFF for c in s)
+
+    def _RawDoc(self):
+        try:
+            return bytes(self.GetTextRaw())
+        except Exception:
+            return self.GetText().encode('utf-8')
+
+    def _PyFind(self, st, flags, start, end, last=False):
+        """Cerca *st* nel documento tra i byte start..end.
+
+        Restituisce (inizio, fine) in byte della prima occorrenza (l'ultima se
+        last=True), oppure (-1, -1). Rispetta 'maiuscole/minuscole' e
+        'parole intere'."""
+        raw = self._RawDoc()
+        doc = raw.decode('utf-8', 'surrogateescape')
+        match_case = bool(flags & STC_FIND_MATCHCASE)
+
+        def fold(s):
+            if match_case:
+                return s
+            # minuscolo carattere per carattere: la lunghezza non cambia
+            return ''.join(ch.lower() if len(ch.lower()) == 1 else ch for ch in s)
+
+        hay, needle = fold(doc), fold(st)
+        if not needle:
+            return -1, -1
+        n = len(needle)
+        cs = len(raw[:max(0, start)].decode('utf-8', 'surrogateescape'))
+        ce = len(doc) if end < 0 else len(raw[:end].decode('utf-8', 'surrogateescape'))
+
+        def isw(ch):
+            return ch.isalnum() or ch == '_'
+
+        whole = bool(flags & STC_FIND_WHOLEWORD)
+
+        def ok(i):
+            if not whole:
+                return True
+            if i > 0 and isw(hay[i - 1]) and isw(needle[0]):
+                return False
+            j = i + n
+            if j < len(hay) and isw(hay[j]) and isw(needle[-1]):
+                return False
+            return True
+
+        if last:
+            i = hay.rfind(needle, cs, ce)
+            while i != -1 and not ok(i):
+                i = hay.rfind(needle, cs, i + n - 1)
+        else:
+            i = hay.find(needle, cs, ce)
+            while i != -1 and not ok(i):
+                i = hay.find(needle, i + 1, ce)
+        if i == -1:
+            return -1, -1
+
+        def c2b(k):
+            return len(doc[:k].encode('utf-8', 'surrogateescape'))
+
+        return c2b(i), c2b(i + n)
+
+    def FindRange(self, st, flags, start, end):
+        """Come FindText, ma funziona anche con i simboli SMP.
+
+        Restituisce sempre (inizio, fine) in byte, oppure (-1, -1)."""
+        if st and not (flags & STC_FIND_REGEXP) and self._HasSmp(st):
+            return self._PyFind(st, flags, start, end)
+        r = self.FindText(start, end, st, flags)
+        if isinstance(r, tuple):
+            return r[0], r[1]
+        if r == -1:
+            return -1, -1
+        return r, r + len(st.encode('utf-8'))
+
+    def SearchFrom(self, st, flags, down=True):
+        """Cerca *st* a partire dalla selezione (già ridotta a un punto dal
+        chiamante), in basso o in alto. Restituisce (inizio, fine) o (-1, -1)."""
+        if st and not (flags & STC_FIND_REGEXP) and self._HasSmp(st):
+            anchor = self.GetSelectionStart()
+            if down:
+                return self._PyFind(st, flags, anchor, self.GetLength())
+            return self._PyFind(st, flags, 0, anchor, last=True)
+        self.SearchAnchor()
+        p = self.SearchNext(flags, st) if down else self.SearchPrev(flags, st)
+        if p == -1:
+            return -1, -1
+        return p, p + len(st.encode('utf-8'))
+
     # --- Find highlight (indicatore STC n. 8, sfondo giallo) ---------------
 
     FIND_INDICATOR = 8
@@ -384,13 +480,13 @@ class Editor(StyledTextCtrl):
         total = self.GetLength()
         p = 0
         while True:
-            result = self.FindText(p, total, word, flags)
-            pos = result[0] if isinstance(result, tuple) else result
+            pos, pend = self.FindRange(word, flags, p, total)
             if pos == -1:
                 break
-            # len in bytes UTF-8 per IndicatorFillRange
-            byte_len = len(word.encode('utf-8'))
-            self.IndicatorFillRange(pos, byte_len)
+            # lunghezza in byte UTF-8 per IndicatorFillRange
+            byte_len = pend - pos
+            if byte_len > 0:
+                self.IndicatorFillRange(pos, byte_len)
             p = pos + max(1, byte_len)
 
     def ClearFindHighlight(self):

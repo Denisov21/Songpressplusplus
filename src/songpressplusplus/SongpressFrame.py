@@ -170,6 +170,7 @@ class SongpressFindReplaceDialog(object):
                   0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
         self.txtFind = wx.ComboBox(pg_find, value=init_find,
                                    size=(240, -1), style=wx.CB_DROPDOWN | wx.TE_PROCESS_ENTER)
+        self._ApplySymbolFont(self.txtFind)
         row_f.Add(self.txtFind, 1, wx.EXPAND)
         sz_find.Add(row_f, 0, wx.EXPAND | wx.ALL, 8)
 
@@ -206,6 +207,7 @@ class SongpressFindReplaceDialog(object):
                    size=(lbl_w, -1)), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
         self.txtFindR = wx.ComboBox(pg_repl, value=init_find,
                                     size=(240, -1), style=wx.CB_DROPDOWN | wx.TE_PROCESS_ENTER)
+        self._ApplySymbolFont(self.txtFindR)
         row_rf.Add(self.txtFindR, 1, wx.EXPAND)
         sz_repl.Add(row_rf, 0, wx.EXPAND | wx.ALL, 8)
 
@@ -356,6 +358,22 @@ class SongpressFindReplaceDialog(object):
     # Helpers
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _ApplySymbolFont(ctrl):
+        """Su Windows il campo non ha un font di riserva per i simboli SMP
+        (compare un quadratino): usa Segoe UI Symbol, che li contiene."""
+        if wx.Platform != '__WXMSW__':
+            return
+        try:
+            base = ctrl.GetFont()
+            f = wx.Font(base.GetPointSize(), wx.FONTFAMILY_DEFAULT,
+                        wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL,
+                        False, 'Segoe UI Symbol')
+            if f.IsOk():
+                ctrl.SetFont(f)
+        except Exception:
+            pass
+
     def _IsReplaceTab(self):
         return self.notebook.GetSelection() == 1
 
@@ -479,17 +497,14 @@ class SongpressFindReplaceDialog(object):
         if down:
             s, e = text.GetSelection()
             text.SetSelection(e, e)
-            from_start = s == 0
-            text.SearchAnchor()
-            p = text.SearchNext(flags, st)
+            from_start = e == 0   # la ricerca parte davvero dall'inizio (non da un'occorrenza trovata a pos. 0)
         else:
             s, e = text.GetSelection()
             text.SetSelection(s, s)
             from_start = s == text.GetLength()
-            text.SearchAnchor()
-            p = text.SearchPrev(flags, st)
+        p, pe = text.SearchFrom(st, flags, down)   # funziona anche con i simboli SMP
         if p != -1:
-            text.SetSelection(p, p + len(st))
+            text.SetSelection(p, pe)   # byte, non caratteri
             text.EnsureCaretVisible()
             self.lblCount.SetLabel(u"")
             self.lblCount.SetForegroundColour(wx.Colour(0, 100, 180))
@@ -521,7 +536,10 @@ class SongpressFindReplaceDialog(object):
                         self._OnFindNext(evt, silent_wrap=True)
             else:
                 # Messaggio inline invece di MessageDialog modale
-                self.lblCount.SetLabel(_(u"The specified text was not found"))
+                _msg = _(u"The specified text was not found")
+                if any(ord(c) > 127 for c in st):   # DEBUG: togliere
+                    _msg += u"  [" + u" ".join(u"U+%04X" % ord(c) for c in st[:6]) + u"]"
+                self.lblCount.SetLabel(_msg)
                 self.lblCount.SetForegroundColour(wx.Colour(180, 0, 0))
                 self.dialog.Layout()
                 self.dialog.Fit()
@@ -538,12 +556,11 @@ class SongpressFindReplaceDialog(object):
         count = 0
         p = 0
         while True:
-            result = text.FindText(p, total, st, flags)
-            pos = result[0] if isinstance(result, tuple) else result
+            pos, pend = text.FindRange(st, flags, p, total)
             if pos == -1:
                 break
             count += 1
-            p = pos + max(1, len(st))
+            p = pos + max(1, pend - pos)
         msg = _(u"%d match found") % count if count == 1 else _(u"%d matches found") % count
         self.lblCount.SetLabel(msg)
         self.dialog.Layout()
@@ -592,13 +609,11 @@ class SongpressFindReplaceDialog(object):
             c = 0
             p = 0
             while True:
-                result = text.FindText(p, text.GetLength(), st, flags)
-                pos = result[0] if isinstance(result, tuple) else result
+                pos, match_end = text.FindRange(st, flags, p, text.GetLength())
                 if pos == -1:
                     break
-                # result[1] contiene la fine del match (fondamentale per regex,
+                # match_end e' la fine del match (fondamentale per regex,
                 # dove la lunghezza del match può differire da len(st)).
-                match_end = result[1] if isinstance(result, tuple) else pos + len(st)
                 text.SetTargetStart(pos)
                 text.SetTargetEnd(match_end)
                 p = pos + text.ReplaceTarget(r)
@@ -10576,18 +10591,11 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if not st:
             return
         text = self.text
-        if down:
-            s, e = text.GetSelection()
-            text.SetSelection(e, e)
-            text.SearchAnchor()
-            p = text.SearchNext(flags, st)
-        else:
-            s, e = text.GetSelection()
-            text.SetSelection(s, s)
-            text.SearchAnchor()
-            p = text.SearchPrev(flags, st)
+        s, e = text.GetSelection()
+        text.SetSelection(e, e) if down else text.SetSelection(s, s)
+        p, pe = text.SearchFrom(st, flags, down)   # funziona anche con i simboli SMP
         if p != -1:
-            text.SetSelection(p, p + len(st))
+            text.SetSelection(p, pe)   # byte, non caratteri
             text.EnsureCaretVisible()
         else:
             # Ricomincia dall'inizio/fine
@@ -13456,13 +13464,17 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 self.text.SetSelection(s, e)
                 self.StripSelection()
                 s2, e2 = self.text.GetSelection()
+                # Le posizioni di Scintilla sono in BYTE UTF-8: un simbolo
+                # musicale (U+1D100...) vale 1 carattere ma 4 byte.
                 if c != -1:
+                    cb = len(st[:c].encode('utf-8'))
                     sel_text = self.text.GetSelectedText()
                     self.text.ReplaceSelection(st[:c] + sel_text + st[c + 1:])
-                    self.text.SetSelection(s2 + c, e2 + c)
+                    self.text.SetSelection(s2 + cb, e2 + cb)
                 else:
                     self.text.ReplaceSelection(st)
-                    self.text.SetSelection(s2 + len(st), s2 + len(st))
+                    _end = s2 + len(st.encode('utf-8'))
+                    self.text.SetSelection(_end, _end)
         else:
             # --- Cursore singolo: comportamento originale ---
             # Se si inserisce una direttiva/blocco ('{...') con il cursore dentro
@@ -13473,13 +13485,18 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.StripSelection()
             s, e = self.text.GetSelection()
             c = st.find('|')
+            # Posizioni di Scintilla in BYTE UTF-8 (un simbolo SMP = 4 byte):
+            # con len(st) il cursore finiva in mezzo al carattere e il carattere
+            # digitato dopo (es. spazio) lo spezzava in byte grezzi (xF0 x9D...).
             if c != -1:
+                cb = len(st[:c].encode('utf-8'))
                 sel_text = self.text.GetSelectedText()
                 self.text.ReplaceSelection(st[:c] + sel_text + st[c + 1:])
-                self.text.SetSelection(s + c, e + c)
+                self.text.SetSelection(s + cb, e + cb)
             else:
                 self.text.ReplaceSelection(st)
-                self.text.SetSelection(s + len(st), s + len(st))
+                _end = s + len(st.encode('utf-8'))
+                self.text.SetSelection(_end, _end)
 
     def OnTitle(self, evt):
         self._InsertOrSelectDirective(('title', 't'), "{title:|}")

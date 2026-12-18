@@ -413,6 +413,7 @@ class SongDecorator(object):
             return
 
         mode       = getattr(self, 'durationBeatsMode', 'number')
+        print('BEATS mode=%r beats=%r' % (mode, beats))   # DEBUG: togliere
         colour_hex = getattr(self, 'durationBeatsColourHex', '#6464C8')
         try:
             colour = wx.Colour(colour_hex)
@@ -469,13 +470,18 @@ class SongDecorator(object):
                 dot_y = int(chord_top) - mh - 1 - dot_r - 2
             else:
                 dot_y = int(chord_top) - dot_r - 2
-            box_w = max(int(chord_w), dot_r * 3 * beats)
-            self.dc.SetPen(wx.TRANSPARENT_PEN)
-            self.dc.SetBrush(wx.Brush(colour, wx.SOLID))
-            for i in range(beats):
-                frac  = (i + 0.5) / beats
+            beats_n = int(beats)
+            box_w = max(int(chord_w), dot_r * 3 * beats_n)
+            # Penna e pennello dello stesso colore (niente penna trasparente:
+            # su alcuni DC il riempimento con penna nulla non viene disegnato)
+            # e DrawEllipse con rettangolo esplicito.
+            self.dc.SetPen(wx.Pen(colour, 1, wx.PENSTYLE_SOLID))
+            self.dc.SetBrush(wx.Brush(colour, wx.BRUSHSTYLE_SOLID))
+            for i in range(beats_n):
+                frac  = (i + 0.5) / beats_n
                 dot_x = int(chord_left) + int(box_w * frac)
-                self.dc.DrawCircle(dot_x, dot_y, dot_r)
+                self.dc.DrawEllipse(dot_x - dot_r, dot_y - dot_r,
+                                    dot_r * 2 + 1, dot_r * 2 + 1)
             self.dc.SetBrush(wx.TRANSPARENT_BRUSH)
             self.dc.SetPen(wx.TRANSPARENT_PEN)
 
