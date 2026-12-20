@@ -2446,6 +2446,12 @@ class SongDecorator(object):
             _p = imgbox.resolve_path()
             _svg = _read_svg_text(_p)
             _sx = _sy = 1.0
+            # A schermo l'immagine resta con il canale alpha (sfondo trasparente:
+            # si vede la filigrana sotto). Solo stampa/PDF/anteprima di stampa
+            # precompongono l'alpha sul colore di pagina, perche' il PrinterDC
+            # non gestisce la trasparenza.
+            _keep_alpha = not (self._VectorTarget()
+                               or getattr(self, 'smp_via_bitmap', False))
             if (_svg is not None and getattr(imgbox, 'keysig', False)
                     and self._VectorTarget()):
                 bx = self._ImageLeft(imgbox, final_w)
@@ -2464,7 +2470,8 @@ class SongDecorator(object):
                 dh = max(1, int(round(final_h * _sy)))
                 _bg0 = getattr(self, 'bgColour', None)
                 _ckey = (hash(_svg), dw, dh,
-                         (_bg0.Red(), _bg0.Green(), _bg0.Blue()) if _bg0 else None)
+                         (_bg0.Red(), _bg0.Green(), _bg0.Blue()) if _bg0 else None,
+                         _keep_alpha)
                 _cached = SongDecorator._IMG_SVG_CACHE.get(_ckey)
                 if _cached is None:
                     img = _svg_to_wximage(_svg, dw, dh)
@@ -2484,7 +2491,7 @@ class SongDecorator(object):
             # Precomponi alpha su sfondo bianco (compatibilita' PrinterDC su Windows)
             if _svg is not None and _cached is not None:
                 bmp = _cached          # SVG gia' rasterizzato a questa scala
-            elif img.HasAlpha():
+            elif img.HasAlpha() and not _keep_alpha:
                 import array
                 _bg = getattr(self, 'bgColour', None)
                 _bgr = (_bg.Red(), _bg.Green(), _bg.Blue()) if _bg else (255, 255, 255)
@@ -2518,11 +2525,11 @@ class SongDecorator(object):
                 self.dc.SetUserScale(1.0, 1.0)
                 try:
                     self.dc.DrawBitmap(bmp, int(round(bx * _sx)),
-                                       int(round(by * _sy)), False)
+                                       int(round(by * _sy)), _keep_alpha)
                 finally:
                     self.dc.SetUserScale(_sx, _sy)
             else:
-                self.dc.DrawBitmap(bmp, bx, by, False)
+                self.dc.DrawBitmap(bmp, bx, by, _keep_alpha)
 
             # Bordo opzionale
             if imgbox.border > 0:
