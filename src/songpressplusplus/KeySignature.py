@@ -38,6 +38,8 @@ _SPACE = 250            # unita' del font per uno spazio del rigo
 _SPACE_PX = 8           # pixel logici per spazio del rigo con size=100%
 _VIEW_TOP = -520        # margine sopra il rigo (testa della chiave di violino)
 _VIEW_H = 2000
+_VIEW_H_G = 2300        # chiave di violino: la chiave scende sotto il rigo,
+                        # serve piu' spazio prima del testo che segue (Intro...)
 _BASS_TOP = 8 * _SPACE  # doppio rigo: quinta linea del rigo di fa
 _BRACE_SX = 2.2         # allargamento della graffa
 _BRACE_W = 230          # spazio a sinistra riservato alla graffa
@@ -205,11 +207,11 @@ def build_svg(count, kind, size=100, clef='G'):
                 % (left, bottom + 30)
                 + _staff(count, kind, 'G', left, 0, width)
                 + _staff(count, kind, 'F', left, bass_top, width))
-        view_h = bottom - _VIEW_TOP + 250
+        view_h = bottom - _VIEW_TOP + 400
     else:
         left = 0
         body = _staff(count, kind, clef, left, 0, width)
-        view_h = _VIEW_H
+        view_h = _VIEW_H_G if clef == 'G' else _VIEW_H
     scale = _SPACE_PX * size / 100.0 / _SPACE
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
             'viewBox="0 %d %d %d"><g fill="#000000">%s</g></svg>'

@@ -2350,3 +2350,25 @@ msgstr "Allineamento"
 #, python-format
 msgid "Key: %s or %s"
 msgstr "Tonalità: %s oppure %s"
+
+#: SongpressFrame.py OnInsertKeySig
+msgid "Circle of fifths"
+msgstr "Circolo delle quinte"
+
+#: SongpressFrame.py OnInsertKeySig, circle of fifths
+#, python-format
+msgid "Altered notes: %s"
+msgstr "Note alterate: %s"
+
+#: SongpressFrame.py OnInsertKeySig, circle of fifths
+#, python-format
+msgid "Also set {key: %s}"
+msgstr "Imposta anche {key: %s}"
+
+#: SongpressFrame.py OnInsertKeySig, circle of fifths
+msgid ""
+"Writes (or updates) the {key:} directive with the key chosen on the circle: "
+"outer ring = major, inner ring = minor."
+msgstr ""
+"Scrive (o aggiorna) la direttiva {key:} con la tonalità scelta sul circolo: "
+"anello esterno = maggiore, anello interno = minore."

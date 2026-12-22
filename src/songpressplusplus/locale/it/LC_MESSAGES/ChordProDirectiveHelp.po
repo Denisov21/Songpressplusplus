@@ -800,3 +800,59 @@ msgstr "Le parti vengono affiancate."
 
 msgid "Every part starts on a new sheet."
 msgstr "Ogni parte inizia su un nuovo foglio."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Watermark on (1) or off (0) for this song."
+msgstr "Filigrana attiva (1) o disattiva (0) per questo brano."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Watermark text (default DRAFT)."
+msgstr "Testo della filigrana (predefinito DRAFT)."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Opacity, in % (2-100, default 12)."
+msgstr "Opacità, in % (2-100, predefinita 12)."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Rotation angle, in degrees (-90 to 90, default 45)."
+msgstr "Angolo di rotazione, in gradi (da -90 a 90, predefinito 45)."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Size of the text, in % (20-300, default 100)."
+msgstr "Dimensione del testo, in % (20-300, predefinita 100)."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Tile: 1 = the text is repeated over the whole page, 0 = a single watermark."
+msgstr "Mosaico: 1 = il testo è ripetuto su tutta la pagina, 0 = una sola filigrana."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Show in the preview: 1 = also in the preview, 0 = only in print and exports."
+msgstr "Mostra nell'anteprima: 1 = anche nell'anteprima, 0 = solo in stampa e nelle esportazioni."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Colour of the watermark, as #RRGGBB (default #000000)."
+msgstr "Colore della filigrana, come #RRGGBB (predefinito #000000)."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "The watermark is on."
+msgstr "La filigrana è attiva."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "The watermark is off."
+msgstr "La filigrana è disattivata."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "The text is repeated over the whole page."
+msgstr "Il testo è ripetuto su tutta la pagina."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "A single watermark."
+msgstr "Una sola filigrana."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Shown in the preview, in print and in exports."
+msgstr "Mostrata nell'anteprima, in stampa e nelle esportazioni."
+
+#: ChordProDirectiveHelp.py — watermark
+msgid "Shown only in print and exports."
+msgstr "Mostrata solo in stampa e nelle esportazioni."

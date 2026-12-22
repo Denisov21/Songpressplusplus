@@ -662,7 +662,13 @@ class Editor(StyledTextCtrl):
         """True se l'anteprima colore e' attiva nelle preferenze.
         Lettura dal vivo: il cambio nelle preferenze ha effetto subito, senza
         riavvio. Se non c'e' un oggetto pref (es. editor di anteprima interno
-        al dialogo) il default e' True."""
+        al dialogo) il default e' True.
+
+        L'anteprima e' una guida al passaggio del mouse: compare solo se anche
+        la "guida al passaggio del mouse" (menu Visualizza) e' attiva. Lo stato
+        lo imposta SongpressFrame in self.hover_help_on."""
+        if not getattr(self, 'hover_help_on', True):
+            return False
         pref = getattr(getattr(self, 'spframe', None), 'pref', None)
         return bool(getattr(pref, 'colourPreview', True))
 

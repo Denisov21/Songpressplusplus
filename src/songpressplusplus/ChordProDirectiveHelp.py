@@ -247,6 +247,21 @@ _DIRECTIVE_OPTION_HELP = {
         'margins':   "Page margins in mm: top, bottom, left, right (0-100 each).",
     },
 
+    # Written by File > Watermark: "{watermark: enabled=1; opacity=12; ...}".
+    # Option names are looked up in lower case.
+    'watermark': {
+        'enabled':       "Watermark on (1) or off (0) for this song.",
+        'text':          "Watermark text (default DRAFT).",
+        'opacity':       "Opacity, in % (2-100, default 12).",
+        'angle':         "Rotation angle, in degrees (-90 to 90, default 45).",
+        'sizepct':       "Size of the text, in % (20-300, default 100).",
+        'tile':          "Tile: 1 = the text is repeated over the whole page, "
+                         "0 = a single watermark.",
+        'showinpreview': "Show in the preview: 1 = also in the preview, "
+                         "0 = only in print and exports.",
+        'colourhex':     "Colour of the watermark, as #RRGGBB (default #000000).",
+    },
+
     'voicing': {
         'colour': "Colour of the notes: RRGGBB (e.g. colour=C85A00) or a name (e.g. red).",
         'color':  "Colour of the notes: RRGGBB (e.g. colour=C85A00) or a name (e.g. red).",
@@ -261,7 +276,26 @@ _BEATS_HELP = "Duration in beats of this chord (on the chord line below)."
 _FINGER_HELP = ("Finger number = note. 0=NOTE draws only a dot "
                 "(the key is not coloured).")
 
+_WM_ON = "The watermark is on."
+_WM_OFF = "The watermark is off."
+_WM_TILE = "The text is repeated over the whole page."
+_WM_ONE = "A single watermark."
+_WM_PREV = "Shown in the preview, in print and in exports."
+_WM_NOPREV = "Shown only in print and exports."
+
 _DIRECTIVE_VALUE_HELP = {
+    'watermark': {
+        'enabled': {'1': _WM_ON, 'true': _WM_ON, 'yes': _WM_ON, 'on': _WM_ON,
+                    '0': _WM_OFF, 'false': _WM_OFF, 'no': _WM_OFF,
+                    'off': _WM_OFF},
+        'tile': {'1': _WM_TILE, 'true': _WM_TILE, 'yes': _WM_TILE,
+                 'on': _WM_TILE,
+                 '0': _WM_ONE, 'false': _WM_ONE, 'no': _WM_ONE, 'off': _WM_ONE},
+        'showinpreview': {'1': _WM_PREV, 'true': _WM_PREV, 'yes': _WM_PREV,
+                          'on': _WM_PREV,
+                          '0': _WM_NOPREV, 'false': _WM_NOPREV,
+                          'no': _WM_NOPREV, 'off': _WM_NOPREV},
+    },
     'keysig': {
         'clef': {'G': "Treble clef (default).", 'F': "Bass clef.",
                  'both': "Piano grand staff: treble and bass joined by a brace."},

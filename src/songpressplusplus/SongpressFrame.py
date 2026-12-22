@@ -3923,6 +3923,50 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
 
+    def _SongBounds(self):
+        """(testo, inizio, fine) del brano in cui si trova il cursore: il testo
+        fra il {new_song} precedente e il successivo (o gli estremi)."""
+        import re
+        full = self.text.GetText()
+        cur = len(self.text.GetTextRange(0, self.text.GetCurrentPos()))
+        starts = [m.end() for m in
+                  re.finditer(r'\{new_song\}', full[:cur], re.IGNORECASE)]
+        lo = starts[-1] if starts else 0
+        m = re.search(r'\{new_song\}', full[cur:], re.IGNORECASE)
+        hi = cur + m.start() if m else len(full)
+        return full, lo, hi
+
+    def _SongKeySpan(self):
+        """Direttiva {key: ...} del brano corrente: dict con 'vs'/'ve'
+        (inizio e fine del valore, in byte) e 'value'; None se manca."""
+        import re
+        try:
+            full, lo, hi = self._SongBounds()
+            m = re.search(r'\{\s*key\s*:([^}]*)\}', full[lo:hi], re.IGNORECASE)
+            if m is None:
+                return None
+            a, b = lo + m.start(1), lo + m.end(1)
+            return {'vs': len(full[:a].encode('utf-8')),
+                    've': len(full[:b].encode('utf-8')),
+                    'value': m.group(1)}
+        except Exception:
+            return None
+
+    def _DetectSongKey(self):
+        """(tonalita', notazione) rilevata dagli accordi del brano corrente,
+        oppure None."""
+        try:
+            full, lo, hi = self._SongBounds()
+            t = full[lo:hi]
+            notation = autodetectNotation(t, self.pref.notations)
+            count, key, dc, easiest, de = findEasiestKey(
+                t, self.pref.GetEasyChords(), notation)
+            if count > 0 and key:
+                return key, notation
+        except Exception:
+            pass
+        return None
+
     def OnInsertKeySig(self, evt):
         """Finestra dell'armatura di chiave: inserisce {keysig: ...}, o modifica
         quella su cui si trova il cursore."""
@@ -3998,6 +4042,297 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 parts.append(u"size=%d" % sz)
             return u"{keysig: %s}" % u" ".join(parts)
 
+        # --- Circolo delle quinte --------------------------------------
+        # Anello esterno: tonalita' maggiori; anello interno: relative
+        # minori. Un clic sceglie l'armatura (numero e tipo di alterazioni).
+        # Ci sono 15 spicchi uguali (da 7 bemolli a 7 diesis, con DO in
+        # alto): le tonalita' enarmoniche stanno in spicchi separati.
+        import math
+        circ_notation = (self.pref.notations[0] if self.pref.notations
+                         else enNotation)
+
+        # (numero, tipo, angolo iniziale, angolo finale), in gradi in senso
+        # orario a partire dall'alto
+        step = 360.0 / 15
+        segs = []
+        for sgn in range(-7, 8):
+            c = sgn * step
+            segs.append((abs(sgn), '#' if sgn >= 0 else 'b',
+                         c - step / 2, c + step / 2))
+
+        def pretty(name):
+            name = name.replace(u'#', u'\u266f')
+            if len(name) > 1 and name.endswith('b'):
+                name = name[:-1] + u'\u266d'
+            return name
+
+        # nome maggiore (MAIUSCOLO) e relativa minore (minuscolo), nella
+        # notazione scelta nelle preferenze
+        circ_labels = {}
+        for n, k, a0, a1 in segs:
+            maj, mnr = keys[k][n].split()
+            circ_labels[(n, k)] = (
+                pretty(translateChord(maj, enNotation, circ_notation)),
+                pretty(translateChord(mnr[:-1], enNotation,
+                                      circ_notation)).lower())
+
+        def acc_text(n, k):
+            if not n:
+                return u"0"
+            return u"%d%s" % (n, u"\u266d" if k == 'b' else u"\u266f")
+
+        def key_name(n, k, minor):
+            """Tonalita' scelta, nella notazione delle preferenze."""
+            maj, mnr = keys[k][n].split()
+            return translateChord(mnr if minor else maj, enNotation,
+                                  circ_notation)
+
+        def altered_notes(n, k):
+            order = u"FCGDAEB" if k == '#' else u"BEADGCF"
+            sym = u"\u266f" if k == '#' else u"\u266d"
+            return [translateChord(c, enNotation, circ_notation) + sym
+                    for c in order[:n]]
+
+        def key_lookup(value, notations=None):
+            """(numero, tipo, minore) di una tonalita' come "Sol" o "Fa#m";
+            None se non e' riconosciuta o non ha un'armatura da 0 a 7."""
+            import re
+            cands = list(notations or self.pref.notations or [])
+            if enNotation not in cands:
+                cands.append(enNotation)
+            for nt in cands:
+                try:
+                    en = translateChord(value.strip(), nt, enNotation)
+                except Exception:
+                    continue
+                m = re.fullmatch(r'([A-G][#b]?)(m|min|-)?', (en or u"").strip())
+                if not m:
+                    continue
+                minor = bool(m.group(2))
+                name = m.group(1) + (u"m" if minor else u"")
+                for n, k, a0, a1 in segs:
+                    maj, mnr = keys[k][n].split()
+                    if name == (mnr if minor else maj):
+                        return n, k, minor
+            return None
+
+        circ_box = wx.StaticBoxSizer(wx.VERTICAL, d, _(u"Circle of fifths"))
+        circ = wx.Panel(circ_box.GetStaticBox(), -1,
+                        size=d.FromDIP(wx.Size(340, 340)),
+                        style=wx.WANTS_CHARS | wx.BORDER_NONE)
+        circ.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        circ_box.Add(circ, 0, wx.ALL, 4)
+        circ_hover = [None]
+        circ_minor = [False]    # True: tonalita' minore (anello interno)
+
+        # Note alterate dell'armatura scelta
+        alt_lbl = wx.StaticText(circ_box.GetStaticBox(), -1, u"")
+        alt_lbl.SetMinSize(wx.Size(-1, 2 * alt_lbl.GetCharHeight() + 4))
+        circ_box.Add(alt_lbl, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+
+        # Scrive anche {key: ...} con la tonalita' scelta sul circolo
+        cb_key = wx.CheckBox(circ_box.GetStaticBox(), -1, u"")
+        cb_key.SetToolTip(_(
+            u"Writes (or updates) the {key:} directive with the key chosen on "
+            u"the circle: outer ring = major, inner ring = minor."))
+        circ_box.Add(cb_key, 0, wx.ALL, 8)
+
+        def current_key():
+            n, k = values()[:2]
+            return (0, '#') if n == 0 else (n, k)
+
+        def circ_geom():
+            cw, ch = circ.GetClientSize()
+            r_out = min(cw, ch) / 2.0 - 4
+            return cw / 2.0, ch / 2.0, r_out, r_out * 0.66, r_out * 0.36
+
+        def circ_hit(x, y):
+            cx, cy, r_out, r_mid, r_in = circ_geom()
+            dx, dy = x - cx, y - cy
+            if not r_in <= math.hypot(dx, dy) <= r_out:
+                return None
+            ang = (math.degrees(math.atan2(dy, dx)) + 90) % 360
+            for s in segs:
+                if (ang - s[2]) % 360 < (s[3] - s[2]):
+                    return s
+            return None
+
+        def blend(c1, c2, t):
+            return wx.Colour(*(int(a + (b - a) * t) for a, b in
+                               zip(c1.Get()[:3], c2.Get()[:3])))
+
+        def on_circ_paint(e):
+            dc = wx.AutoBufferedPaintDC(circ)
+            bg = d.GetBackgroundColour()
+            dc.SetBackground(wx.Brush(bg))
+            dc.Clear()
+            gc = wx.GraphicsContext.Create(dc)
+            if gc is None:
+                return
+            sysc = wx.SystemSettings.GetColour
+            col_win = sysc(wx.SYS_COLOUR_WINDOW)
+            col_txt = sysc(wx.SYS_COLOUR_WINDOWTEXT)
+            col_line = sysc(wx.SYS_COLOUR_BTNSHADOW)
+            col_sel = sysc(wx.SYS_COLOUR_HIGHLIGHT)
+            col_seltxt = sysc(wx.SYS_COLOUR_HIGHLIGHTTEXT)
+            fill_out = col_win
+            fill_in = blend(col_win, bg, 0.6)
+            cx, cy, r_out, r_mid, r_in = circ_geom()
+            cur = current_key()
+
+            base = d.GetFont()
+            f_major = wx.Font(base)
+            f_major.SetWeight(wx.FONTWEIGHT_BOLD)
+            f_minor = wx.Font(base)
+            f_minor.SetPointSize(max(6, base.GetPointSize() - 1))
+            f_big = wx.Font(base)
+            f_big.SetWeight(wx.FONTWEIGHT_BOLD)
+            f_big.SetPointSize(base.GetPointSize() * 2)
+
+            def pt(r, a):
+                t = math.radians(a - 90)
+                return cx + r * math.cos(t), cy + r * math.sin(t)
+
+            def wedge(r0, r1, a0, a1):
+                steps = max(2, int(math.ceil((a1 - a0) / 2.0)))
+                angs = [a0 + (a1 - a0) * i / float(steps)
+                        for i in range(steps + 1)]
+                path = gc.CreatePath()
+                x, y = pt(r1, angs[0])
+                path.MoveToPoint(x, y)
+                for a in angs[1:]:
+                    path.AddLineToPoint(*pt(r1, a))
+                for a in reversed(angs):
+                    path.AddLineToPoint(*pt(r0, a))
+                path.CloseSubpath()
+                return path
+
+            def text_at(s, font, color, r, a, avail=None):
+                # Se il nome e' piu' largo dello spicchio, rimpicciolisce il
+                # carattere finche' ci sta
+                if avail:
+                    font = wx.Font(font)
+                    gc.SetFont(font, color)
+                    while (font.GetPointSize() > 5
+                           and gc.GetTextExtent(s)[0] > avail):
+                        font.SetPointSize(font.GetPointSize() - 1)
+                        gc.SetFont(font, color)
+                gc.SetFont(font, color)
+                tw, th = gc.GetTextExtent(s)[:2]
+                x, y = pt(r, a)
+                gc.DrawText(s, x - tw / 2.0, y - th / 2.0)
+
+            # Diesis in tinta calda, bemolli in tinta fredda, DO neutro
+            warm = wx.Colour(255, 150, 50)
+            cool = wx.Colour(60, 140, 255)
+            gc.SetPen(wx.Pen(col_line, 1))
+            for n, k, a0, a1 in segs:
+                key = (n, k)
+                sel = key == cur
+                hov = (not sel and circ_hover[0] is not None
+                       and circ_hover[0][:2] == key)
+                tint = None if not n else (warm if k == '#' else cool)
+                for ring, (r0, r1, base_fill) in enumerate(
+                        ((r_mid, r_out, fill_out), (r_in, r_mid, fill_in))):
+                    if tint is not None:
+                        base_fill = blend(base_fill, tint, 0.16)
+                    # anello 0 = maggiore, anello 1 = minore
+                    if sel and (ring == 1) == circ_minor[0]:
+                        fill = col_sel
+                    elif sel:
+                        fill = blend(base_fill, col_sel, 0.4)
+                    elif hov:
+                        fill = blend(base_fill, col_sel, 0.25)
+                    else:
+                        fill = base_fill
+                    gc.SetBrush(wx.Brush(fill))
+                    gc.DrawPath(wedge(r0, r1, a0, a1))
+                am = (a0 + a1) / 2.0
+                tc_maj = col_seltxt if sel and not circ_minor[0] else col_txt
+                tc_min = col_seltxt if sel and circ_minor[0] else col_txt
+                major, minor = circ_labels[key]
+                span = math.radians(a1 - a0)
+                r_maj = (r_mid + r_out) / 2.0
+                r_min = (r_in + r_mid) / 2.0
+                text_at(major, f_major, tc_maj, r_maj, am, r_maj * span * 0.9)
+                text_at(minor, f_minor, tc_min, r_min, am, r_min * span * 0.9)
+
+            # Centro: numero di alterazioni e tonalita' scelta
+            gc.SetBrush(wx.Brush(bg))
+            gc.DrawEllipse(cx - r_in, cy - r_in, 2 * r_in, 2 * r_in)
+            major, minor = circ_labels[cur]
+            text_at(acc_text(*cur), f_big, col_txt, r_in * 0.22, 0)
+            gc.SetFont(f_minor, col_txt)
+            label = u"%s / %s" % (major, minor)
+            tw, th = gc.GetTextExtent(label)[:2]
+            gc.DrawText(label, cx - tw / 2.0, cy + r_in * 0.42 - th / 2.0)
+
+            if circ.HasFocus():
+                gc.SetPen(wx.Pen(col_sel, 2))
+                gc.SetBrush(wx.TRANSPARENT_BRUSH)
+                gc.DrawEllipse(cx - r_out - 2, cy - r_out - 2,
+                               2 * r_out + 4, 2 * r_out + 4)
+
+        def pick(n, k):
+            if n:
+                kind.SetSelection(1 if k == 'b' else 0)
+            count.SetValue(n)
+            update()
+
+        def on_circ_click(e):
+            circ.SetFocus()
+            s = circ_hit(e.GetX(), e.GetY())
+            if s is not None:
+                cx, cy, r_out, r_mid, r_in = circ_geom()
+                circ_minor[0] = (math.hypot(e.GetX() - cx, e.GetY() - cy)
+                                 < r_mid)
+                pick(s[0], s[1])
+
+        def on_circ_move(e):
+            s = circ_hit(e.GetX(), e.GetY())
+            if s is not circ_hover[0]:
+                circ_hover[0] = s
+                circ.SetCursor(wx.Cursor(
+                    wx.CURSOR_HAND if s else wx.CURSOR_ARROW))
+                if s:
+                    n, k = s[:2]
+                    major, minor = circ_labels[(n, k)]
+                    circ.SetToolTip(u"%s / %s  (%s)"
+                                    % (major, minor, acc_text(n, k)))
+                else:
+                    circ.UnsetToolTip()
+                circ.Refresh()
+            e.Skip()
+
+        def on_circ_leave(e):
+            if circ_hover[0] is not None:
+                circ_hover[0] = None
+                circ.Refresh()
+
+        def on_circ_key(e):
+            code_ = e.GetKeyCode()
+            n, k = current_key()
+            cur_s = n if k == '#' else -n
+            if code_ in (wx.WXK_RIGHT, wx.WXK_UP):
+                cur_s += 1
+            elif code_ in (wx.WXK_LEFT, wx.WXK_DOWN):
+                cur_s -= 1
+            elif code_ == wx.WXK_HOME:
+                cur_s = 0
+            else:
+                e.Skip()
+                return
+            cur_s = max(-7, min(7, cur_s))
+            pick(abs(cur_s), '#' if cur_s >= 0 else 'b')
+
+        circ.Bind(wx.EVT_PAINT, on_circ_paint)
+        circ.Bind(wx.EVT_LEFT_DOWN, on_circ_click)
+        circ.Bind(wx.EVT_MOTION, on_circ_move)
+        circ.Bind(wx.EVT_LEAVE_WINDOW, on_circ_leave)
+        circ.Bind(wx.EVT_KEY_DOWN, on_circ_key)
+        circ.Bind(wx.EVT_SET_FOCUS, lambda e: (circ.Refresh(), e.Skip()))
+        circ.Bind(wx.EVT_KILL_FOCUS, lambda e: (circ.Refresh(), e.Skip()))
+
         def on_paint(e):
             dc = wx.AutoBufferedPaintDC(preview)
             dc.SetBackground(wx.WHITE_BRUSH)
@@ -4022,7 +4357,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             key_label.SetLabel(_(u"Key: %s or %s") % (major, minor))
             kind.Enable(n > 0)
             code.SetLabel(directive())
+            names = altered_notes(n, k)
+            alt_lbl.SetLabel(_(u"Altered notes: %s")
+                             % (u" ".join(names) if names else u"\u2014"))
+            alt_lbl.Wrap(d.FromDIP(330))
+            cb_key.SetLabel(_(u"Also set {key: %s}")
+                            % key_name(n, k, circ_minor[0]))
             preview.Refresh()
+            circ.Refresh()
 
         preview.Bind(wx.EVT_PAINT, on_paint)
         for ctrl in (kind, clef, align):
@@ -4030,15 +4372,52 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         for ctrl in (count, size):
             ctrl.Bind(wx.EVT_SPINCTRL, update)
             ctrl.Bind(wx.EVT_TEXT, update)
+
+        # Tonalita' iniziale: senza {keysig:} nel brano parte dalla {key:} del
+        # brano o, in mancanza, da quella rilevata dagli accordi. Con un
+        # {keysig:} da modificare resta com'e' (si prende solo maggiore/minore).
+        found = None
+        song_key = self._SongKeySpan()
+        if song_key is not None:
+            found = key_lookup(song_key['value'])
+        elif sp is None:
+            det = self._DetectSongKey()
+            if det is not None:
+                found = key_lookup(det[0], [det[1]])
+        if found is not None:
+            n0, k0, minor0 = found
+            if sp is None:
+                if n0:
+                    kind.SetSelection(1 if k0 == 'b' else 0)
+                count.SetValue(n0)
+                circ_minor[0] = minor0
+            elif ((n0, k0 if n0 else '#') ==
+                  (init['count'], init['kind'] if init['count'] else '#')):
+                circ_minor[0] = minor0
         update()
 
-        vbox.Add(d.CreateButtonSizer(wx.OK | wx.CANCEL), 0,
+        # Controlli a sinistra, circolo delle quinte a destra
+        body = wx.BoxSizer(wx.HORIZONTAL)
+        body.Add(vbox, 0, wx.EXPAND)
+        body.Add(circ_box, 0, wx.ALL, 8)
+        root = wx.BoxSizer(wx.VERTICAL)
+        root.Add(body, 1, wx.EXPAND)
+        root.Add(d.CreateButtonSizer(wx.OK | wx.CANCEL), 0,
                  wx.ALL | wx.ALIGN_RIGHT, 8)
-        d.SetSizerAndFit(vbox)
+        d.SetSizerAndFit(root)
         d.CentreOnParent()
 
         if d.ShowModal() == wx.ID_OK:
             text = directive()
+            key_text = None
+            key_exists = False
+            if cb_key.GetValue():
+                n0, k0 = current_key()
+                key_text = key_name(n0, k0, circ_minor[0])
+                key_exists = self._SongKeySpan() is not None
+                if not key_exists:
+                    # nessuna {key:} nel brano: va sulla riga sotto l'armatura
+                    text += u"\n{key: %s}" % key_text
             if sp is not None:
                 self._ReplaceRange(sp['ds'], sp['de'], text)
             else:
@@ -4054,6 +4433,18 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                         end, self.text.GetLineEndPosition(line)).strip():
                     text += u"\n"
                 self.InsertWithCaret(text)
+            if key_exists:
+                # {key:} gia' presente: cambia solo il valore
+                ex = self._SongKeySpan()
+                if ex is not None:
+                    old = ex['value']
+                    lead = old[:len(old) - len(old.lstrip())]
+                    trail = old[len(old.rstrip()):] if old.strip() else u""
+                    self.text.SetTargetStart(
+                        ex['vs'] + len(lead.encode('utf-8')))
+                    self.text.SetTargetEnd(
+                        ex['ve'] - len(trail.encode('utf-8')))
+                    self.text.ReplaceTarget(key_text)
             self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
 
@@ -9648,6 +10039,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
     def _SyncHoverHelpUI(self):
         """Allinea voce di menu e pulsante della view toolbar allo stato."""
         on = getattr(self, '_hoverHelpOn', True)
+        # L'anteprima colore (Editor.py) legge questo stato: deve comparire
+        # solo con la guida al passaggio del mouse attiva.
+        try:
+            self.text.hover_help_on = on
+        except (RuntimeError, AttributeError):
+            pass
         try:
             if self.menuBar.FindItemById(self._showHoverHelpMenuId) is not None:
                 self.menuBar.Check(self._showHoverHelpMenuId, on)
