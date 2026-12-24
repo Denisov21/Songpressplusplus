@@ -266,7 +266,7 @@ def find_time(before, after):
             if line.lstrip().startswith('#'):
                 continue
             if (_TIME_STOP_RE.search(line)
-                    or re.sub(r'\{[^}]*\}', '', line).strip()):
+                    or re.sub(r'\{[^}]*\}', '', line).split('#')[0].strip()):
                 break
             found = [v.strip() for v in _TIME_RE.findall(line) if parse_time(v)]
             if found:

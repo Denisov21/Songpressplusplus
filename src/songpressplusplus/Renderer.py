@@ -818,6 +818,9 @@ class Renderer(object):
                 # Il contenuto di una grid interrompe la sequenza di tastiere
                 self._klavier_last = False
                 self._klavier_blank = False
+                # Commento a fianco di un comando ({time:4/4} #...): dentro la
+                # grid non si passa dal tokenizer, quindi va tolto qui
+                l = SongTokenizer.StripInlineComment(l)
                 stripped_l = l.strip()
                 # {beats_time: ...} da solo sulla riga → battiti per la riga di celle
                 # successiva. Dentro la grid non si passa dal tokenizer, quindi la
@@ -840,7 +843,7 @@ class Renderer(object):
                             # Primo {time:} (o nuovo {time:} prima di qualsiasi riga):
                             # indicazione laterale della griglia
                             self._grid_time_sig = _tval
-                            self._grid_time_src = (self.lineCount, stripped_l)
+                            self._grid_time_src = (self.lineCount, self._src_text.strip())
                         else:
                             # Cambio di tempo a meta' griglia: prima della riga N
                             self._grid_time_changes.append(
@@ -849,7 +852,7 @@ class Renderer(object):
                 # {row} / {r} da solo sulla riga → riga vuota separatrice
                 if stripped_l in ('{row}', '{r}'):
                     self._grid_rows.append([])   # lista vuota = riga vuota
-                    self._grid_row_src.append((self.lineCount, stripped_l))
+                    self._grid_row_src.append((self.lineCount, self._src_text.strip()))
                     self._grid_beats_rows.append([])
                     continue
                 # Se la riga contiene {end_of_grid} o {eog} la passiamo alla
@@ -899,6 +902,8 @@ class Renderer(object):
                     # Riga di commento (#...): ignorata interamente come se fosse vuota.
                     # Non si imposta empty=False, così il blocco corrente viene chiuso
                     # esattamente come farebbe una riga vuota.
+                    # Commento a fianco di un comando ({time:4/4} #...): empty e' gia'
+                    # False, quindi la riga vale come se ci fosse solo il comando.
                     break
                 empty = False
                 if t == SongTokenizer.normalToken:

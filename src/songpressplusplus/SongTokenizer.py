@@ -18,7 +18,40 @@ from .Tokenizer import *
 class SongTokenizer(Tokenizer):
     def __init__(self, l):
         Tokenizer.__init__(self, l)
-        
+        # Posizione del commento a fianco dei comandi, None se non c'e'
+        self._comment_pos = self.InlineCommentPos(l)
+
+    # Commento a fianco di uno o piu' comandi: {time:4/4} #commento
+    # Prima del '#' possono esserci solo comandi {...} e spazi: cosi' i diesis
+    # negli accordi ([DO#]), nei comandi ({key:FA#}) e i '#' nel testo restano
+    # come sono.
+    _inline_re = re.compile(r'(?:[ \t]*\{[^{}]*\})+(?=[ \t]*#)')
+
+    @classmethod
+    def InlineCommentPos(cls, l):
+        """Indice in cui inizia il commento a fianco dei comandi (spazi prima
+        del '#' compresi), oppure None se la riga non ne ha."""
+        m = cls._inline_re.match(l)
+        return m.end() if m else None
+
+    @classmethod
+    def StripInlineComment(cls, l):
+        """La riga senza il commento a fianco dei comandi."""
+        p = cls.InlineCommentPos(l)
+        return l if p is None else l[:p]
+
+    def __next__(self):
+        if (self._comment_pos is not None and not self.repeatToken
+                and self.pos == self._comment_pos):
+            # Da qui a fine riga (a capo escluso) e' tutto commento
+            end = self.pos + len(self.line[self.pos:].rstrip('\r\n'))
+            tok = Token(self.commentToken, self.pos, end, self.line[self.pos:end])
+            self._comment_pos = None
+            self.pos = end
+            self.prevToken = tok
+            return tok
+        return Tokenizer.__next__(self)
+
     #Tokens
     openCurlyToken = TokenType(r'(\{)', 'openCurlyToken')
     closeCurlyToken = TokenType(r'(\})', 'closeCurlyToken')

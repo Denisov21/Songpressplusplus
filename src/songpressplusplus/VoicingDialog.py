@@ -48,7 +48,7 @@ except Exception:                   # prove fuori dal programma
         yield
 
 _VO_LINE_RE = re.compile(r'^\s*\{\s*voicing\s*:([^}]*)\}', re.IGNORECASE)
-_BT_ONLY_RE = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*$', re.IGNORECASE)
+_BT_ONLY_RE = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*(?:#.*)?$', re.IGNORECASE)
 _GRID_OPEN_RE = re.compile(r'^\s*\{\s*(?:start_of_grid|sog|grid)\b', re.IGNORECASE)
 _GRID_CLOSE_RE = re.compile(r'\{\s*(?:end_of_grid|eog)\s*\}', re.IGNORECASE)
 

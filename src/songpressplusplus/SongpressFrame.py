@@ -2717,7 +2717,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             lines_all    = text.splitlines()
             lines_active = [l for l in lines_all
                             if l.strip() and not l.strip().startswith('#')
-                            and not re.match(r'\s*\{[^}]+\}\s*$', l)]
+                            and not re.match(r'\s*\{[^}]+\}\s*(?:#.*)?$', l)]
 
             all_chords_raw = re.findall(r'(?<!\[)\[(?!\[)([^\]]+)\]', text)
             all_chords     = [c.strip() for c in all_chords_raw
@@ -2764,7 +2764,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                         continue
                     if _in_section:
                         continue
-                    if not _ls or _ls.startswith('#') or re.match(r'^\{[^}]+\}\s*$', _ls):
+                    if not _ls or _ls.startswith('#') or re.match(r'^\{[^}]+\}\s*(?:#.*)?$', _ls):
                         _in_block = False
                     elif _lyric_line.search(_ls):
                         if not _in_block:
@@ -2776,7 +2776,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
             text_no_chords = re.sub(r'(?<!\[)\[(?!\[)[^\]]*\]', '', text)
             text_no_dir    = re.sub(r'\{[^}]*\}', '', text_no_chords)
-            text_no_comm   = re.sub(r'^#.*$', '', text_no_dir, flags=re.MULTILINE)
+            text_no_comm   = re.sub(r'^[ \t]*#.*$', '', text_no_dir, flags=re.MULTILINE)
             words  = re.findall(r"[\w'\u00C0-\u024F]+", text_no_comm)
             n_words = len(words)
             n_lines = len(lines_active)
@@ -4803,14 +4803,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         cls = SongpressFrame
         if cls._TRANSPOSER_OPEN_RE is None:
             cls._TRANSPOSER_OPEN_RE = re.compile(
-                r'^\s*\{\s*(?:start_of_tab|sot)\s*:\s*TP\s*\}\s*$', re.IGNORECASE)
+                r'^\s*\{\s*(?:start_of_tab|sot)\s*:\s*TP\s*\}\s*(?:#.*)?$', re.IGNORECASE)
         stc = self.text
         if line < 0 or line + 3 >= stc.GetLineCount():
             return None
         if not cls._TRANSPOSER_OPEN_RE.match(stc.GetLine(line).rstrip('\r\n')):
             return None
         end_txt = stc.GetLine(line + 3).rstrip('\r\n')
-        if not re.match(r'^\s*\{\s*(?:end_of_tab|eot)\s*\}\s*$', end_txt, re.IGNORECASE):
+        if not re.match(r'^\s*\{\s*(?:end_of_tab|eot)\s*\}\s*(?:#.*)?$', end_txt, re.IGNORECASE):
             return None
         dots = stc.GetLine(line + 1).rstrip('\r\n')
         syms = [dots[3 * i + 1] for i in range(6) if 3 * i + 1 < len(dots)]
@@ -5286,7 +5286,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # {start_chord} e {start_bridge} sono blocchi verse normali e usano [ ].
         GRID_OPEN_RE      = re.compile(r'^\s*\{\s*(?:start_of_grid|sog|grid)\b', re.IGNORECASE)
         GRID_CLOSE_RE     = re.compile(r'\{\s*(?:end_of_grid|eog)\s*\}', re.IGNORECASE)
-        DIRECTIVE_ONLY_RE = re.compile(r'^\s*\{[^}]*\}\s*$')
+        DIRECTIVE_ONLY_RE = re.compile(r'^\s*\{[^}]*\}\s*(?:#.*)?$')
 
         def _line_in_grid(idx):
             """True se la riga idx si trova dentro un blocco {start_of_grid}."""
@@ -9009,7 +9009,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         for line in text.split('\n'):
             new = pat.sub('', line)
             if new != line:
-                if not new.strip():
+                if not new.strip() or new.lstrip().startswith('#'):
                     continue            # riga di solo commento: eliminata
                 line = new
             out.append(line)
@@ -9068,9 +9068,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # tab non vengono toccati).
         hide_tp = bool(getattr(self.pref, 'hideTransposerImage', False))
         _tp_open_re = re.compile(
-            r'^\s*\{\s*(?:start_of_tab|sot)\s*:\s*TP\s*\}\s*$', re.IGNORECASE)
+            r'^\s*\{\s*(?:start_of_tab|sot)\s*:\s*TP\s*\}\s*(?:#.*)?$', re.IGNORECASE)
         _tp_close_re = re.compile(
-            r'^\s*\{\s*(?:end_of_tab|eot)\s*\}\s*$', re.IGNORECASE)
+            r'^\s*\{\s*(?:end_of_tab|eot)\s*\}\s*(?:#.*)?$', re.IGNORECASE)
 
         # Simbolo di pausa di semiminima: {textsize:N}𝄽{textsize}
         if getattr(self.pref, 'hideRestSymbol', False):
@@ -10616,7 +10616,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         DIRECTIVE  = re.compile(r'^\s*\{[^}]+\}',                  re.IGNORECASE)
         # {beats_time: ...} e' una direttiva "trasparente": sta fra una riga di
         # accordi e l'altra ma non deve spezzare la strofa in blocchi da 1 riga.
-        BEATS      = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*$', re.IGNORECASE)
+        BEATS      = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*(?:#.*)?$', re.IGNORECASE)
         COMMENT    = re.compile(r'^\s*#')
         # paired block delimiters whose content must NOT be treated as verse
         # (start_chord/end_chord, grid/end_grid, tab/end_tab, bridge, etc.)
@@ -10853,7 +10853,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self._propagate_hint = ''
 
         import re
-        _BEATS = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*$', re.IGNORECASE)
+        _BEATS = re.compile(r'^\s*\{\s*beats_time\b[^}]*\}\s*(?:#.*)?$', re.IGNORECASE)
 
         def _content(b):
             """(righe di contenuto senza {beats_time}, indici reali nel file).
@@ -14469,7 +14469,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             # (_OnPreviewKeyboardClick), mai da un punto qualunque dell'anteprima.
             import re as _re
             _ln = self.text.GetLine(line_number)
-            if _re.fullmatch(r'\s*(?:\{\s*(?:taste|fingering)\s*:[^}]*\}\s*)+', _ln):
+            if _re.fullmatch(r'\s*(?:\{\s*(?:taste|fingering)\s*:[^}]*\}\s*)+(?:#.*)?', _ln):
                 return
             pos_start = self.text.PositionFromLine(line_number)
             pos_end   = self.text.GetLineEndPosition(line_number)

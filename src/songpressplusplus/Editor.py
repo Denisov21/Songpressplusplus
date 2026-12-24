@@ -555,7 +555,7 @@ class Editor(StyledTextCtrl):
         duration_pending = False
         duration_map = {}   # accordo_idx -> battiti sulla prossima riga
         for line in lines:
-            stripped = line.strip()
+            stripped = SongTokenizer.StripInlineComment(line).strip()
             # Direttiva {beats_time: ...}
             if stripped.lower().startswith('{beats_time:') and stripped.endswith('}'):
                 duration_pending = True

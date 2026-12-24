@@ -15,6 +15,7 @@ from typing import List, Optional
 import wx
 
 from .ChordArrow import split_arrow
+from .SongTokenizer import SongTokenizer
 from .KlavierRenderer import _MIDDLE_C_MODES
 from . import Voicing as _Voicing
 from . import KeySignature as _KeySignature
@@ -543,20 +544,10 @@ def _validate_fingering(cmd_value: str, line_num: int, col: int,
 
 
 def _strip_inline_comment(line: str) -> str:
-    depth_sq = 0
-    depth_cu = 0
-    for i, ch in enumerate(line):
-        if ch == '[':
-            depth_sq += 1
-        elif ch == ']':
-            depth_sq = max(0, depth_sq - 1)
-        elif ch == '{':
-            depth_cu += 1
-        elif ch == '}':
-            depth_cu = max(0, depth_cu - 1)
-        elif ch == '#' and depth_sq == 0 and depth_cu == 0:
-            return line[:i]
-    return line
+    """Riga senza il commento a fianco dei comandi ({time:4/4} #...). Stessa
+    regola dell'editor e della pagina: un '#' nel testo cantato non e' un
+    commento, quindi cio' che segue va controllato."""
+    return SongTokenizer.StripInlineComment(line)
 
 
 # ── Controllo della riga «# {print_options: ...}» (impostazioni di stampa) ───
