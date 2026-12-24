@@ -17,6 +17,7 @@
 ###############################################################
 
 
+import re
 import subprocess
 import sys
 import os
@@ -87,6 +88,29 @@ def _spin_size(width, height=-1):
     quanto basta perche' i pulsanti "+" e "-" siano interamente visibili.
     """
     return (width + _SPIN_EXTRA_WIDTH, height)
+
+
+# Una 'B' e' un bemolle quando segue un altro carattere dell'accordo (SIB, BB,
+# DO7B9, DO7(B5)) oppure quando, dopo '/', precede un numero (DO7/B9). All'inizio
+# o subito dopo '/' e' invece la nota inglese B (B7, G/B) e resta maiuscola.
+_FLAT_RE = re.compile(r'(?<=[^/\s])B|(?<=/)B(?=\d)')
+
+
+def _chord_upper(chord):
+    """Accordo in maiuscolo, con la 'b' di bemolle sempre minuscola.
+
+    sib -> SIb, mib7/sib -> MIb7/SIb, bb -> Bb, b7 -> B7
+    L'eventuale freccia di direzione in coda (^ / v) resta com'e': la 'v'
+    maiuscola non sarebbe piu' riconosciuta (dov -> DOv, sibv -> SIbv).
+    """
+    name, arrow = split_arrow(chord)
+    return _FLAT_RE.sub('b', name.upper()) + SUFFIX[arrow]
+
+
+def _is_chord_upper(chord):
+    """True se l'accordo e' gia' in maiuscolo. Vale anche per la vecchia forma
+    con il bemolle maiuscolo (SIB), che alla conferma diventa SIb."""
+    return chord in (_chord_upper(chord), chord.upper())
 
 
 
@@ -6492,8 +6516,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             cb_midc.SetValue(bool(_ex['midc']))
             ch_midc_mode.SetSelection(self._MidcModeToIndex(_ex.get('midc_mode')))
             # Maiuscolo spuntato solo se l'accordo è già tutto maiuscolo,
-            # così premendo OK non si altera ciò che è scritto.
-            cb_upper.SetValue(_ex['chord'] == _ex['chord'].upper())
+            # così premendo OK non si altera ciò che è scritto (tranne il
+            # bemolle maiuscolo: SIB diventa SIb).
+            cb_upper.SetValue(_is_chord_upper(_ex['chord']))
             _sync_octave_cb()
 
         # Anteprima direttiva (aggiornata a ogni modifica)
@@ -6508,7 +6533,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             if not chord:
                 return u"{taste:}"
             if cb_upper.GetValue():
-                chord = chord.upper()
+                chord = _chord_upper(chord)
             start_sel = ch_start.GetSelection()
             start_semi = _WHITE_SEMIS[start_sel]
             if start_sel > 0:   # diverso da DO: aggiunge il token start=
@@ -7034,7 +7059,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 if not chord:
                     return u"{fingering: }"
                 if cb_upper.GetValue():
-                    chord = chord.upper()
+                    chord = _chord_upper(chord)
             hand = u"R" if rb_right.GetValue() else u"L"
             parts = [chord, u"hand=%s" % hand]
             # Nota di partenza: aggiunta solo se diversa da DO
@@ -7217,7 +7242,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             cb_midc.SetValue(bool(_ex['midc']))
             ch_midc_mode.SetSelection(self._MidcModeToIndex(_ex.get('midc_mode')))
             # Maiuscolo spuntato solo se l'accordo è già tutto maiuscolo
-            cb_upper.SetValue(_chord == _chord.upper())
+            cb_upper.SetValue(_is_chord_upper(_chord))
             # "Ordina come sulla tastiera" spuntato solo se le dita nel testo
             # sono già in quell'ordine (altrimenti OK le riordinerebbe).
             _semis = list(_fingers.keys())   # ordine di comparsa nel testo
@@ -14049,7 +14074,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             if chord:
                 name, typed = split_arrow(chord)
                 if cb_upper.GetValue():
-                    name = name.upper()
+                    name = _chord_upper(name)
                 arrow = 'up' if rb_up.GetValue() else 'down' if rb_down.GetValue() else typed
                 _ex2 = self._FindChordAtCaret()
                 if _ex2 is not None:
