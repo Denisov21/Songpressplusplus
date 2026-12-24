@@ -3573,12 +3573,23 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             "Unchecked: the directive stays in the song text as metadata only."))
         vbox.Add(cb_show, 0, wx.LEFT | wx.TOP | wx.BOTTOM, 8)
 
+        # Lineetta tra i due numeri: letta da SongDecorator a ogni render
+        # (/Rendering, time_hide_line); predefinito: senza lineetta
+        cb_line = wx.CheckBox(d, -1, _("Remove the line between the two numbers"))
+        cb_line.SetToolTip(_(
+            "Checked: the two numbers are stacked without a line, as on a staff. "
+            "Unchecked: they are shown as a fraction. Applies to all songs."))
+        cb_line.SetValue(self._ReadArrowVisible('time_hide_line'))
+        vbox.Add(cb_line, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
         is_shown = getattr(self.pref, 'timeDisplay', True)
         cb_show.SetValue(is_shown)
         txt.Enable(is_shown)
+        cb_line.Enable(is_shown)
 
         def on_meta(e):
             txt.Enable(cb_show.GetValue())
+            cb_line.Enable(cb_show.GetValue())
         cb_show.Bind(wx.EVT_CHECKBOX, on_meta)
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
@@ -3587,6 +3598,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         vbox.Fit(d)
 
         if d.ShowModal() == wx.ID_OK:
+            self._WriteArrowVisible('time_hide_line', cb_line.GetValue())
             self.pref.timeDisplay = cb_show.GetValue()
             self.previewCanvas.SetTimeDisplay(self.pref.timeDisplay)
             self._SaveTempoDisplay()

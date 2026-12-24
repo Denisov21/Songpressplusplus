@@ -212,6 +212,9 @@ class SongDecorator(object):
         self.showDurationBeats = True
         # Frecce di direzione ^ (su) / v (giù): visibilità, riletta a ogni render
         self.chord_arrow_show = {'up': True, 'down': True}
+        # {time: N/M}: True = numeri sovrapposti senza lineetta (come sul rigo),
+        # False = frazione con la lineetta. Riletta a ogni render
+        self.time_hide_line = True
         # Modalità visualizzazione battiti: 'number' | 'dots' | 'both'
         self.durationBeatsMode = 'number'
         # Note/rivolto sopra gli accordi ({voicing: DO-MI-SOL ...}): visibilita',
@@ -1154,6 +1157,10 @@ class SongDecorator(object):
         pad = max(2, nh // 5)               # sporgenza della barra
         gap = max(2, nh // 6)               # cifra <-> barra
         bar_th = max(1, nh // 14)           # spessore barra (px logici)
+        if getattr(self, 'time_hide_line', True):
+            # Senza lineetta: le due cifre stanno una sopra l'altra (lo spazio
+            # bianco del font basta a separarle) e non serve la sporgenza
+            pad = gap = bar_th = 0
         bar_w = max(nw, dw) + 2 * pad
         right = max(4, nh // 3)             # respiro a destra
         return {'num': num, 'den': den, 'font': nfont,
@@ -1189,8 +1196,9 @@ class SongDecorator(object):
         self.dc.DrawText(m['num'], bx + (bar_w - m['nw']) // 2, by)
         self.dc.DrawText(m['den'], bx + (bar_w - m['dw']) // 2, line_y + th + gap)
         self.dc.SetFont(old)
-        self.dc.SetPen(wx.Pen(color, max(1, int(th / self.pen_scale))))
-        self.dc.DrawLine(bx, line_y, bx + bar_w, line_y)
+        if th:      # 0 = opzione "senza lineetta"
+            self.dc.SetPen(wx.Pen(color, max(1, int(th / self.pen_scale))))
+            self.dc.DrawLine(bx, line_y, bx + bar_w, line_y)
         return True
 
 
@@ -1921,6 +1929,20 @@ class SongDecorator(object):
         except Exception:
             pass
         return show
+
+    def _read_time_hide_line(self):
+        """True se {time: N/M} va disegnato senza la lineetta tra i due numeri
+        (finestra Inserisci -> Tempo; wx.Config /Rendering). Default: True."""
+        try:
+            cfg = wx.Config.Get()
+            old = cfg.GetPath()
+            try:
+                cfg.SetPath('/Rendering')
+                return cfg.ReadBool('time_hide_line', True)
+            finally:
+                cfg.SetPath(old)
+        except Exception:
+            return True
 
     def _read_chord_arrow_pos(self):
         """Posizione della freccia di direzione: 'chord' (accanto al nome
@@ -2748,6 +2770,7 @@ class SongDecorator(object):
         self.chord_arrow_pct, self.chord_arrow_colours = self._read_chord_arrow_prefs()
         self.chord_arrow_pos = self._read_chord_arrow_pos()
         self.chord_arrow_show = self._read_chord_arrow_show()
+        self.time_hide_line = self._read_time_hide_line()
         self.InitDraw()
         self.LayoutCompose()
         self.LayoutMove()

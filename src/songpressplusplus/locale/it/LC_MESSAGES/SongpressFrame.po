@@ -1593,6 +1593,18 @@ msgstr "Diteggiatura primo accordo"
 msgid "Time signature"
 msgstr "Indicazione del tempo"
 
+#: SongpressFrame.py — OnInsertTime, stacked numbers without line checkbox
+msgid "Remove the line between the two numbers"
+msgstr "Togli la lineetta tra i due numeri"
+
+#: SongpressFrame.py — OnInsertTime, stacked numbers without line tooltip
+msgid ""
+"Checked: the two numbers are stacked without a line, as on a staff. "
+"Unchecked: they are shown as a fraction. Applies to all songs."
+msgstr ""
+"Attiva: i due numeri sono sovrapposti senza lineetta, come sul rigo. "
+"Disattiva: sono mostrati come frazione. Vale per tutti i brani."
+
 #: SongpressFrame.py OnInsertBeatsTime selection tab label
 msgid "Row"
 msgstr "Riga"
