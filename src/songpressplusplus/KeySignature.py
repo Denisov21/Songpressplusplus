@@ -1,7 +1,8 @@
 ###############################################################
 # Name:         KeySignature.py
 # Purpose:      Armatura di chiave ({keysig: 3#} / {keysig: 2b}):
-#               lettura del valore e disegno in SVG.
+#               lettura del valore e disegno in SVG, con l'eventuale
+#               indicazione di tempo ({time: 2/4}) sul rigo.
 # Author:       Denisov21
 # Created:      2026
 # Copyright:    Modifications © 2026 Denisov21
@@ -12,7 +13,8 @@
 # come {image:} incorporata, quindi zoom, stampa ed esportazioni grafiche
 # funzionano come per le altre immagini.
 #
-# I tracciati delle chiavi di violino e di basso, della graffa, diesis e bemolle vengono dal font
+# I tracciati delle chiavi di violino e di basso, della graffa, diesis, bemolle e cifre
+# del tempo vengono dal font
 # Bravura, Copyright © 2019 Steinberg Media Technologies GmbH,
 # SIL Open Font License 1.1 (https://openfontlicense.org).
 
@@ -43,6 +45,7 @@ _VIEW_H_G = 2300        # chiave di violino: la chiave scende sotto il rigo,
 _BASS_TOP = 8 * _SPACE  # doppio rigo: quinta linea del rigo di fa
 _BRACE_SX = 2.2         # allargamento della graffa
 _BRACE_W = 230          # spazio a sinistra riservato alla graffa
+_TIME_GAP = 170         # distacco del tempo dall'armatura
 
 _GCLEF = (
     'M376 -415C374 -427 376 -428 382 -434C490 -535 572 -662 572 -815C572 '
@@ -120,6 +123,157 @@ _FLAT = (
 )
 
 
+# Cifre dell'indicazione di tempo: (larghezza, tracciato), centrate sull'origine
+# in verticale e alte due spazi del rigo.
+_TIME_DIGITS = {
+    '0': (470, (
+        'M450 0C450 -139 354 -251 235 -251C116 -251 20 -139 20 0C20 138 116 '
+        '250 235 250C354 250 450 138 450 0ZM235 -220C276 -220 310 -125 310 '
+        '-7C310 110 276 205 235 205C193 205 160 110 160 -7C160 -125 193 '
+        '-220 235 -220Z'
+    )),
+    '1': (334, (
+        'M24 -13C24 -13 20 -7 20 0C20 5 23 11 31 14C35 15 39 16 40 16C50 16 '
+        '54 7 54 7C54 7 97 -62 108 -81C112 -88 116 -91 118 -91C122 -91 124 '
+        '-83 124 -77V181C124 204 101 219 80 219C73 219 63 222 63 234C63 245 '
+        '72 250 85 250H298C314 250 314 234 314 234C314 234 314 219 299 '
+        '219C285 219 267 201 267 184V-228C267 -244 261 -250 247 -251C233 '
+        '-251 208 -247 195 -247C176 -247 158 -248 143 -250C141 -250 139 '
+        '-251 138 -251C128 -251 124 -241 120 -232Z'
+    )),
+    '2': (446, (
+        'M421 91C421 79 416 77 409 77C401 77 398 81 396 87C396 88 395 89 '
+        '395 90C385 114 377 133 356 133C351 133 346 132 339 130C326 125 319 '
+        '124 309 119C289 111 242 95 201 95C188 95 175 97 164 101C186 65 271 '
+        '35 293 29C308 25 350 17 383 -10C407 -29 426 -58 426 -102C426 -149 '
+        '406 -183 380 -205C329 -248 251 -254 229 -254C202 -254 168 -253 142 '
+        '-247C107 -240 72 -219 48 -191C31 -170 20 -145 20 -118C20 -104 23 '
+        '-90 29 -75C44 -44 75 -20 111 -20C172 -20 181 -83 181 -108C181 -168 '
+        '112 -171 112 -191C114 -205 132 -229 191 -229C280 -229 281 -162 281 '
+        '-133C281 -95 269 -60 247 -31C211 17 183 41 134 71C79 106 40 155 23 '
+        '218C23 220 22 222 22 224C22 235 29 248 40 255C43 257 46 257 48 '
+        '257C70 257 82 196 141 196C181 196 196 250 285 250C328 250 405 246 '
+        '421 91Z'
+    )),
+    '3': (421, (
+        'M213 -248C208 -248 203 -249 198 -249C112 -249 26 -192 26 -139C26 '
+        '-106 45 -62 107 -58H112C156 -58 178 -90 178 -123V-131C175 -168 150 '
+        '-170 145 -172C140 -174 125 -172 125 -186V-190C127 -207 158 -215 '
+        '167 -215C252 -215 260 -162 260 -138V-131C260 -57 201 -28 138 '
+        '-25C128 -24 114 -19 114 -8C114 4 131 4 139 4C254 4 263 82 263 '
+        '95C263 201 209 213 187 213C183 213 179 212 178 212C170 211 151 211 '
+        '150 196V191C150 169 172 154 173 125C173 115 172 104 168 94C157 69 '
+        '128 53 101 53C97 53 94 53 90 54C73 57 54 67 42 80C25 95 20 119 20 '
+        '141C22 219 93 249 191 251H200C299 251 401 200 401 112V105C400 91 '
+        '398 77 392 64C388 54 381 44 373 35C367 27 359 20 349 14L328 2L295 '
+        '-7C290 -8 287 -8 285 -12C284 -14 284 -15 284 -17C284 -21 285 -25 '
+        '288 -26C299 -29 310 -30 319 -35C334 -42 347 -49 358 -62C374 -80 '
+        '380 -103 380 -126C380 -218 255 -245 213 -248Z'
+    )),
+    '4': (470, (
+        'M362 74V-140C362 -148 361 -157 350 -157C341 -157 336 -155 330 '
+        '-148L235 -33C231 -28 226 -22 226 -10V74H91C171 6 331 -221 334 '
+        '-232C334 -234 335 -235 335 -237C335 -245 328 -251 320 -251C311 '
+        '-251 270 -249 252 -249C234 -249 189 -251 181 -251C172 -251 158 '
+        '-248 158 -232C158 -108 60 31 30 73L24 81C24 82 23 83 23 84C21 88 '
+        '20 92 20 95C20 105 28 112 40 112H226V175C226 202 204 210 186 '
+        '210C170 210 163 219 163 229C163 239 167 250 182 250H395C405 250 '
+        '415 243 415 229C415 215 403 209 393 209C383 209 362 203 362 '
+        '171V112H435C445 112 450 105 450 93C450 81 446 74 435 74Z'
+    )),
+    '5': (403, (
+        'M76 -59C76 -59 80 -115 81 -124C82 -132 87 -137 96 -137H100C110 '
+        '-135 157 -128 198 -128C337 -128 342 -208 342 -224C342 -237 339 '
+        '-245 328 -245C315 -245 237 -236 205 -236C173 -236 87 -244 70 '
+        '-246C52 -246 47 -237 46 -229L35 -7V-5C35 8 45 10 55 10C65 10 66 1 '
+        '77 -10C87 -20 111 -43 145 -43C179 -43 248 -24 248 87C248 197 189 '
+        '211 163 211C155 211 147 211 140 208C135 205 129 201 128 194C128 '
+        '187 135 183 140 180C163 166 178 141 178 113C178 69 143 35 100 '
+        '35C46 35 24 74 21 109C20 115 20 121 20 127C20 210 74 251 197 '
+        '251C317 251 383 177 383 87C383 -4 309 -78 218 -78C160 -78 117 -68 '
+        '85 -49C83 -48 81 -48 80 -48C76 -48 76 -52 76 -55Z'
+    )),
+    '6': (434, (
+        'M260 -100C272 -88 289 -83 305 -83C313 -83 322 -85 330 -87C361 -95 '
+        '385 -127 385 -159C385 -163 385 -166 384 -170C379 -203 351 -227 321 '
+        '-238C297 -248 268 -251 242 -251C166 -250 95 -213 59 -145C37 -103 '
+        '20 -50 20 -3V1C21 47 29 99 51 139C72 177 106 218 145 235C170 246 '
+        '200 249 225 249C270 249 320 242 356 213C391 185 414 140 414 95C414 '
+        '39 384 5 352 -19C325 -39 294 -50 263 -50C231 -50 198 -38 172 '
+        '-15C170 -13 168 -13 166 -13C160 -13 157 -21 157 -37C160 -222 219 '
+        '-227 240 -227C260 -227 273 -222 273 -212C273 -198 254 -186 248 '
+        '-174C243 -165 241 -155 241 -145C241 -130 246 -115 256 -104C257 '
+        '-102 259 -101 260 -100ZM222 -2C254 -2 281 48 281 110C281 172 254 '
+        '222 222 222C190 222 164 172 164 110C164 48 190 -2 222 -2Z'
+    )),
+    '7': (441, (
+        'M421 -204C421 -231 421 -244 404 -244C403 -244 387 -240 383 '
+        '-233C376 -221 362 -164 337 -164C312 -164 265 -249 182 -249C124 '
+        '-249 109 -226 95 -213C81 -200 75 -196 68 -195C60 -195 47 -209 42 '
+        '-219C40 -223 35 -226 30 -226C25 -226 20 -223 20 -214V-49C20 -49 21 '
+        '-33 31 -33C39 -33 42 -42 46 -53C56 -78 69 -136 114 -136C154 -136 '
+        '202 -61 260 -61C288 -61 302 -76 310 -82C313 -84 317 -86 319 '
+        '-86C323 -86 325 -83 326 -77C326 -49 249 7 189 78C151 122 120 180 '
+        '120 219C120 240 120 250 139 250C157 250 179 241 204 241C229 241 '
+        '276 250 286 250C296 250 302 242 302 213C302 46 421 -97 421 -200Z'
+    )),
+    '8': (436, (
+        'M334 -36C370 -59 394 -92 394 -142C394 -244 247 -259 220 -259C104 '
+        '-259 25 -206 25 -122C25 -53 64 -16 112 11C60 36 20 69 20 132C20 '
+        '219 110 259 209 259C309 259 416 216 416 81C416 21 381 -12 334 '
+        '-36ZM282 -59C202 -87 117 -104 117 -167C117 -209 174 -230 218 '
+        '-230C250 -230 335 -214 335 -144C335 -104 315 -78 282 -59ZM205 '
+        '226C138 226 77 192 77 127C77 87 112 50 156 33C229 65 303 86 303 '
+        '152C303 192 272 226 205 226Z'
+    )),
+    '9': (434, (
+        'M174 98C162 86 145 81 129 81C121 81 112 83 104 85C73 93 49 125 49 '
+        '157C49 161 49 164 50 168C55 201 83 225 113 236C137 246 166 249 192 '
+        '249C268 248 339 211 375 143C397 101 414 48 414 1V-3C413 -49 405 '
+        '-101 383 -141C362 -179 328 -220 289 -237C264 -248 234 -251 209 '
+        '-251C164 -251 114 -244 78 -215C43 -187 20 -142 20 -97C20 -41 50 -7 '
+        '82 17C109 37 140 48 171 48C203 48 236 36 262 13C264 11 266 11 268 '
+        '11C274 11 277 19 277 35C274 220 215 225 194 225C174 225 161 220 '
+        '161 210C161 196 180 184 186 172C191 163 193 153 193 143C193 128 '
+        '188 113 178 102C177 100 175 99 174 98ZM212 0C180 0 153 -50 153 '
+        '-112C153 -174 180 -224 212 -224C244 -224 270 -174 270 -112C270 -50 '
+        '244 0 212 0Z'
+    )),
+}
+
+
+def parse_time(value):
+    """('2', '4') da '2/4'; None se il valore non si puo' scrivere sul rigo
+    (per esempio un intervallo come '2-4/4'), che resta quindi come testo."""
+    m = re.fullmatch(r'([1-9]\d?)\s*/\s*([1-9]\d?)', (value or '').strip())
+    return m.groups() if m else None
+
+
+# Direttive che separano {time:} da {keysig:}: aprono un blocco o cambiano pagina
+_TIME_STOP_RE = re.compile(
+    r'\{\s*(?:start_\w+|end_\w+|so\w|eo\w|grid|verse|chorus|row|r'
+    r'|new_page|np|new_song|ns)\s*[:}]', re.IGNORECASE)
+_TIME_RE = re.compile(r'\{\s*time\s*:([^}]*)\}', re.IGNORECASE)
+
+
+def find_time(before, after):
+    """Tempo che finira' sul rigo di un {keysig:} posto fra i testi *before* e
+    *after* (stessa regola del Renderer): l'ultimo {time:} che precede,
+    altrimenti il primo che segue, senza strofe in mezzo. None se non c'e'."""
+    for lines, last in ((reversed(before.split('\n')), True),
+                        (after.split('\n'), False)):
+        for line in lines:
+            if line.lstrip().startswith('#'):
+                continue
+            if (_TIME_STOP_RE.search(line)
+                    or re.sub(r'\{[^}]*\}', '', line).strip()):
+                break
+            found = [v.strip() for v in _TIME_RE.findall(line) if parse_time(v)]
+            if found:
+                return found[-1 if last else 0]
+    return None
+
+
 def _parse_signature(text):
     """(numero, '#'|'b') da '3#', '#3', '###', '2 bemolli', '0'; None se errato."""
     s = text.strip().lower()
@@ -171,9 +325,18 @@ def parse(value):
             'size': size, 'clef': clef}, errors
 
 
-def _staff(count, kind, clef, left, top, width):
-    """Un rigo (linee, chiave 'G' o 'F', alterazioni) con la quinta linea a
-    quota *top* e il bordo sinistro a *left*."""
+def _digits_width(num):
+    return sum(_TIME_DIGITS[c][0] for c in num)
+
+
+def _time_width(time):
+    """Spazio occupato sul rigo dal tempo ('2', '4'), distacco compreso."""
+    return _TIME_GAP + max(_digits_width(n) for n in time) if time else 0
+
+
+def _staff(count, kind, clef, left, top, width, time=None):
+    """Un rigo (linee, chiave 'G' o 'F', alterazioni, tempo) con la quinta linea
+    a quota *top* e il bordo sinistro a *left*."""
     glyph, positions, advance = ((_SHARP, _SHARP_Y, 275) if kind == '#'
                                  else (_FLAT, _FLAT_Y, 245))
     # La chiave di sol poggia sulla seconda linea, quella di fa sulla quarta;
@@ -189,13 +352,28 @@ def _staff(count, kind, clef, left, top, width):
         out.append('<path transform="translate(%d %d)" d="%s"/>'
                    % (x, top + int((y + shift) * _SPACE), glyph))
         x += advance
+    if time:
+        # Numeratore sulla quarta linea, denominatore sulla seconda, centrati
+        # l'uno sull'altro; uguali in chiave di sol e di fa
+        x += _TIME_GAP
+        full = max(_digits_width(n) for n in time)
+        for num, line in zip(time, (1, 3)):
+            dx = x + (full - _digits_width(num)) // 2
+            for c in num:
+                adv, path = _TIME_DIGITS[c]
+                out.append('<path transform="translate(%d %d)" d="%s"/>'
+                           % (dx, top + line * _SPACE, path))
+                dx += adv
     return ''.join(out)
 
 
-def build_svg(count, kind, size=100, clef='G'):
+def build_svg(count, kind, size=100, clef='G', time=None):
     """SVG con chiave di sol ('G'), di fa ('F') o doppio rigo ('both') e
-    *count* diesis ('#') o bemolli ('b')."""
-    width = 940 + count * (275 if kind == '#' else 245) + 220
+    *count* diesis ('#') o bemolli ('b'); *time* e' il tempo da scrivere dopo
+    l'armatura, es. '2/4' (None o non scrivibile = nessuno)."""
+    time = parse_time(time)
+    width = (940 + count * (275 if kind == '#' else 245) + _time_width(time)
+             + 220)
     if clef == 'both':
         left = _BRACE_W
         bass_top = _BASS_TOP
@@ -205,12 +383,12 @@ def build_svg(count, kind, size=100, clef='G'):
                 % (bottom, _BRACE_SX, bottom / 1000.0, _BRACE)
                 + '<rect x="%d" y="-15" width="40" height="%d"/>'
                 % (left, bottom + 30)
-                + _staff(count, kind, 'G', left, 0, width)
-                + _staff(count, kind, 'F', left, bass_top, width))
+                + _staff(count, kind, 'G', left, 0, width, time)
+                + _staff(count, kind, 'F', left, bass_top, width, time))
         view_h = bottom - _VIEW_TOP + 400
     else:
         left = 0
-        body = _staff(count, kind, clef, left, 0, width)
+        body = _staff(count, kind, clef, left, 0, width, time)
         view_h = _VIEW_H_G if clef == 'G' else _VIEW_H
     scale = _SPACE_PX * size / 100.0 / _SPACE
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
@@ -219,9 +397,9 @@ def build_svg(count, kind, size=100, clef='G'):
                _VIEW_TOP, left + width, view_h, body))
 
 
-def data_uri(count, kind, size=100, clef='G'):
+def data_uri(count, kind, size=100, clef='G', time=None):
     """L'SVG come data: URI, accettato da SongImageBox."""
-    svg = build_svg(count, kind, size, clef).encode('utf-8')
+    svg = build_svg(count, kind, size, clef, time).encode('utf-8')
     return 'data:image/svg+xml;base64,' + base64.b64encode(svg).decode('ascii')
 
 

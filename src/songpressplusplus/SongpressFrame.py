@@ -3985,6 +3985,18 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             if info is not None:
                 init = info
 
+        # {time:} che la pagina scrivera' sul rigo, per l'anteprima
+        staff_time = None
+        if getattr(self.pref, 'timeDisplay', True):
+            full, lo, hi = self._SongBounds()
+            if sp is not None:
+                raw = full.encode('utf-8')
+                a = len(raw[:sp['ds']].decode('utf-8'))
+                b = len(raw[:sp['de']].decode('utf-8'))
+            else:
+                a = b = len(self.text.GetTextRange(0, self.text.GetCurrentPos()))
+            staff_time = KeySignature.find_time(full[lo:a], full[b:hi])
+
         d = wx.Dialog(self.frame, title=_(u"Key signature"))
         vbox = wx.BoxSizer(wx.VERTICAL)
 
@@ -4022,6 +4034,11 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         preview = wx.Panel(d, -1, size=(pw, ph), style=wx.BORDER_SIMPLE)
         preview.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         vbox.Add(preview, 0, wx.ALIGN_CENTER | wx.LEFT | wx.RIGHT, 8)
+        if staff_time:
+            # Il tempo non si sceglie qui: si dice da dove arriva
+            vbox.Add(wx.StaticText(
+                d, -1, _(u"Time signature %s taken from {time:}") % staff_time),
+                0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
         code = wx.StaticText(d, -1, u"")
         vbox.Add(code, 0, wx.ALL, 8)
@@ -4338,7 +4355,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             dc.SetBackground(wx.WHITE_BRUSH)
             dc.Clear()
             n, k, sz, cl, al = values()
-            svg = KeySignature.build_svg(n, k, sz, cl)
+            svg = KeySignature.build_svg(n, k, sz, cl, staff_time)
             w, h = _svg_natural_size(svg)
             cw, ch = preview.GetClientSize()
             f = min(1.0, (cw - 16) / float(w), (ch - 12) / float(h))

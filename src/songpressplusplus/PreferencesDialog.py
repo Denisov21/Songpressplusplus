@@ -1892,6 +1892,8 @@ class PreferencesDialog(wx.Dialog):
         e' il blocco che si vede dopo aver cambiato scheda.
         Qui la pagina aperta viene accorciata fino al bordo reale del
         notebook."""
+        if wx.Platform == '__WXMSW__':      # problema solo di GTK
+            return
         idx = self.notebook.GetSelection()
         if idx < 0:
             return
@@ -1970,6 +1972,10 @@ class PreferencesDialog(wx.Dialog):
 
     def _OnPageChangedScroll(self, event):
         event.Skip()
+        # Su Windows le misure sono gia' corrette dall'apertura: rifare qui il
+        # layout di tutte le pagine produceva solo uno sfarfallio.
+        if wx.Platform == '__WXMSW__':
+            return
         self._ScheduleRefit(200)
 
     def _OnSizeScrollPages(self, event):

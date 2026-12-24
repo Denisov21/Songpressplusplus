@@ -1,0 +1,35 @@
+DIPENDENZE PYTHON
+Elenca le librerie da installare per un file .py (Windows e Linux).
+Richiede Python 3.10 o successivo. Il file analizzato non viene eseguito.
+
+AVVIO
+  Windows : doppio clic su avvia.bat
+  Linux   : ./avvia.sh        (se serve: chmod +x avvia.sh)
+            la finestra richiede: sudo apt install python3-tk
+
+USO
+  "Apri file..." per scegliere il file .py. La tabella mostra le dipendenze
+  (in rosso quelle mancanti). Sotto compaiono i comandi di installazione per
+  Windows o Linux, da copiare o consultare. Si può salvare requirements.txt.
+
+LIMITI
+  - Lo stato "installato" vale per il Python che esegue questo programma,
+    non per eventuali altri ambienti virtuali. Per controllarne uno,
+    avviare il programma con il Python di quell'ambiente.
+  - La corrispondenza tra import, pacchetto pip e pacchetto apt usa una
+    tabella interna delle librerie più comuni. "nome pip da verificare"
+    indica un nome dedotto: controllarlo su pypi.org prima di installare,
+    perché un pacchetto con quel nome potrebbe essere tutt'altro.
+  - "-" nella colonna apt significa che il nome non è in tabella; il
+    pacchetto apt potrebbe comunque esistere (apt search python3-nome).
+  - Non vengono rilevati import con nomi costruiti durante l'esecuzione,
+    programmi esterni richiamati (es. ffmpeg) e versioni richieste.
+
+MENU
+  File -> Esci (Ctrl+Q)
+  ?    -> Info, Licenza GNU GPL-2
+
+LICENZA
+  Copyright (C) 2026 Denisov21
+  GNU General Public License versione 2 (GPL-2.0-only).
+  Testo completo nel file LICENSE.

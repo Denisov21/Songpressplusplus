@@ -2339,6 +2339,11 @@ msgid "Bass (F)"
 msgstr "Basso (fa)"
 
 #: SongpressFrame.py OnInsertKeySig
+#, python-format
+msgid "Time signature %s taken from {time:}"
+msgstr "Tempo %s preso da {time:}"
+
+#: SongpressFrame.py OnInsertKeySig
 msgid "Piano (both)"
 msgstr "Pianoforte (doppio)"
 

@@ -70,6 +70,8 @@ class Renderer(object):
 
     def BeginBlock(self, type, label=None):
         self.EndBlock()
+        if type != SongBlock.title:
+            self._ForgetStaffTime()
         if type == SongBlock.verse:
             self.song.verseCount += 1
             if label is None:
@@ -232,6 +234,7 @@ class Renderer(object):
         import re as _re
         # Chiude un eventuale blocco aperto
         self.EndBlock()
+        self._ForgetStaffTime()
         # Etichetta predefinita: dalla preferenza, oppure "Grid" come fallback
         default_label = getattr(self, 'gridDefaultLabel', None) or _("Grid")
         # Estrai size=N, chordtopspacing=N, linespacing=N dalla stringa attributi
@@ -641,6 +644,38 @@ class Renderer(object):
         self.currentLine.AddBox(
             SongText(value.strip(), val_font, SongText.subtitle, val_col))
 
+    # ── {time:} scritto sul rigo di {keysig:} ─────────────────────────────────
+    # Fuori dai blocchi, {time:} e {keysig:} vicini (in qualunque ordine, senza
+    # strofe, ritornelli o griglie in mezzo) danno un solo rigo: chiave,
+    # armatura, tempo.
+    def _ForgetStaffTime(self):
+        """Da qui in poi {time:} e {keysig:} gia' letti non si uniscono piu'."""
+        self._staff_time = None      # ultimo {time:} mostrato come testo
+        self._staff_keysig = None    # (box, info) di un {keysig:} senza tempo
+
+    def _TakeStaffTime(self):
+        """Toglie dalla pagina l'ultimo {time:} scritto come testo e ne ritorna
+        il valore, da disegnare sul rigo; None se non c'e'."""
+        if self._staff_time is None:
+            return None
+        value, block, line, text = self._staff_time
+        self._staff_time = None
+        line.boxes.remove(text)
+        if line is not self.currentLine and not line.boxes:
+            block.boxes.remove(line)
+        if not block.boxes and (block is not self.currentBlock
+                                or not self.currentLine
+                                or not self.currentLine.boxes):
+            # Blocco rimasto vuoto: l'interruzione di pagina o di colonna che
+            # portava passa al rigo
+            self._next_page_break |= block.pageBreakBefore
+            self._next_column_break |= getattr(block, 'columnBreakBefore', False)
+            if block is self.currentBlock:
+                self.currentBlock = self.currentLine = None
+            else:
+                self.song.boxes.remove(block)
+        return value
+
     def BeginLine(self):
         if self.currentLine is None:
             if self.song.drawWholeSong or self.fromLine <= self.lineCount <= self.toLine:
@@ -758,6 +793,7 @@ class Renderer(object):
         self.song.keyDisplay = self.keyDisplay
         self._next_page_break = False
         self._next_column_break = False
+        self._ForgetStaffTime()
         if self.sf.showChords == 1:
             self.notation = autodetectNotation(text, self.notations)
             self.chordPatterns = []
@@ -944,6 +980,7 @@ class Renderer(object):
                         # e segna il prossimo blocco con pageBreakBefore=True
                         self.EndBlock()
                         self._next_page_break = True
+                        self._ForgetStaffTime()
                     elif cmd == 'column_break' or cmd == 'colb':
                         # Interruzione di colonna esplicita: chiudi il blocco corrente
                         # e segna il prossimo blocco con columnBreakBefore=True
@@ -1136,10 +1173,23 @@ class Renderer(object):
                                 else:
                                     # Cambio di tempo a meta' blocco: in linea.
                                     self.AddText(a.strip(), SongText.comment)
+                            elif (self._staff_keysig is not None
+                                    and _KeySignature.parse_time(a)):
+                                # {keysig:} appena sopra: il tempo va sul rigo
+                                box, info = self._staff_keysig
+                                self._staff_keysig = None
+                                box.path = _KeySignature.data_uri(
+                                    info['count'], info['kind'], info['size'],
+                                    info['clef'], a)
                             else:
                                 self.AddSubTitle(a.strip())
                                 if self.currentLine is not None and self.currentLine.boxes:
                                     self.currentLine.boxes[-1].is_time_sig = True
+                                    if _KeySignature.parse_time(a):
+                                        self._staff_time = (
+                                            a.strip(), self.currentBlock,
+                                            self.currentLine,
+                                            self.currentLine.boxes[-1])
                     elif cmd == 'key':
                         a = self.GetAttribute()
                         if a is not None and a.strip() != '':
@@ -1412,10 +1462,11 @@ class Renderer(object):
                         a = self.GetAttribute()
                         info, _errors = _KeySignature.parse(a)
                         if info is not None:
+                            staff_time = self._TakeStaffTime()
                             box = SongImageBox(
                                 _KeySignature.data_uri(
                                     info['count'], info['kind'], info['size'],
-                                    info['clef']),
+                                    info['clef'], staff_time),
                                 align=info['align'])
                             box.keysig = True   # disegnabile in vettoriale
                             self.EndBlock()
@@ -1426,6 +1477,8 @@ class Renderer(object):
                             self._next_page_break = False
                             self._next_column_break = False
                             self.song.AddBox(box)
+                            self._staff_keysig = (
+                                None if staff_time else (box, info))
                     elif cmd == 'voicing':
                         # Direttiva custom: {voicing: DO-MI-SOL MI-SOL-DO - ...}
                         # Note (rivolto) da scrivere sopra ciascun accordo della
