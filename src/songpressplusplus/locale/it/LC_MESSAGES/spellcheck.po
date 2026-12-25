@@ -61,6 +61,15 @@ msgstr "Abilita il controllo ortografico"
 msgid "Default language:"
 msgstr "Lingua predefinita:"
 
+msgid "Secondary language:"
+msgstr "Lingua secondaria:"
+
+msgid "(none)"
+msgstr "(nessuna)"
+
+msgid "Words found in the dictionary of either language are accepted."
+msgstr "Sono accettate le parole presenti nel dizionario di almeno una delle due lingue."
+
 msgid "Underline misspelled words at startup"
 msgstr "Sottolinea le parole errate all'avvio"
 
@@ -153,6 +162,13 @@ msgstr "Controllo ortografico completato. Nessun errore trovato."
 
 msgid "Show icons next to buttons"
 msgstr "Mostra icone accanto ai pulsanti"
+
+msgid ""
+"Show a small icon next to the Ignore / Add to dictionary / Change buttons in "
+"the spell check dialog."
+msgstr ""
+"Mostra una piccola icona accanto ai pulsanti Ignora / Aggiungi al dizionario "
+"/ Cambia nella finestra del controllo ortografico."
 
 msgid "Words that must be capitalized (Italian), comma separated:"
 msgstr "Parole da scrivere maiuscole (italiano), separate da virgola:"

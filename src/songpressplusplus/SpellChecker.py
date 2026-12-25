@@ -2,6 +2,7 @@
 # Name:         SpellChecker.py
 # Purpose:      Controllo ortografico per Songpress++
 #               - motore PyEnchant (Hunspell)
+#               - lingua principale + lingua secondaria facoltativa
 #               - dizionario personale cross-platform (Debian + Windows)
 #               - filtro accordi/direttive ChordPro
 #               - ondina rossa live su Scintilla (StyledTextCtrl)
@@ -425,8 +426,9 @@ class SpellSettings(object):
                         u'Emmanuele, Israele, Trinit\u00e0')
 
     def __init__(self, language='it_IT', live_at_startup=False, enabled=True,
-                 merge_chords=True, colour=None, capitals=None):
+                 merge_chords=True, colour=None, capitals=None, language2=''):
         self.language = language
+        self.language2 = language2      # lingua secondaria ('' = nessuna)
         self.live_at_startup = live_at_startup
         self.enabled = enabled          # controllo ortografico attivo del tutto
         self.merge_chords = merge_chords  # ricomponi parole spezzate da accordi
@@ -441,6 +443,7 @@ class SpellSettings(object):
             cfg = wx.Config.Get()
             cfg.SetPath(cls.PATH)
             s.language = cfg.Read('language', default_language) or default_language
+            s.language2 = cfg.Read('language2', '')
             s.live_at_startup = cfg.ReadBool('liveAtStartup', False)
             s.enabled = cfg.ReadBool('enabled', True)
             s.merge_chords = cfg.ReadBool('mergeChords', True)
@@ -457,6 +460,7 @@ class SpellSettings(object):
             cfg = wx.Config.Get()
             cfg.SetPath(self.PATH)
             cfg.Write('language', self.language)
+            cfg.Write('language2', self.language2 or '')
             cfg.WriteBool('liveAtStartup', bool(self.live_at_startup))
             cfg.WriteBool('enabled', bool(self.enabled))
             cfg.WriteBool('mergeChords', bool(self.merge_chords))
@@ -632,9 +636,14 @@ def _keep_chords(original, repl):
 # Core: wrapper sul dizionario Enchant + dizionario personale (PWL)
 # ---------------------------------------------------------------------------
 class SpellChecker(object):
-    """Wrapper sottile su enchant con dizionario personale persistente."""
+    """Wrapper sottile su enchant con dizionario personale persistente.
 
-    def __init__(self, lang='it_IT', pwl=None, merge_chords=True):
+    Con una lingua secondaria (lang2) una parola e' corretta se la riconosce
+    almeno uno dei due dizionari: utile per i canti con parti in latino,
+    inglese, ecc. Il dizionario personale vale per entrambe.
+    """
+
+    def __init__(self, lang='it_IT', pwl=None, merge_chords=True, lang2=''):
         if not _ENCHANT_OK:
             raise RuntimeError(_ENCHANT_ERR or 'PyEnchant non disponibile')
 
@@ -649,6 +658,7 @@ class SpellChecker(object):
                 pass
 
         self._dict = self._make_dict(lang, self.pwl)
+        self.set_secondary(lang2)
         self._accepted = set()    # minuscole ignorate o aggiunte dall'utente
         self.set_capitals(SpellSettings.load().capitals)
 
@@ -661,8 +671,13 @@ class SpellChecker(object):
     def capitalized(self, word):
         """La forma corretta se word e' scritta minuscola ma va maiuscola,
         altrimenti None. Riconosce anche l'elisione (d'israele)."""
-        if not self.lang.lower().startswith('it') or word in self._accepted:
+        if word in self._accepted:
             return None
+        if not self.lang.lower().startswith('it'):
+            # italiano solo come secondaria: decide prima la lingua principale
+            if (self._dict2 is None or not self.lang2.lower().startswith('it')
+                    or self._dict.check(word)):
+                return None
         cut = max(word.rfind(u"'"), word.rfind(u'\u2019')) + 1
         part = word[cut:]
         fixed = self._capitals.get(part)    # solo se tutta minuscola
@@ -693,6 +708,23 @@ class SpellChecker(object):
     def set_language(self, lang):
         self.lang = lang
         self._dict = self._make_dict(lang, self.pwl)
+        self.set_secondary(self.lang2)   # scartata se ora coincide
+
+    def set_secondary(self, lang):
+        """Imposta la lingua secondaria ('' o None = nessuna).
+
+        Se coincide con la principale o il suo dizionario non e' installato
+        viene ignorata, senza ripiegare su un'altra lingua.
+        """
+        self.lang2 = ''
+        self._dict2 = None
+        if not lang or lang == self.lang:
+            return
+        try:
+            self._dict2 = enchant.Broker().request_dict(lang)
+            self.lang2 = lang
+        except enchant.errors.Error:
+            pass
 
     @staticmethod
     def available_languages():
@@ -701,16 +733,28 @@ class SpellChecker(object):
         return sorted(enchant.Broker().list_languages())
 
     def check(self, word):
-        return self._dict.check(word)
+        return self._dict.check(word) or (
+            self._dict2 is not None and self._dict2.check(word))
 
     def suggest(self, word):
         fixed = self.capitalized(word)
         if fixed:
             return [fixed]
-        try:
-            return self._dict.suggest(word)
-        except Exception:
-            return []
+        lists = []
+        for d in (self._dict, self._dict2):
+            if d is None:
+                continue
+            try:
+                lists.append(d.suggest(word))
+            except Exception:
+                pass
+        # alterna le due lingue (prima la principale), senza doppioni
+        result = []
+        for i in range(max([len(l) for l in lists] or [0])):
+            for l in lists:
+                if i < len(l) and l[i] not in result:
+                    result.append(l[i])
+        return result
 
     def add(self, word):
         """Aggiunge la parola al dizionario PERSONALE (persistente su file)."""
@@ -849,6 +893,19 @@ def _button_icon(name):
     return bmp
 
 
+def _fill_secondary(choice, langs, primary, selected):
+    """Riempie la scelta della lingua secondaria: '(none)' + tutte le lingue
+    tranne la principale. Se 'selected' non c'e' piu', seleziona '(none)'."""
+    langs = [l for l in langs if l != primary]
+    choice.Set([_tr("(none)")] + langs)
+    choice.SetSelection(langs.index(selected) + 1 if selected in langs else 0)
+
+
+def _secondary_value(choice):
+    """Codice della lingua secondaria scelta, '' se '(none)'."""
+    return choice.GetStringSelection() if choice.GetSelection() > 0 else ''
+
+
 class SpellCheckDialog(wx.Dialog):
     """Scorre gli errori uno per uno con Ignora / Ignora tutto / Aggiungi /
     Cambia / Cambia tutto. Applica le sostituzioni direttamente sul controllo
@@ -907,7 +964,14 @@ class SpellCheckDialog(wx.Dialog):
         if self.checker.lang in self.checker.available_languages():
             self.choLang.SetStringSelection(self.checker.lang)
         self.choLang.Bind(wx.EVT_CHOICE, self._on_lang)
-        lang_row.Add(self.choLang, 0)
+        lang_row.Add(self.choLang, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
+        lang_row.Add(wx.StaticText(self, label=_tr("Secondary language:")),
+                     0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.choLang2 = wx.Choice(self)
+        _fill_secondary(self.choLang2, self.checker.available_languages(),
+                        self.checker.lang, self.checker.lang2)
+        self.choLang2.Bind(wx.EVT_CHOICE, self._on_lang2)
+        lang_row.Add(self.choLang2, 0, wx.ALIGN_CENTER_VERTICAL)
         outer.Add(lang_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
         # pulsanti
@@ -1055,6 +1119,13 @@ class SpellCheckDialog(wx.Dialog):
     # -- handler ------------------------------------------------------------
     def _on_lang(self, _evt):
         self.checker.set_language(self.choLang.GetStringSelection())
+        _fill_secondary(self.choLang2, self.checker.available_languages(),
+                        self.checker.lang, self.checker.lang2)
+        self._collect_errors()
+        self._show_current()
+
+    def _on_lang2(self, _evt):
+        self.checker.set_secondary(_secondary_value(self.choLang2))
         self._collect_errors()
         self._show_current()
 
@@ -1141,6 +1212,19 @@ class SpellPrefsDialog(wx.Dialog):
         lang_row.Add(self.choLang, 0)
         box.Add(lang_row, 0, wx.ALL, 6)
 
+        # lingua secondaria (facoltativa)
+        lang2_row = wx.BoxSizer(wx.HORIZONTAL)
+        lang2_row.Add(wx.StaticText(self, label=_tr("Secondary language:")),
+                      0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.choLang2 = wx.Choice(self)
+        _fill_secondary(self.choLang2, available_langs,
+                        self.choLang.GetStringSelection(), settings.language2)
+        self.choLang2.SetToolTip(_tr(
+            "Words found in the dictionary of either language are accepted."))
+        lang2_row.Add(self.choLang2, 0)
+        box.Add(lang2_row, 0, wx.ALL, 6)
+        self.choLang.Bind(wx.EVT_CHOICE, self._on_primary_changed)
+
         # ondina all'avvio
         self.cbLive = wx.CheckBox(
             self, label=_tr("Underline misspelled words at startup"))
@@ -1220,7 +1304,14 @@ class SpellPrefsDialog(wx.Dialog):
         # se il motore non e' installato, disabilita i controlli e avvisa
         if not available_langs:
             self.choLang.Enable(False)
+            self.choLang2.Enable(False)
             self.cbLive.Enable(False)
+
+    def _on_primary_changed(self, _evt):
+        # la principale non deve comparire tra le secondarie
+        _fill_secondary(self.choLang2, SpellChecker.available_languages(),
+                        self.choLang.GetStringSelection(),
+                        _secondary_value(self.choLang2))
 
     # -- installer dizionari (ripopola la scelta lingua) --------------------
     def _on_install_dicts(self, _evt):
@@ -1232,7 +1323,10 @@ class SpellPrefsDialog(wx.Dialog):
                 self.choLang.SetStringSelection(cur)
             elif lang in langs:
                 self.choLang.SetStringSelection(lang)
+            self._on_primary_changed(None)
+            self.GetSizer().Fit(self)    # la nuova lingua puo' essere piu' larga
             self.choLang.Enable(bool(langs))
+            self.choLang2.Enable(bool(langs))
             self.cbLive.Enable(bool(langs))
         dlg = DictInstallerDialog(self, on_installed=_after)
         dlg.ShowModal()
@@ -1243,6 +1337,8 @@ class SpellPrefsDialog(wx.Dialog):
         self.settings.enabled = self.cbEnabled.GetValue()
         if self.choLang.GetStringSelection():
             self.settings.language = self.choLang.GetStringSelection()
+        if self.choLang2.IsEnabled():
+            self.settings.language2 = _secondary_value(self.choLang2)
         self.settings.live_at_startup = self.cbLive.GetValue()
         self.settings.merge_chords = self.cbMerge.GetValue()
         self.settings.colour = colour_to_str(self.cpColour.GetColour())
@@ -1487,7 +1583,8 @@ class SpellManager(object):
             return
         try:
             self.checker = SpellChecker(lang=self.settings.language,
-                                        merge_chords=self.settings.merge_chords)
+                                        merge_chords=self.settings.merge_chords,
+                                        lang2=self.settings.language2)
             self.highlighter = LiveHighlighter(
                 self.stc, self.checker,
                 colour=colour_from_str(self.settings.colour))
@@ -1559,9 +1656,12 @@ class SpellManager(object):
             self.highlighter.schedule_refresh()
         evt.Skip()
 
-    def set_language(self, lang):
+    def set_language(self, lang, lang2=None):
+        """Cambia lingua; lang2=None lascia invariata la secondaria."""
         if self.checker:
             self.checker.set_language(lang)
+            if lang2 is not None:
+                self.checker.set_secondary(lang2)
             if self._live:
                 self.highlighter.refresh()
 
@@ -1582,7 +1682,8 @@ class SpellManager(object):
                 try:
                     self.checker = SpellChecker(
                         lang=self.settings.language,
-                        merge_chords=self.settings.merge_chords)
+                        merge_chords=self.settings.merge_chords,
+                        lang2=self.settings.language2)
                     self.highlighter = LiveHighlighter(
                         self.stc, self.checker,
                         colour=colour_from_str(self.settings.colour))
@@ -1596,7 +1697,8 @@ class SpellManager(object):
 
             # 2) lingua, ricomposizione parole e colore ondina
             if self.checker:
-                self.set_language(self.settings.language)
+                self.set_language(self.settings.language,
+                                  self.settings.language2)
                 self.checker.merge_chords = self.settings.merge_chords
                 self.checker.set_capitals(self.settings.capitals)
                 if self.highlighter:
@@ -1623,7 +1725,8 @@ class SpellManager(object):
             try:
                 cur = self.settings.language
                 self.checker = SpellChecker(
-                    lang=cur, merge_chords=self.settings.merge_chords)
+                    lang=cur, merge_chords=self.settings.merge_chords,
+                    lang2=self.settings.language2)
                 if self.highlighter:
                     self.highlighter.checker = self.checker
                     if self._live:
