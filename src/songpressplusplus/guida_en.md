@@ -1798,8 +1798,17 @@ Any AI assistant capable of reading PDF and text files is suitable. The followin
 |---|---|
 | **Structure** | Number of verses, choruses, bridges and estimated pages |
 | **Lyrics** | Active lyrics lines and word count (chords and directives excluded) |
-| **Chords** | Total chords, unique chords and percentage of complex chords (7th, dim, aug, sus, add…) |
+| **Chords** | Total chords, unique chords and percentage of complex chords (7th, dim, aug, sus, add…); chords with altered notes, listed with their counts |
 | **Metadata** | Key, tempo BPM, time signature, capo and duration (if present in the file) |
+
+#### Chords with altered notes
+
+The **«With altered notes»** row shows how many chords in the song contain at least one note with ♯ or ♭, and their percentage of the total. The chords are listed below it, most used first, each with its altered notes and the number of times it appears, for example `D  (F#)  24`.
+
+- What counts is the notes that make up the chord, not just its name: `D` is included because it contains F#, `C7` because it contains Bb. The bass counts too (`Am/F#`).
+- Chords with a different bass (`D` and `D/F#`) have separate rows; direction arrows (`[D^]`) make no difference.
+- If the file contains several songs, the **Total** tab shows the list summed over all of them.
+- With Nashville and Roman notation the row is not shown, because degrees alone do not identify specific notes.
 
 #### Difficulty Rating
 

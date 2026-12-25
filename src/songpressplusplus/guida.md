@@ -1826,8 +1826,17 @@ Qualsiasi assistente IA in grado di leggere file PDF e di testo è adatto. I seg
 |---|---|
 | **Struttura** | Numero di strofe, ritornelli, bridge e pagine stimate |
 | **Testo** | Righe di testo attive e conteggio parole (esclusi accordi e direttive) |
-| **Accordi** | Totale accordi, accordi unici e percentuale di accordi complessi (7ª, dim, aug, sus, add…) |
+| **Accordi** | Totale accordi, accordi unici e percentuale di accordi complessi (7ª, dim, aug, sus, add…); accordi con note alterate, con elenco e quantità |
 | **Metadati** | Tonalità, tempo BPM, indicazione di tempo, capo e durata (se presenti nel file) |
+
+#### Accordi con note alterate
+
+La riga **«Con note alterate»** indica quanti accordi del brano contengono almeno una nota con ♯ o ♭, e la loro percentuale sul totale. Sotto sono elencati gli accordi, dal più usato, con le note alterate di ciascuno e il numero di volte in cui compare, per esempio `RE  (FA#)  24`.
+
+- Contano le note che compongono l'accordo, non solo il nome: `RE` è incluso perché contiene FA#, `DO7` perché contiene SIb. Conta anche il basso (`LA-/FA#`).
+- Gli accordi con basso diverso (`RE` e `RE/FA#`) hanno righe separate; le frecce di direzione (`[RE^]`) non fanno differenza.
+- Se il file contiene più brani, la scheda **Totale** riporta l'elenco sommato su tutti i brani.
+- Con le notazioni Nashville e romana la riga non compare, perché i gradi da soli non indicano note precise.
 
 #### Valutazione difficoltà
 

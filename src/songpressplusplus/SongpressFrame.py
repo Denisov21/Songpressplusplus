@@ -113,6 +113,144 @@ def _is_chord_upper(chord):
     return chord in (_chord_upper(chord), chord.upper())
 
 
+_NOTE_LETTERS = u'CDEFGAB'
+_NATURAL_SEMITONES = (0, 2, 4, 5, 7, 9, 11)
+
+
+def _chord_altered_notes(chord, notation=None):
+    """Note alterate (con # o b) contenute in un accordo, basso compreso.
+
+    chord: accordo nella notazione `notation` (None = americana), con o senza
+    freccia di direzione. Restituisce i nomi delle note nella stessa notazione:
+    RE -> [FA#], DO- -> [MIb], DO7 -> [SIb], LA-/FA# -> [FA#], DO -> [].
+    Ogni nota prende il nome dal suo grado nell'accordo (la terza di DO- e'
+    MIb, non RE#). Lista vuota anche se il testo non e' un accordo riconosciuto.
+    """
+    notation = notation or enNotation
+    name = split_arrow(chord.strip())[0]
+    name = name.replace(u'\u266f', '#').replace(u'\u266d', 'b')
+    parts = translateChord(name, notation, enNotation).split('/')
+    m = re.match(r'([A-G])([#b]?)(.*)$', parts[0].strip())
+    if not m:
+        return []
+    letter, acc, ext = m.groups()
+    if not acc and ext.startswith('B'):     # vecchia forma SIB = SIb
+        acc, ext = 'b', ext[1:]
+
+    # Dopo '/' c'e' il basso (DO/MI) oppure un'altra estensione (SOL7/4)
+    bass = None
+    for part in parts[1:]:
+        bm = re.match(r'([A-G])([#b]?)$', part.strip())
+        if bm:
+            bass = bm.groups()
+        else:
+            ext += ' ' + part
+
+    # Suffisso in forma uniforme: maj, m, dim, aug, #n, bn
+    ext = re.sub(r'M(?=\d|$)|\u0394|\u25b3', 'maj', ext).lower()
+    ext = re.sub(r'\u00f8', 'm7b5', ext)
+    ext = re.sub(r'\u00b0|\u00ba|^o', 'dim', ext)
+    ext = re.sub(r'(?<!\d)7\+', 'maj7', ext)
+    ext = re.sub(r'(?<=\d)-(?=5|9|11|13)', 'b', ext)
+    ext = re.sub(r'(?<![\db#])(5|9|11|13)([+-])',
+                 lambda x: ('#' if x.group(2) == '+' else 'b') + x.group(1), ext)
+    if re.search(r'[^\W\d_]', re.sub(
+            r'maj|min|dim|aug|sus|add|omit|no|m|b', '', ext)):
+        return []                           # testo, non un accordo
+
+    major = 'maj' in ext
+    dim   = 'dim' in ext
+    minor = '-' in ext or bool(re.search(r'm(?!aj|it)', ext.replace('dim', '')))
+    degrees = re.findall(
+        r'(add|sus|omit|no)?\s*([#b]?)(13|11|9|7|6|5|4|3|2)', ext)
+
+    third   = [(3, 3 if (minor or dim) else 4)]
+    fifth   = [(5, 6 if dim else 8 if ('aug' in ext or '+' in ext) else 7)]
+    seventh = (7, 11 if major else 9 if dim else 10)
+    others  = []
+    if ext.strip() == '5':                  # bicordo: niente terza
+        third = []
+    if re.search(r'sus(?!\s*[24])', ext):   # "sus" da solo = sus4
+        third = [(4, 5)]
+    has6 = any(n == '6' for _p, _a, n in degrees)
+    for prefix, alt, num in degrees:
+        shift = {'#': 1, 'b': -1, '': 0}[alt]
+        if prefix in ('no', 'omit'):
+            if num == '3':
+                third = []
+            elif num == '5':
+                fifth = []
+        elif num == '5':
+            if alt:
+                fifth = [(5, 7 + shift)]
+        elif num in ('2', '4'):
+            tone = (int(num), (2 if num == '2' else 5) + shift)
+            if prefix == 'add' or alt:
+                others.append(tone)
+            else:
+                third = [tone]              # DO4 / DOsus4, DO2 / DOsus2
+        elif num == '6':
+            others.append((6, 9 + shift))
+        elif num == '7':
+            others.append(seventh)
+        elif num in ('9', '11', '13'):
+            if not prefix and not alt and not has6:
+                others.append(seventh)      # DO9 e simili contengono la 7a
+                if num != '9' and not re.search(r'[#b]9', ext):
+                    others.append((2, 2))
+            others.append({'9': (2, 2 + shift), '11': (4, 5 + shift),
+                           '13': (6, 9 + shift)}[num])
+
+    root_idx = _NOTE_LETTERS.index(letter)
+    root = _NATURAL_SEMITONES[root_idx] + {'#': 1, 'b': -1, '': 0}[acc]
+    notes, sounds = [], set()
+    for degree, semitones in [(1, 0)] + third + fifth + others:
+        idx = (root_idx + degree - 1) % 7
+        diff = (root + semitones - _NATURAL_SEMITONES[idx] + 6) % 12 - 6
+        note = _NOTE_LETTERS[idx] + ('#' * diff if diff > 0 else 'b' * -diff)
+        sounds.add((root + semitones) % 12)
+        if diff and note not in notes:
+            notes.append(note)
+    if bass and bass[1]:
+        semi = (_NATURAL_SEMITONES[_NOTE_LETTERS.index(bass[0])]
+                + (1 if bass[1] == '#' else -1)) % 12
+        if semi not in sounds:
+            notes.append(bass[0] + bass[1])
+    return [translateChord(n, enNotation, notation) for n in notes]
+
+
+def _count_altered_chords(chords, notation=None):
+    """Accordi con note alterate, dal piu' usato: [(accordo, note, quantita')].
+
+    La freccia di direzione non conta; accordi con basso diverso (RE, RE/FA#)
+    restano separati. None con i gradi Nashville e romani, che senza una
+    tonalita' non corrispondono a note precise.
+    """
+    if getattr(notation, 'id', '') in ('nashvilleNotation', 'romanNotation'):
+        return None
+    found = {}
+    for chord in chords:
+        name = split_arrow(chord.strip())[0]
+        key = translateChord(name, notation or enNotation, enNotation)
+        if key not in found:
+            found[key] = [name, _chord_altered_notes(name, notation), 0]
+        found[key][2] += 1
+    return sorted((tuple(v) for v in found.values() if v[1]),
+                  key=lambda v: -v[2])
+
+
+def _altered_chords_rows(chords_total, altered):
+    """Righe (etichetta, valore) della finestra Statistiche per `altered`."""
+    if altered is None or not chords_total:
+        return []
+    n = sum(count for _name, _notes, count in altered)
+    rows = [(_('With altered notes'),
+             '%d  (%.0f%%)' % (n, n * 100.0 / chords_total))]
+    rows += [(u'      %s  (%s)' % (name, u', '.join(notes)), count)
+             for name, notes, count in altered]
+    return rows
+
+
 
 if platform.system() == 'Windows':
     import wx.msw
@@ -2799,6 +2937,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             unique_chords  = set(_chord_root(c) for c in all_chords)
             n_chords_total  = len(all_chords)
             n_chords_unique = len(unique_chords)
+            altered_chords  = _count_altered_chords(all_chords, _notation)
 
             n_verses = len(re.findall(
                 r'\{\s*(?:start_of_verse|start_verse(?:_num)?|sov|verse)\b[^}]*\}',
@@ -2913,6 +3052,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 n_bridge=n_bridge, n_pages=n_pages, n_lines=n_lines,
                 n_words=n_words, n_chords_total=n_chords_total,
                 n_chords_unique=n_chords_unique, n_hard=n_hard, pct_hard=pct_hard,
+                all_chords=all_chords, altered_chords=altered_chords,
                 duration_str=duration_str, duration_is_explicit=duration_is_explicit,
                 score=score, stars=stars, verdict=verdict,
             )
@@ -2998,6 +3138,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     n_chords_unique = 0,   # non aggregabile con semplice somma
                     n_hard   = 0,
                     pct_hard = 0.0,
+                    altered_chords = _count_altered_chords(
+                        [c for s in sections for c in s['all_chords']], _notation),
                     duration_str='', duration_is_explicit=False,
                     score=0, stars='', verdict='',
                 )
@@ -3092,6 +3234,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     _row(_('Of which complex'),
                          '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                          if st['n_chords_unique'] else '—')
+                for _k, _v in _altered_chords_rows(st['n_chords_total'],
+                                                   st['altered_chords']):
+                    _row(_k, _v)
 
                 if not is_total_tab:
                     _section(_('Metadata'))
@@ -3195,6 +3340,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             _row(_('Of which complex'),
                  '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                  if st['n_chords_unique'] else '—')
+            for _k, _v in _altered_chords_rows(st['n_chords_total'],
+                                               st['altered_chords']):
+                _row(_k, _v)
 
             _section(_('Metadata'))
             if st['key']:    _row(_('Key'),            st['key'])

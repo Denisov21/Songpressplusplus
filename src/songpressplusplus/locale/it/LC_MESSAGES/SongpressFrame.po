@@ -1021,6 +1021,10 @@ msgid "Of which complex"
 msgstr "Di cui complessi"
 
 #: SongpressFrame.py OnSongStatistics row label
+msgid "With altered notes"
+msgstr "Con note alterate"
+
+#: SongpressFrame.py OnSongStatistics row label
 msgid "Estimated duration"
 msgstr "Durata stimata"
 
