@@ -1024,6 +1024,27 @@ msgstr "Di cui complessi"
 msgid "With altered notes"
 msgstr "Con note alterate"
 
+#: SongpressFrame.py OnSongStatistics
+msgid "Accidentals beyond the key signature"
+msgstr "Alterazioni oltre a quelle in chiave"
+
+#: SongpressFrame.py OnSongStatistics
+msgid "key missing or not recognised"
+msgstr "{key:} assente o non riconosciuta"
+
+#: SongpressFrame.py OnSongStatistics
+msgid "No accidentals"
+msgstr "No"
+
+#: SongpressFrame.py OnSongStatistics
+#, python-format
+msgid "Yes, in %d chords"
+msgstr "Sì, in %d accordi"
+
+#: SongpressFrame.py OnSongStatistics
+msgid "Yes, in 1 chord"
+msgstr "Sì, in 1 accordo"
+
 #: SongpressFrame.py OnSongStatistics row label
 msgid "Estimated duration"
 msgstr "Durata stimata"
@@ -1747,6 +1768,14 @@ msgstr "Trova"
 #: SongpressFrame.py:1057
 msgid "Songpress++ Page"
 msgstr "Pagina Songpress++"
+
+#: SongpressFrame.py _PaneTitle — editor pane caption suffix
+msgid "SOURCE"
+msgstr "SORGENTE"
+
+#: SongpressFrame.py _PaneTitle — preview pane caption suffix
+msgid "RESULT"
+msgstr "RISULTATO"
 
 #: SongpressFrame.py:1058
 msgid "Standard"

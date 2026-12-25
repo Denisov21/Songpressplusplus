@@ -370,6 +370,61 @@ def download_dictionary(lang, progress_cb=None):
     return target
 
 
+def describe_install_error(exc):
+    """Traduce un errore di download/installazione in un testo comprensibile.
+
+    Ritorna causa + cosa fare, seguiti dal dettaglio tecnico originale (utile
+    per le segnalazioni).
+    """
+    import errno
+    import http.client
+    import socket
+    import ssl
+    import urllib.error
+
+    # URLError incapsula la causa vera (DNS, timeout, certificato...) in .reason
+    cause = exc
+    if (isinstance(exc, urllib.error.URLError)
+            and not isinstance(exc, urllib.error.HTTPError)
+            and isinstance(exc.reason, BaseException)):
+        cause = exc.reason
+
+    if isinstance(cause, urllib.error.HTTPError):
+        if cause.code in (404, 410):
+            text = _tr("The dictionary is no longer available at the expected "
+                       "address. Try updating Songpress++.")
+        else:
+            text = _tr("The download server returned an error. "
+                       "Try again later.")
+    elif isinstance(cause, socket.gaierror):
+        text = _tr("The download server could not be found. Check that the "
+                   "computer is connected to the Internet, then try again.")
+    elif isinstance(cause, (TimeoutError, socket.timeout)):
+        text = _tr("The download server did not respond in time. Check your "
+                   "Internet connection and try again.")
+    elif isinstance(cause, ssl.SSLError):
+        text = _tr("A secure connection could not be established. Check the "
+                   "computer's date and time; an antivirus or a company "
+                   "network may also be blocking the connection.")
+    elif isinstance(cause, PermissionError) and not isinstance(
+            exc, urllib.error.URLError):
+        text = _tr("Songpress++ does not have permission to write to the "
+                   "dictionaries folder.")
+    elif getattr(cause, 'errno', None) == errno.ENOSPC:
+        text = _tr("There is not enough free disk space.")
+    elif isinstance(cause, (ConnectionError, http.client.HTTPException,
+                            urllib.error.URLError)) or isinstance(
+            exc, urllib.error.URLError):
+        text = _tr("The connection to the download server failed or was "
+                   "interrupted. Check your Internet connection, firewall or "
+                   "antivirus, then try again.")
+    else:
+        text = _tr("An unexpected error occurred.")
+
+    detail = str(cause) or type(cause).__name__
+    return "%s\n\n%s" % (text, _tr("Technical details: %s") % detail)
+
+
 def user_installed_languages():
     """Lingue i cui dizionari sono stati installati NELLA cartella utente.
 
@@ -1523,7 +1578,7 @@ class DictInstallerDialog(wx.Dialog):
                 download_dictionary(code, progress_cb=cb)
             ok = True
         except Exception as e:
-            err = str(e)
+            err = describe_install_error(e)
         finally:
             prog.Destroy()
 
@@ -1600,6 +1655,15 @@ class SpellManager(object):
         return self.checker is not None
 
     def _warn_unavailable(self):
+        # motore presente ma controllo spento dall'utente: non e' un problema
+        # di installazione, basta riattivarlo dalle opzioni.
+        if is_available() and not self.settings.enabled:
+            wx.MessageBox(
+                _tr("Spell checking is turned off.\n\n"
+                    "To turn it on, open Tools > Spell check options... and "
+                    "select \"Enable spell checking\"."),
+                _tr("Spell check"), wx.OK | wx.ICON_INFORMATION, self.frame)
+            return
         msg = _tr("Spell checking is not available.\n"
                   "Install PyEnchant (pip install pyenchant) and the "
                   "dictionaries (e.g. hunspell-it, hunspell-en-us).")
@@ -1615,6 +1679,13 @@ class SpellManager(object):
         # Pre-controllo: se non ci sono errori, mostra solo l'avviso senza
         # aprire (e chiudere subito) il dialogo.
         text = self.stc.GetText()
+        # Editor vuoto, o con soli accordi/direttive: non c'e' nulla da
+        # controllare, quindi "nessun errore trovato" sarebbe fuorviante.
+        if next(iter_words(text), None) is None:
+            wx.MessageBox(_tr("There is no text to check."),
+                          _tr("Spell check"), wx.OK | wx.ICON_INFORMATION,
+                          self.frame)
+            return
         if next(self.checker.errors_in(text), None) is None:
             wx.MessageBox(_tr("Spell check complete. No errors found."),
                           _tr("Spell check"), wx.OK | wx.ICON_INFORMATION,

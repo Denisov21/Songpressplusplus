@@ -1826,7 +1826,7 @@ Qualsiasi assistente IA in grado di leggere file PDF e di testo è adatto. I seg
 |---|---|
 | **Struttura** | Numero di strofe, ritornelli, bridge e pagine stimate |
 | **Testo** | Righe di testo attive e conteggio parole (esclusi accordi e direttive) |
-| **Accordi** | Totale accordi, accordi unici e percentuale di accordi complessi (7ª, dim, aug, sus, add…); accordi con note alterate, con elenco e quantità |
+| **Accordi** | Totale accordi, accordi unici e percentuale di accordi complessi (7ª, dim, aug, sus, add…); accordi con note alterate, con elenco e quantità; alterazioni oltre a quelle in chiave |
 | **Metadati** | Tonalità, tempo BPM, indicazione di tempo, capo e durata (se presenti nel file) |
 
 #### Accordi con note alterate
@@ -1837,6 +1837,15 @@ La riga **«Con note alterate»** indica quanti accordi del brano contengono alm
 - Gli accordi con basso diverso (`RE` e `RE/FA#`) hanno righe separate; le frecce di direzione (`[RE^]`) non fanno differenza.
 - Se il file contiene più brani, la scheda **Totale** riporta l'elenco sommato su tutti i brani.
 - Con le notazioni Nashville e romana la riga non compare, perché i gradi da soli non indicano note precise.
+
+#### Alterazioni oltre a quelle in chiave
+
+La riga **«Alterazioni oltre a quelle in chiave»** dice se gli accordi contengono note estranee all'armatura della tonalità indicata con `{key:}`: **No**, oppure **Sì** con l'elenco degli accordi, le note estranee e le quantità. Per esempio, con `{key: MI-}` (un diesis in chiave, FA#) `RE` non viene segnalato, mentre `SI7` sì, per il RE#.
+
+- Conta anche una nota naturale che in chiave è alterata: con `{key: RE}` l'accordo `DO` viene segnalato con DO♮.
+- Nelle tonalità minori vale l'armatura: la sensibile (il RE# in MI minore) risulta quindi come alterazione.
+- Se `{key:}` cambia nel corso del brano, ogni accordo si confronta con la tonalità in vigore in quel punto.
+- Se `{key:}` manca o non è riconosciuta, la riga lo segnala. Nella scheda **Totale** la riga non compare, perché ogni brano ha la sua tonalità.
 
 #### Valutazione difficoltà
 

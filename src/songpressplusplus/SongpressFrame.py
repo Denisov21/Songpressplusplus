@@ -117,12 +117,11 @@ _NOTE_LETTERS = u'CDEFGAB'
 _NATURAL_SEMITONES = (0, 2, 4, 5, 7, 9, 11)
 
 
-def _chord_altered_notes(chord, notation=None):
-    """Note alterate (con # o b) contenute in un accordo, basso compreso.
+def _chord_notes(chord, notation=None):
+    """Note di un accordo, basso compreso: [(nome americano, semitono 0-11)].
 
     chord: accordo nella notazione `notation` (None = americana), con o senza
-    freccia di direzione. Restituisce i nomi delle note nella stessa notazione:
-    RE -> [FA#], DO- -> [MIb], DO7 -> [SIb], LA-/FA# -> [FA#], DO -> [].
+    freccia di direzione. RE -> [('D', 2), ('F#', 6), ('A', 9)].
     Ogni nota prende il nome dal suo grado nell'accordo (la terza di DO- e'
     MIb, non RE#). Lista vuota anche se il testo non e' un accordo riconosciuto.
     """
@@ -203,20 +202,95 @@ def _chord_altered_notes(chord, notation=None):
 
     root_idx = _NOTE_LETTERS.index(letter)
     root = _NATURAL_SEMITONES[root_idx] + {'#': 1, 'b': -1, '': 0}[acc]
-    notes, sounds = [], set()
+    notes, sounds = [], set()       # nomi con il semitono; semitoni gia' presenti
     for degree, semitones in [(1, 0)] + third + fifth + others:
         idx = (root_idx + degree - 1) % 7
         diff = (root + semitones - _NATURAL_SEMITONES[idx] + 6) % 12 - 6
         note = _NOTE_LETTERS[idx] + ('#' * diff if diff > 0 else 'b' * -diff)
-        sounds.add((root + semitones) % 12)
-        if diff and note not in notes:
-            notes.append(note)
-    if bass and bass[1]:
+        semi = (root + semitones) % 12
+        sounds.add(semi)
+        if (note, semi) not in notes:
+            notes.append((note, semi))
+    if bass:
         semi = (_NATURAL_SEMITONES[_NOTE_LETTERS.index(bass[0])]
-                + (1 if bass[1] == '#' else -1)) % 12
+                + {'#': 1, 'b': -1, '': 0}[bass[1]]) % 12
         if semi not in sounds:
-            notes.append(bass[0] + bass[1])
-    return [translateChord(n, enNotation, notation) for n in notes]
+            notes.append((bass[0] + bass[1], semi))
+    return notes
+
+
+def _chord_altered_notes(chord, notation=None):
+    """Note con # o b di un accordo, nella notazione `notation`:
+    RE -> [FA#], DO- -> [MIb], DO7 -> [SIb], LA-/FA# -> [FA#], DO -> []."""
+    return [translateChord(name, enNotation, notation or enNotation)
+            for name, _semi in _chord_notes(chord, notation) if len(name) > 1]
+
+
+def _key_scale(value, notations):
+    """Semitoni (0-11) delle sette note dell'armatura di {key: value}.
+
+    Accetta RE, SI-, Sim, Bm, "Mi minore"... nella prima delle `notations` che
+    riconosce il valore, poi in quella americana. None se non e' riconosciuto."""
+    value = value.strip().replace(u'\u266f', '#').replace(u'\u266d', 'b')
+    for nt in list(notations or []) + [enNotation]:
+        try:
+            en = translateChord(value, nt, enNotation)
+        except Exception:
+            continue
+        m = re.match(r'([A-G])([#bB]?)\s*(?:(m|min|minor|minore|-)'
+                     r'|M|maj|major|maggiore)?$', en.strip())
+        if not m:
+            continue
+        # Quinte da DO: >0 diesis in chiave, <0 bemolli
+        fifths = ('FCGDAEB'.index(m.group(1)) - 1
+                  + {'#': 7, 'b': -7, 'B': -7, '': 0}[m.group(2)]
+                  - (3 if m.group(3) else 0))
+        return set((7 * (fifths + i)) % 12 for i in range(-1, 6))
+    return None
+
+
+def _chords_outside_key(text, is_chord, notations):
+    """Accordi con note estranee all'armatura della tonalita' {key:}.
+
+    Ogni accordo si confronta con l'ultima {key:} che lo precede (quelli prima
+    della prima {key:} con la prima). Una nota naturale che in chiave e'
+    alterata conta: DO in RE maggiore -> DO con il bequadro. Il confronto e'
+    sul suono: LA# in FA maggiore equivale al SIb in chiave.
+    Restituisce [(accordo, note, quantita')] dal piu' usato (vuota = nessuna),
+    False se {key:} manca o non e' riconosciuta, None con i gradi Nashville e
+    romani."""
+    notation = notations[0] if notations else None
+    if getattr(notation, 'id', '') in ('nashvilleNotation', 'romanNotation'):
+        return None
+    scale, pending, chords = None, [], []
+    for m in re.finditer(r'\{\s*key\s*:\s*([^}]+)\}|(?<!\[)\[(?!\[)([^\]]+)\]',
+                         text, re.IGNORECASE):
+        if m.group(1) is not None:
+            if not m.group(1).strip():
+                continue
+            scale = _key_scale(m.group(1), notations)
+            if scale is None:
+                return False
+            chords += [(c, scale) for c in pending]
+            pending = []
+        elif is_chord(m.group(2)):
+            if scale is None:
+                pending.append(m.group(2))
+            else:
+                chords.append((m.group(2), scale))
+    if scale is None:
+        return False
+    found = {}
+    for chord, scale in chords:
+        name = split_arrow(chord.strip())[0]
+        notes = tuple(
+            translateChord(n, enNotation, notation or enNotation)
+            + (u'' if len(n) > 1 else u'\u266e')
+            for n, semi in _chord_notes(name, notation) if semi not in scale)
+        if notes:
+            key = (translateChord(name, notation or enNotation, enNotation), notes)
+            found.setdefault(key, [name, notes, 0])[2] += 1
+    return sorted((tuple(v) for v in found.values()), key=lambda v: -v[2])
 
 
 def _count_altered_chords(chords, notation=None):
@@ -239,15 +313,33 @@ def _count_altered_chords(chords, notation=None):
                   key=lambda v: -v[2])
 
 
-def _altered_chords_rows(chords_total, altered):
-    """Righe (etichetta, valore) della finestra Statistiche per `altered`."""
-    if altered is None or not chords_total:
+def _altered_chords_rows(chords_total, altered, outside=None):
+    """Righe (etichetta, valore) della finestra Statistiche: accordi con note
+    alterate e, se `outside` non e' None, alterazioni non comprese in chiave."""
+    if not chords_total:
         return []
-    n = sum(count for _name, _notes, count in altered)
-    rows = [(_('With altered notes'),
-             '%d  (%.0f%%)' % (n, n * 100.0 / chords_total))]
-    rows += [(u'      %s  (%s)' % (name, u', '.join(notes)), count)
-             for name, notes, count in altered]
+
+    def _detail(items):
+        return [(u'      %s  (%s)' % (name, u', '.join(notes)), count)
+                for name, notes, count in items]
+
+    rows = []
+    if altered is not None:
+        n = sum(count for _name, _notes, count in altered)
+        rows.append((_('With altered notes'),
+                     '%d  (%.0f%%)' % (n, n * 100.0 / chords_total)))
+        rows += _detail(altered)
+    if outside is not None:
+        label = _('Accidentals beyond the key signature')
+        if outside is False:
+            rows.append((label, _('key missing or not recognised')))
+        elif not outside:
+            rows.append((label, _('No accidentals')))
+        else:
+            n = sum(count for _name, _notes, count in outside)
+            rows.append((label, _('Yes, in %d chords') % n if n > 1
+                         else _('Yes, in 1 chord')))
+            rows += _detail(outside)
     return rows
 
 
@@ -1141,7 +1233,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             aui.AuiPaneInfo()
                 .Center()
                 .Name('_main')
-                .Caption(_('Editor'))
+                .Caption(self._PaneTitle(_('Editor'), 'SOURCE'))
                 .CaptionVisible(True)
                 .CloseButton(False)
                 .MaximizeButton(False)
@@ -1153,6 +1245,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self.AddPane(self.previewCanvas.main_panel,
                      aui.AuiPaneInfo().Right().BestSize(370, 530).MinSize(_preview_min),
                      _('Songpress++ Page'), 'preview')
+        # "Pagina X di Y" tra parentesi nel titolo del pannello anteprima
+        self.previewCanvas.SetPageInfoCallback(self._OnPreviewPageInfo)
         self.previewCanvas.main_panel.Bind(wx.adv.EVT_HYPERLINK, self.OnCopyAsImage, self.previewCanvas.link)
 
         # ── Caption bar personalizzata per Editor e Anteprima ──────────
@@ -1354,8 +1448,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         # default per poi saltare (lampeggio all'avvio).
         self.FinalizePaneInitialization(show=False)
         # Reassign caption value to override caption saved in preferences (it could be another language)
-        self._mgr.GetPane('_main').caption = _('Editor')
-        self._mgr.GetPane('preview').caption = _('Songpress++ Page')
+        self._mgr.GetPane('_main').caption = self._PaneTitle(_('Editor'), 'SOURCE')
+        self._OnPreviewPageInfo(self.previewCanvas._page_info)
         self._mgr.GetPane('standard').caption = _('Standard')
         self._mgr.GetPane('format').caption = _('Format')
         self._mgr.GetPane('insert').caption = _('Insert')
@@ -2938,6 +3032,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             n_chords_total  = len(all_chords)
             n_chords_unique = len(unique_chords)
             altered_chords  = _count_altered_chords(all_chords, _notation)
+            outside_key     = _chords_outside_key(
+                text, _is_valid_chord, self.pref.notations)
 
             n_verses = len(re.findall(
                 r'\{\s*(?:start_of_verse|start_verse(?:_num)?|sov|verse)\b[^}]*\}',
@@ -3053,6 +3149,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 n_words=n_words, n_chords_total=n_chords_total,
                 n_chords_unique=n_chords_unique, n_hard=n_hard, pct_hard=pct_hard,
                 all_chords=all_chords, altered_chords=altered_chords,
+                outside_key=outside_key,
                 duration_str=duration_str, duration_is_explicit=duration_is_explicit,
                 score=score, stars=stars, verdict=verdict,
             )
@@ -3140,6 +3237,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     pct_hard = 0.0,
                     altered_chords = _count_altered_chords(
                         [c for s in sections for c in s['all_chords']], _notation),
+                    outside_key = None,    # ogni brano ha la sua tonalita'
                     duration_str='', duration_is_explicit=False,
                     score=0, stars='', verdict='',
                 )
@@ -3235,7 +3333,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                          '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                          if st['n_chords_unique'] else '—')
                 for _k, _v in _altered_chords_rows(st['n_chords_total'],
-                                                   st['altered_chords']):
+                                                   st['altered_chords'],
+                                                   st['outside_key']):
                     _row(_k, _v)
 
                 if not is_total_tab:
@@ -3341,7 +3440,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                  '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                  if st['n_chords_unique'] else '—')
             for _k, _v in _altered_chords_rows(st['n_chords_total'],
-                                               st['altered_chords']):
+                                               st['altered_chords'],
+                                               st['outside_key']):
                 _row(_k, _v)
 
             _section(_('Metadata'))
@@ -14905,6 +15005,59 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if not getattr(self, '_previewSizeGuardBound', False):
             self._previewSizeGuardBound = True
             self.previewCanvas.main_panel.Bind(wx.EVT_SIZE, self._OnPreviewPanelSize)
+
+    @staticmethod
+    def _PaneTitle(title, role):
+        """'Editor - SORGENTE' / 'Pagina Songpress++ - RISULTATO'.
+
+        role: 'SOURCE' o 'RESULT' (msgid traducibili). Finche' non sono nel
+        file .po, in italiano si usa la traduzione qui sotto.
+        """
+        text = {'SOURCE': _('SOURCE'), 'RESULT': _('RESULT')}[role]
+        if text == role:
+            try:
+                if wx.GetLocale().GetCanonicalName().lower().startswith('it'):
+                    text = {'SOURCE': 'SORGENTE', 'RESULT': 'RISULTATO'}[role]
+            except Exception:
+                pass
+        return '%s - %s' % (title, text)
+
+    def _OnPreviewPageInfo(self, info):
+        """Titolo del pannello anteprima:
+        'Pagina Songpress++ (Pagina X di Y) - RISULTATO'.
+
+        Chiamata da PreviewCanvas quando cambia l'indicatore (scroll, zoom,
+        testo). Ridisegna solo la barra del titolo, senza _mgr.Update(), che
+        rifarebbe tutto il layout AUI a ogni scroll.
+        """
+        if getattr(self, '_closing', False) or getattr(self, '_mgr', None) is None:
+            return
+        caption = _('Songpress++ Page')
+        if info:
+            caption = '%s (%s)' % (caption, info)
+        caption = self._PaneTitle(caption, 'RESULT')
+        pane = self._mgr.GetPane('preview')
+        if not pane.IsOk() or pane.caption == caption:
+            return
+        pane.caption = caption
+        managers = [self._mgr]
+        # Pannello sganciato: il titolo e' quello della finestra flottante
+        floating = getattr(pane, 'frame', None)
+        if floating:
+            floating.SetTitle(caption)
+            inner = getattr(floating, '_mgr', None)
+            if inner is not None:
+                inner_pane = inner.GetPane('preview')
+                if inner_pane.IsOk():
+                    inner_pane.caption = caption
+                managers.append(inner)
+        for mgr in managers:
+            win = mgr.GetManagedWindow()
+            for part in getattr(mgr, '_uiparts', []):
+                p = getattr(part, 'pane', None)
+                if win and p is not None and p.name == 'preview' \
+                        and part.type == aui.AuiDockUIPart.typeCaption:
+                    win.RefreshRect(part.rect, False)
 
     def _OnPreviewPanelSize(self, evt):
         evt.Skip()

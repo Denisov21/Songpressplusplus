@@ -59,7 +59,8 @@
 #          il vecchio viene cancellato e uno nuovo viene avviato
 #        - Questo evita ridisegni continui durante la digitazione rapida
 #
-# [Indicatore pagina] Label "Pagina X di Y" aggiornata allo scroll
+# [Indicatore pagina] "Pagina X di Y" aggiornata allo scroll, mostrata tra
+#        parentesi nel titolo del pannello (vedi SetPageInfoCallback)
 #        - Calcola la pagina corrente in base alla posizione verticale
 #          dello scrolled window
 #
@@ -210,6 +211,11 @@ class PreviewCanvas(object):
         # signature: callback() -> str  — restituisce il testo corrente dell'editor.
         # Impostata da SongpressFrame con SetRefreshCallback().
         self._on_refresh_callback = None
+        # Callback chiamata quando cambia l'indicatore "Pagina X di Y".
+        # signature: callback(text: str) ("" = nessun indicatore da mostrare).
+        # Impostata da SongpressFrame con SetPageInfoCallback().
+        self._on_page_info_callback = None
+        self._page_info = ""
         # Se False il doppio-click non fa nulla (disabilitato da opzioni)
         self._dblClickFocusEnabled = True
 
@@ -324,17 +330,9 @@ class PreviewCanvas(object):
             tb_sizer.Add(btn_fit, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, 2)
             self._btn_fit = btn_fit
 
-            # Spacer + label pagina (allineata a destra)
-            # La label viene pre-dimensionata sul testo piu' lungo possibile
-            # ("Pagina 99 di 99") cosi' non viene mai troncata.
+            # L'indicatore "Pagina X di Y" non sta piu' qui: e' nel titolo del
+            # pannello, tra parentesi (vedi SetPageInfoCallback).
             tb_sizer.AddStretchSpacer()
-            _sample = _("Page %d of %d") % (99, 99)
-            self._page_label = wx.StaticText(toolbar, label=_sample)
-            _w, _h = self._page_label.GetTextExtent(_sample)
-            self._page_label.SetMinSize(wx.Size(_w + 8, -1))
-            self._page_label.SetLabel("")
-            self._page_label.SetForegroundColour(wx.Colour(100, 100, 100))
-            tb_sizer.Add(self._page_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
             self._tb_sizer = tb_sizer
 
             # 2 px di margine sopra e sotto, cosi' le icone non toccano i bordi
@@ -386,7 +384,6 @@ class PreviewCanvas(object):
             self.link = None
             self._zoom_label  = None
             self._zoom_slider = None
-            self._page_label  = None
             self._toolbar     = None
 
         # Cache dimensioni ultimo render (px pre-zoom) — inizializzate PRIMA
@@ -955,28 +952,44 @@ class PreviewCanvas(object):
         evt.Skip()
 
     # -----------------------------------------------------------------------
-    # Label pagina
+    # Indicatore pagina (nel titolo del pannello)
     # -----------------------------------------------------------------------
 
-    def _UpdatePageLabel(self, content_h_px):
-        """Aggiorna la label 'Pagina X di Y' in base alla posizione di scroll."""
-        if self._page_label is None:
+    def SetPageInfoCallback(self, callback):
+        """Registra la callback che mostra l'indicatore 'Pagina X di Y'.
+
+        callback(text: str)  — di norma SongpressFrame._OnPreviewPageInfo, che
+        lo scrive tra parentesi nel titolo del pannello. "" = da nascondere.
+        """
+        self._on_page_info_callback = callback
+        if callback is not None:
+            callback(self._page_info)
+
+    def _SetPageInfo(self, text):
+        """Memorizza l'indicatore e avvisa la callback solo se e' cambiato."""
+        if text == self._page_info:
             return
-        if content_h_px <= 0:
-            self._page_label.SetLabel("")
+        self._page_info = text
+        if self._on_page_info_callback is not None:
+            self._on_page_info_callback(text)
+
+    def _UpdatePageLabel(self, content_h_px):
+        """Aggiorna 'Pagina X di Y' in base alla posizione di scroll."""
+        if not self._showPageIndicator or content_h_px <= 0:
+            self._SetPageInfo("")
             return
 
         # Stima l'altezza di una "pagina" in pixel schermo (96 DPI, A4 portrait)
         page_h_px = self._page_height_px()
         if page_h_px <= 0:
-            self._page_label.SetLabel("")
+            self._SetPageInfo("")
             return
 
         total_pages = max(1, int(round(content_h_px / page_h_px)))
         # Posizione scroll corrente
         scroll_y = self.panel.GetScrollPos(wx.VERTICAL) * self.pixedScrolled
         current_page = min(total_pages, int(scroll_y / (page_h_px * self._zoom_factor)) + 1)
-        self._page_label.SetLabel(_("Page %d of %d") % (current_page, total_pages))
+        self._SetPageInfo(_("Page %d of %d") % (current_page, total_pages))
 
     def _page_height_px(self):
         """Altezza area utile della pagina in pixel a 96 DPI (zoom 1.0).
@@ -1080,6 +1093,7 @@ class PreviewCanvas(object):
         self._on_keyboard_callback = None
         self._on_copy_callback = None
         self._on_refresh_callback = None
+        self._on_page_info_callback = None
 
     def _OnMainPanelDestroy(self, evt):
         """Il pannello anteprima sta per essere distrutto: esegue Shutdown(),
@@ -1507,19 +1521,15 @@ class PreviewCanvas(object):
 
     def GetToolbarIconsWidth(self):
         """Larghezza minima (px) necessaria perche' tutte le icone della barra
-        anteprima siano visibili per intero. Esclude la label "Pagina X di Y"
-        (a destra, elastica), cosi' il pannello non si allarga per quella.
+        anteprima siano visibili per intero.
         Restituisce 0 se la barra non e' ancora pronta."""
         sz = getattr(self, '_tb_sizer', None)
         if sz is None:
             return 0
         try:
-            lbl = getattr(self, '_page_label', None)
             total = 0
             for item in sz.GetChildren():
                 win = item.GetWindow() if item.IsWindow() else None
-                if win is not None and win is lbl:
-                    continue                      # label pagina: esclusa
                 if item.IsSpacer():
                     continue                      # spaziatore elastico
                 ms = item.GetMinSize().GetWidth()
@@ -1607,19 +1617,9 @@ class PreviewCanvas(object):
         self._SetZoom(factor)
 
     def SetShowPageIndicator(self, show):
-        """Mostra o nasconde la label 'Pagina X di Y' nella toolbar."""
-        if self._page_label is None:
-            return
-        self._page_label.Show(show)
-        # Aggiorna subito il testo se stiamo mostrando
-        if show:
-            self._UpdatePageLabel(self._last_h)
-        else:
-            self._page_label.SetLabel("")
-        # Forza ricalcolo layout della toolbar
-        parent = self._page_label.GetParent()
-        if parent:
-            parent.Layout()
+        """Mostra o nasconde 'Pagina X di Y' nel titolo del pannello."""
+        self._showPageIndicator = bool(show)
+        self._UpdatePageLabel(self._last_h)
 
     def SetDocumentDir(self, doc_path):
         """Comunica al renderer la directory del documento aperto.

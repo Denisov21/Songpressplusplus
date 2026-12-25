@@ -172,3 +172,45 @@ msgstr ""
 
 msgid "Words that must be capitalized (Italian), comma separated:"
 msgstr "Parole da scrivere maiuscole (italiano), separate da virgola:"
+
+msgid "The dictionary is no longer available at the expected address. Try updating Songpress++."
+msgstr "Il dizionario non è più disponibile all'indirizzo previsto. Prova ad aggiornare Songpress++."
+
+msgid "The download server returned an error. Try again later."
+msgstr "Il server di download ha restituito un errore. Riprova più tardi."
+
+msgid "The download server could not be found. Check that the computer is connected to the Internet, then try again."
+msgstr "Il server di download non è stato trovato. Controlla che il computer sia connesso a Internet, poi riprova."
+
+msgid "The download server did not respond in time. Check your Internet connection and try again."
+msgstr "Il server di download non ha risposto in tempo. Controlla la connessione a Internet e riprova."
+
+msgid "A secure connection could not be established. Check the computer's date and time; an antivirus or a company network may also be blocking the connection."
+msgstr "Non è stato possibile stabilire una connessione sicura. Controlla data e ora del computer; anche un antivirus o una rete aziendale potrebbero bloccare la connessione."
+
+msgid "Songpress++ does not have permission to write to the dictionaries folder."
+msgstr "Songpress++ non ha il permesso di scrivere nella cartella dei dizionari."
+
+msgid "There is not enough free disk space."
+msgstr "Non c'è abbastanza spazio libero su disco."
+
+msgid "The connection to the download server failed or was interrupted. Check your Internet connection, firewall or antivirus, then try again."
+msgstr "La connessione al server di download non è riuscita o si è interrotta. Controlla la connessione a Internet, il firewall o l'antivirus, poi riprova."
+
+msgid "An unexpected error occurred."
+msgstr "Si è verificato un errore imprevisto."
+
+msgid "Technical details: %s"
+msgstr "Dettagli tecnici: %s"
+
+msgid "There is no text to check."
+msgstr "Non c'è testo da controllare."
+
+msgid ""
+"Spell checking is turned off.\n"
+"\n"
+"To turn it on, open Tools > Spell check options... and select \"Enable spell checking\"."
+msgstr ""
+"Il controllo ortografico è disattivato.\n"
+"\n"
+"Per riattivarlo, apri Strumenti > Opzioni ortografia... e seleziona «Abilita il controllo ortografico»."
