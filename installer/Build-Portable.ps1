@@ -1,4 +1,4 @@
-###############################################################
+﻿###############################################################
 # Build-Portable.ps1
 # Crea una distribuzione portabile ZIP di Songpress++
 # usando cx_Freeze in un venv dedicato.
@@ -42,10 +42,10 @@ Write-Host ""
 # ── 1. Venv ──────────────────────────────────────────────────────────────────
 
 if (-not (Test-Path $VenvDir)) {
-    Write-Host "[1/6] Creazione venv..." -ForegroundColor Yellow
+    Write-Host "[1/5] Creazione venv..." -ForegroundColor Yellow
     python -m venv $VenvDir
 } else {
-    Write-Host "[1/6] Venv esistente, riutilizzo." -ForegroundColor Green
+    Write-Host "[1/5] Venv esistente, riutilizzo." -ForegroundColor Green
 }
 
 $Pip    = Join-Path $VenvDir 'Scripts\pip.exe'
@@ -53,7 +53,7 @@ $Python = Join-Path $VenvDir 'Scripts\python.exe'
 
 # ── 2. Dipendenze ────────────────────────────────────────────────────────────
 
-Write-Host "[2/6] Installazione dipendenze (può richiedere alcuni minuti)..." -ForegroundColor Yellow
+Write-Host "[2/5] Installazione dipendenze (può richiedere alcuni minuti)..." -ForegroundColor Yellow
 
 # Le specifiche di versione vanno tenute come elementi di un array e passate
 # con lo splatting (@Deps): la continuazione con backtick di stringhe
@@ -77,7 +77,7 @@ $Deps = @(
     # Pillow: rasterizzazione dei glifi musicali SMP in stampa (font FreeSerif
     # via FreeType). Necessaria: pyproject congela il modulo PIL con cx_Freeze,
     # quindi deve essere installata nel venv o la build fallisce.
-    'pillow>=10.0.0,<12.0.0'
+    'pillow>=10.0.0,<13.0.0'
     # svglib: icone vettoriali SVG (img\vector\*.svg) nei PDF di CreaIndice.
     # pyproject congela il modulo svglib (e tinycss2, cssselect2, lxml) con
     # cx_Freeze: deve essere nel venv o la build fallisce. pip tira da solo le
@@ -94,7 +94,7 @@ Write-Host "    Dipendenze installate." -ForegroundColor Green
 
 # ── 3. Build cx_Freeze ───────────────────────────────────────────────────────
 
-Write-Host "[3/6] Esecuzione cx_Freeze build_exe..." -ForegroundColor Yellow
+Write-Host "[3/5] Esecuzione cx_Freeze build_exe..." -ForegroundColor Yellow
 
 # cx_Freeze deve poter importare il package 'songpressPlusPlus' (elencato in
 # [tool.cxfreeze.build_exe] packages): va reso individuabile aggiungendo src/
@@ -122,7 +122,7 @@ Write-Host "    Cartella build: $($BuildOutput.FullName)"
 
 # ── 5. Copia fonts in templates\fonts (se non già inclusi da cx_Freeze) ──────
 
-Write-Host "[4/6] Verifica cartella templates\fonts..." -ForegroundColor Yellow
+Write-Host "[4/5] Verifica cartella templates\fonts..." -ForegroundColor Yellow
 
 $SrcFonts  = Join-Path $ProjectRoot 'src\songpressplusplus\templates\fonts'
 $DestFonts = Join-Path $BuildOutput.FullName 'templates\fonts'
@@ -139,7 +139,7 @@ if (Test-Path $SrcFonts) {
 
 # ── 6. Crea ZIP ───────────────────────────────────────────────────────────────
 
-Write-Host "[5/6] Creazione archivio ZIP..." -ForegroundColor Yellow
+Write-Host "[5/5] Creazione archivio ZIP..." -ForegroundColor Yellow
 
 if (-not (Test-Path $DistDir)) {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
@@ -161,5 +161,5 @@ Write-Host "  $ZipPath" -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Per avviare Songpress++ dalla cartella estratta:" -ForegroundColor White
-Write-Host '  .\Songpress++.exe' -ForegroundColor White
+Write-Host '  .\SongpressPlusPlus.exe' -ForegroundColor White
 Write-Host ""

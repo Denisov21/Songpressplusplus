@@ -217,9 +217,12 @@ HOMEPAGE="https://github.com/Denisov21/Songpressplusplus"
 # incorporato come testo vettoriale solo se il file .ttf del font si trova;
 # senza Liberation Sans (e con Arial assente) si ripiega sul bitmap, con lettere
 # schiacciate. fonts-liberation2 e' la serie piu' recente, accettata in alternativa.
+# python3-cairo (pycairo) serve a svglib, che il postinst installa via pip: su
+# PyPI per Linux pycairo esiste solo come sorgente e senza questo pacchetto pip
+# proverebbe a compilarlo, fallendo sui PC senza compilatore.
 DEPENDS="python3 (>= 3.12), python3-pip, python3-wxgtk4.0 | python3-wxpython4, \
 python3-requests, python3-reportlab, python3-markdown, python3-mistune, \
-python3-pypdf, python3-pil, python3-enchant, python3-docx, xdg-utils, \
+python3-pypdf, python3-pil, python3-enchant, python3-docx, python3-cairo, xdg-utils, \
 fonts-liberation | fonts-liberation2"
 
 # Dipendenze consigliate (installate da apt di default, ma non obbligatorie):
@@ -234,7 +237,11 @@ fonts-liberation | fonts-liberation2"
 #   - fonts-noto-color-emoji → font emoji a colori (Noto Color Emoji): serve a
 #     mostrare correttamente gli eventuali simboli/emoji nell'interfaccia e nei
 #     testi. Se manca, GTK mostra un quadratino vuoto al posto dell'emoji.
-RECOMMENDS="wl-clipboard, hunspell-it, hunspell-en-us, fonts-noto-color-emoji"
+#   - python3-gi, gir1.2-gtk-3.0 → PyGObject: con questi l'app aggiorna subito i
+#     colori quando si passa dal tema chiaro a quello scuro (e viceversa). Senza,
+#     i nuovi colori si vedono solo al riavvio.
+RECOMMENDS="wl-clipboard, hunspell-it, hunspell-en-us, fonts-noto-color-emoji, \
+python3-gi, gir1.2-gtk-3.0"
 
 # Dipendenze suggerite (NON installate automaticamente da apt):
 #   - gnome-screenshot | kde-spectacle | grim → usati dal Righello a schermo
@@ -1462,6 +1469,9 @@ SPP_NOISE="\$SPP_NOISE|for_size smaller than min-size"
 # minore di bordi e padding). Compare su widget diversi (scrollbar, entry,
 # radio, button...), quindi si filtra per tipo di messaggio, non per nodo.
 SPP_NOISE="\$SPP_NOISE|Gtk-WARNING .*Negative content (width|height) -[0-9]+ .*while allocating gadget"
+# "BEATS mode='number' beats=2": riga di debug dell'app sulla durata degli
+# accordi (qualsiasi modo e numero di battiti). Non segnala alcun problema.
+SPP_NOISE="\$SPP_NOISE|BEATS mode=[^ ]+ beats="
 
 # GLib stampa una riga vuota PRIMA di ogni avviso: va scartata insieme
 # all'avviso, altrimenti nel terminale restano buchi. Le righe vuote vengono
@@ -1484,7 +1494,12 @@ spp_filtro() {
     while [ "\$vuote" -gt 0 ]; do echo; vuote=\$((vuote - 1)); done
 }
 
+# Si filtrano sia stderr (avvisi GTK) sia stdout (print() di debug dell'app).
+# PYTHONUNBUFFERED: con stdout su pipe Python accumulerebbe l'output, che
+# comparirebbe in ritardo o andrebbe perso in caso di crash.
+export PYTHONUNBUFFERED=1
 exec 2> >(spp_filtro >&2)
+exec > >(spp_filtro)
 exec ${INSTALLED_BIN_DIR}/SongpressPlusPlus_bin "\$@"
 WRAPPER
     chmod 0755 "$REAL_BIN"

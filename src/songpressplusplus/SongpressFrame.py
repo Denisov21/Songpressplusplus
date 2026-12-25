@@ -2199,7 +2199,9 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
     # ------------------------------------------------------------------
 
     def _OnMenuOpen(self, evt):
-        """Rigenera il sottomenu 'Nuovo da template' quando si apre il menu File.
+        """Aggiorna le voci dinamiche quando si apre il menu File: toglie dai
+        file recenti quelli spostati o eliminati e rigenera il sottomenu
+        'Nuovo da template'.
 
         Il menu viene ricostruito leggendo di nuovo la cartella templates/songs,
         così i template aggiunti, rinominati o eliminati compaiono subito
@@ -2210,10 +2212,58 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         try:
             menu = evt.GetMenu()
             if menu is not None and menu is self.menuBar.GetMenu(0):
+                try:
+                    self._PruneRecentFiles()
+                except Exception:
+                    pass  # i template vanno comunque aggiornati
                 self._BuildNewFromTemplateMenu()
         except Exception:
             pass  # una scansione fallita non deve impedire l'apertura del menu
         evt.Skip()
+
+    @staticmethod
+    def _IsRecentFileGone(path):
+        """True se il file recente non è più nella sua cartella (spostato,
+        rinominato o eliminato).
+
+        Se manca l'intera unità (chiavetta scollegata, disco non montato)
+        restituisce False: il file tornerà disponibile e la voce va tenuta.
+        I percorsi di rete (\\\\server\\...) non vengono controllati, perché con
+        il server spento l'apertura del menu resterebbe bloccata.
+        """
+        if path.startswith(('\\\\', '//')):
+            return False
+        if os.path.isfile(path):
+            return False
+        drive = os.path.splitdrive(path)[0]
+        if drive:
+            return os.path.isdir(drive + os.sep)
+        # Linux: punto di montaggio delle unità rimovibili
+        m = re.match(r'(/run/media/[^/]+/[^/]+|/media/[^/]+/[^/]+|/mnt/[^/]+)/',
+                     path)
+        return m is None or os.path.ismount(m.group(1))
+
+    def _PruneRecentFiles(self):
+        """Toglie dai file recenti (menu e configurazione) quelli che non si
+        trovano più nella cartella originale."""
+        if not self._showRecentFiles:
+            return
+        kept = [f for f in self.recentFiles if not self._IsRecentFileGone(f)]
+        if len(kept) == len(self.recentFiles):
+            return
+        old_path = self.config.GetPath()
+        try:
+            self.EmptyRecentFileMenu()
+            self.recentFiles = kept
+            self.UpdateRecentFileMenu()  # riscrive nel config le voci 1..n
+            # Le posizioni rimaste libere vanno cancellate, altrimenti i vecchi
+            # percorsi ricomparirebbero al prossimo avvio.
+            self.config.SetPath('/SDIMainFrame/RecentFiles')
+            for i in range(len(kept) + 1, 5):
+                self.config.DeleteEntry(str(i), False)
+            self.config.Flush()
+        finally:
+            self.config.SetPath(old_path)
 
     def _BuildNewFromTemplateMenu(self):
         """Popola dinamicamente il sottomenu 'Nuovo da template'

@@ -172,7 +172,7 @@ The script automatically performs the following steps:
 When done, you will see (the version number shown is only an **example** — it depends on the one in `pyproject.toml`):
 
 ```
-✅  Pacchetto creato: build_deb/songpressplusplus_8.2.0_all.deb
+✅  Package created: build_deb/songpressplusplus_8.2.0_all.deb
 ```
 
 ---
@@ -380,9 +380,10 @@ songpressplusplus
 > The installed wrapper automatically sets `GDK_BACKEND=x11` to ensure
 > compatibility with wxPython on Wayland systems. No manual configuration is needed.
 >
-> The wrapper also filters six kinds of known, harmless GTK/wx messages out of the
-> console (see "Linux technical notes"). The filter is targeted: errors,
-> exceptions and Python tracebacks are **always** shown. To disable it and see
+> The wrapper also filters seven kinds of known, harmless messages out of the
+> console: six from GTK/wx and one debug message from the app itself (see "Linux
+> technical notes"). The filter is targeted: errors, exceptions and Python
+> tracebacks are **always** shown. To disable it and see
 > the raw output:
 >
 > ```bash
@@ -394,10 +395,12 @@ songpressplusplus
 ### Linux technical notes
 
 - Tested on **Debian 13 / Ubuntu 24.04** with Python 3.13 and wxPython 4.2.3 GTK3
-- GTK console messages (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) are harmless and do not indicate errors. The root cause is fixed by **Patch 11** (see `patch_debian.md`), which calls `SetBitmap()` before `Append()` as required by the wxWidgets documentation; the wrapper filters them anyway as a safety net for cases the patch does not reach. No other message is hidden
+- GTK console messages (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) are harmless and do not indicate errors. The root cause is fixed by **Patch 11** (see `patch_debian.md`), which calls `SetBitmap()` before `Append()` as required by the wxWidgets documentation; the wrapper filters them anyway as a safety net for cases the patch does not reach. Apart from these, only the messages described in the following points are hidden
 - The `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` critical appears **only on exit**: wxGTK repopulates/destroys a `ComboBox` while the underlying GTK widget is already being torn down, so it is no longer a valid combo. It is harmless (the app is quitting) and is filtered by the wrapper as well. With `SONGPRESS_VERBOSE=1` you can still see it, useful for debugging
 - The `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` warning is a **layout-measurement** message: the `entry` node of the `GtkSpinButton` (the `wxSpinCtrl` widgets) has a `min-height` of 30px in the Breeze-GTK theme but is allocated 29px. The 1px discrepancy is purely cosmetic — the widget is drawn correctly — and depends on the theme/display scaling, not on the code. Filtered by the wrapper; visible again with `SONGPRESS_VERBOSE=1`
 - The `Negative content width/height ... while allocating gadget` warnings (seen, for example, on `GtkScrollbar`, `GtkEntry`, `GtkRadioButton` and `GtkButton`) are **layout** messages too: during allocation, GTK finds that the space assigned to a widget is smaller than its borders and padding. They are normally harmless. The wrapper filters them on **any** widget; with `SONGPRESS_VERBOSE=1` they are visible again, useful if something in the interface is drawn incorrectly
+- `BEATS mode='number' beats=2` lines (with any mode and number of beats) are **debug** messages from the app about chord duration beats and do not indicate a problem. The wrapper hides them; with `SONGPRESS_VERBOSE=1` they are visible again. When running from source, without the wrapper, they still appear
+- The wrapper filters both standard error (GTK/wx warnings) and standard output (messages from the app). It also sets `PYTHONUNBUFFERED=1`, so messages that are not filtered show up in the terminal immediately
 - GLib prints a blank line before each warning. The wrapper filter (the `spp_filtro` bash function) removes it together with the hidden message, so no gaps are left in the terminal
 - On Wayland systems, the program automatically uses the X11 backend via XWayland
 - On Wayland, **Copy as image** uses `wl-copy` (from the `wl-clipboard` package) to place the image on the clipboard, because wxGTK's own clipboard only advertises text formats on Wayland. The package is a `Recommends` of the `.deb`; if it is missing, the program shows a message explaining how to install it.

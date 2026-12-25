@@ -12,12 +12,18 @@
 #   - Un wxPython FUNZIONANTE già installato (su Debian/Ubuntu: python3-wxgtk4.0).
 #     L'AppImage riusa QUEL wxPython, così evitiamo la compilazione da sorgente
 #     (che pip farebbe: su Linux wxPython non ha wheel manylinux su PyPI).
+#   - Compilatore C e file di sviluppo di Python e cairo (Debian/Ubuntu:
+#     build-essential python3-dev libcairo2-dev pkg-config): svglib richiede
+#     pycairo, che su PyPI per Linux esiste solo come sorgente.
 #   - Connessione a Internet (scarica le dipendenze pure-Python da PyPI e gli
 #     strumenti appimagetool/linuxdeploy/plugin-gtk da GitHub).
 #   - ImageMagick (facoltativo, per ridimensionare l'icona .ico → .png).
 #   - Il font Noto Color Emoji (Debian/Ubuntu: fonts-noto-color-emoji): viene
 #     copiato dentro l'AppImage così le emoji si vedono anche sugli host che
 #     non lo hanno. Se manca sul sistema di build l'AppImage si fa lo stesso.
+#   - Enchant con il plugin Hunspell (Debian/Ubuntu: libenchant-2-2) e i
+#     dizionari (hunspell-it, hunspell-en-us): vengono copiati dentro
+#     l'AppImage per il controllo ortografico. Se mancano la build prosegue.
 #
 # Cosa fa lo script:
 #   1. Legge nome e versione dal pyproject.toml
@@ -194,7 +200,7 @@ PIP_BUNDLE=(
     "python-pptx>=1.0.2,<2.0.0"
     "pyshortcuts>=1.9.5,<2.0.0"
     "pyenchant>=3.2.0,<4.0.0"
-    "pillow>=10.0.0,<12.0.0"
+    "pillow>=10.0.0,<13.0.0"
     # python-docx: lettura/scrittura .docx. È pure-Python; le sue dipendenze
     # (lxml, typing-extensions) arrivano dalle wheel manylinux di PyPI, quindi
     # vengono tirate automaticamente da pip (qui NON usiamo --no-deps).
@@ -254,6 +260,13 @@ rm -rf "$APPDIR/usr/lib/python$PYVER/test" \
 # ── 3. App + dipendenze pure-Python ───────────────────────────
 bmsg "$OK Installing app + PyPI dependencies into the AppDir..." \
      "$OK Installazione app + dipendenze PyPI nell'AppDir..."
+# pycairo (serve a svglib) va compilato: avvisa prima, l'errore di pip e' oscuro.
+if ! command -v pkg-config &>/dev/null || ! pkg-config --exists cairo; then
+    bmsg "$WARN cairo development files not found: pip may fail to build pycairo." \
+         "$WARN File di sviluppo di cairo non trovati: pip potrebbe non riuscire a compilare pycairo."
+    bmsg "    Install them with: sudo apt install build-essential python3-dev libcairo2-dev pkg-config" \
+         "    Installali con: sudo apt install build-essential python3-dev libcairo2-dev pkg-config"
+fi
 # --target mette tutto, in piano, in site-packages: percorso deterministico,
 # indipendente dallo schema "posix_local" di Debian.
 "$PYTHON" -m pip install --no-deps --no-compile --target "$SITE_PKG" "$WHEEL_FILE"
@@ -303,7 +316,7 @@ else
 fi
 
 # ── 4. Entry-point → launcher ─────────────────────────────────
-# Leggiamo module:func dal console_scripts della dist-info dell'app e generiamo
+# Leggiamo module:func da gui_scripts o console_scripts della dist-info dell'app e generiamo
 # un piccolo launcher. Con --target pip non crea lo script bin/, quindi lo
 # ricaviamo dai metadati.
 bmsg "$OK Resolving the application entry-point..." \
@@ -311,24 +324,18 @@ bmsg "$OK Resolving the application entry-point..." \
 EP_TARGET=$("$PYTHON" - "$SITE_PKG" "$PKG_NAME" <<'PY'
 import sys, glob, os, configparser
 sp, pkg = sys.argv[1], sys.argv[2].lower().replace("-", "").replace("_", "")
-best = None
+# Solo la dist-info dell'app: anche Markdown, svglib, ecc. hanno i loro comandi e
+# non devono finire nel launcher al posto di Songpress++.
 for ep in glob.glob(os.path.join(sp, "*.dist-info", "entry_points.txt")):
-    cp = configparser.ConfigParser()
-    try:
-        cp.read(ep)
-    except Exception:
-        continue
-    if not cp.has_section("console_scripts"):
-        continue
     dist = os.path.basename(os.path.dirname(ep)).lower()
-    for name, target in cp.items("console_scripts"):
-        # Preferisci la dist-info dell'app stessa
-        if dist.startswith(pkg):
-            print(target.strip()); raise SystemExit
-        if best is None:
-            best = target.strip()
-if best:
-    print(best)
+    if dist.split("-")[0].replace("_", "") != pkg:
+        continue
+    cp = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    cp.read(ep, encoding="utf-8")
+    for section in ("gui_scripts", "console_scripts"):
+        if cp.has_section(section):
+            for name, target in cp.items(section):
+                print(target.strip()); raise SystemExit
 PY
 )
 
@@ -339,16 +346,40 @@ else
     # Fallback ragionevole: modulo pacchetto con __main__
     EP_MODULE=$(echo "$PKG_NAME" | tr '[:upper:]' '[:lower:]' | tr '-' '_')
     EP_FUNC=""
-    bmsg "$WARN No console_scripts entry-point found: falling back to 'python -m $EP_MODULE'." \
-         "$WARN Nessun entry-point console_scripts: uso 'python -m $EP_MODULE'."
+    bmsg "$WARN No application entry-point found: falling back to 'python -m $EP_MODULE'." \
+         "$WARN Nessun entry-point dell'applicazione: uso 'python -m $EP_MODULE'."
 fi
 echo "    Entry-point: ${EP_MODULE}${EP_FUNC:+:$EP_FUNC}"
 
 cat > "$APPDIR/usr/bin/songpress-launch.py" <<LAUNCH
 #!/usr/bin/env python3
 # Launcher generato da build_appimage.sh
+import os
 import sys
 sys.argv[0] = "$APP_BIN"
+
+
+def _setup_enchant():
+    """Usa l'Enchant impacchettato (vedi passo 5c di build_appimage.sh).
+
+    La sua libreria cerca i plugin in /proc/self/fd/200/enchant-2: qui si apre
+    la cartella dell'AppImage proprio su quel descrittore.
+    """
+    base = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), "lib", "spp-enchant")
+    lib = os.path.join(base, "libenchant-2.so.2")
+    if not os.path.isfile(lib):
+        return
+    try:
+        fd = os.open(base, os.O_RDONLY | os.O_DIRECTORY)
+        os.dup2(fd, 200, inheritable=False)
+        os.close(fd)
+        os.environ["PYENCHANT_LIBRARY_PATH"] = lib
+    except OSError:
+        pass
+
+
+_setup_enchant()
 LAUNCH
 if [[ -n "$EP_FUNC" ]]; then
     cat >> "$APPDIR/usr/bin/songpress-launch.py" <<LAUNCH
@@ -529,12 +560,81 @@ else
          "    L'AppImage si affiderà a xdg-utils presente sull'host."
 fi
 
+# ── 5c. Enchant + plugin Hunspell + dizionari (best-effort) ────
+# Sull'host potrebbe mancare Enchant, e PyEnchant su Linux non lo contiene.
+# Copiare la sola libreria non basta: il controllo vero lo fa il plugin
+# enchant_hunspell.so, che libenchant cerca in un percorso ASSOLUTO deciso alla
+# compilazione (es. /usr/lib/x86_64-linux-gnu/enchant-2). Nella nostra COPIA
+# sostituiamo quel percorso, a parita' di lunghezza, con
+# /proc/self/fd/200////enchant-2; il launcher apre la cartella giusta sul
+# descrittore 200, cosi' funziona ovunque venga montata l'AppImage.
+bmsg "$OK Bundling the Enchant/Hunspell spell checker (best-effort)..." \
+     "$OK Impacchettamento del correttore Enchant/Hunspell (best-effort)..."
+SPP_ENCHANT="$APPDIR/usr/lib/spp-enchant"
+if ENCHANT_MODDIR=$("$PYTHON" - "$SPP_ENCHANT" <<'PY'
+import ctypes.util, os, re, shutil, subprocess, sys
+
+dest = sys.argv[1]
+name = ctypes.util.find_library("enchant-2")
+if not name:
+    sys.exit("    libenchant-2 non trovata / not found")
+# percorso reale della libreria: lo dice il linker dinamico
+import ctypes
+ctypes.CDLL(name)
+with open("/proc/self/maps") as f:
+    lib = next(l.split(None, 5)[5].strip() for l in f if "libenchant-2.so" in l)
+with open(lib, "rb") as f:
+    data = f.read()
+found = set(re.findall(rb"(?<=\0)(/[\w./+-]*/)enchant-2(?=\0)", data))
+found = [p for p in found
+         if os.path.isfile(os.path.join(os.fsdecode(p), "enchant-2",
+                                        "enchant_hunspell.so"))]
+new = b"/proc/self/fd/200/"
+if len(found) != 1 or len(found[0]) < len(new):
+    sys.exit("    percorso dei plugin non riconosciuto / plugin path not recognised: %r" % found)
+old = found[0]
+data = data.replace(b"\0" + old + b"enchant-2\0",
+                    b"\0" + new.ljust(len(old), b"/") + b"enchant-2\0")
+moddir = os.path.join(os.fsdecode(old), "enchant-2")
+os.makedirs(os.path.join(dest, "enchant-2"), exist_ok=True)
+with open(os.path.join(dest, "libenchant-2.so.2"), "wb") as f:
+    f.write(data)
+shutil.copy(os.path.join(moddir, "enchant_hunspell.so"),
+            os.path.join(dest, "enchant-2"))
+print(moddir)
+PY
+); then
+    echo "    Plugin: $ENCHANT_MODDIR/enchant_hunspell.so"
+    mkdir -p "$APPDIR/usr/share/hunspell"
+    for _dic in it_IT en_US; do
+        for _d in /usr/share/hunspell /usr/share/myspell /usr/share/myspell/dicts; do
+            if [[ -f "$_d/$_dic.dic" && -f "$_d/$_dic.aff" ]]; then
+                cp -L "$_d/$_dic.dic" "$_d/$_dic.aff" "$APPDIR/usr/share/hunspell/"
+                bmsg "    Dictionary: $_dic" "    Dizionario: $_dic"
+                continue 2
+            fi
+        done
+        bmsg "$WARN Dictionary $_dic not found on the build host: not bundled." \
+             "$WARN Dizionario $_dic non trovato sull'host di build: non incluso."
+    done
+else
+    ENCHANT_MODDIR=""
+    rm -rf "$SPP_ENCHANT"
+    bmsg "$WARN Enchant/Hunspell not bundled: spell checking will depend on the host." \
+         "$WARN Enchant/Hunspell non inclusi: il controllo ortografico dipenderà dall'host."
+    bmsg "    Install them with: sudo apt install libenchant-2-2 hunspell-it hunspell-en-us" \
+         "    Installali con: sudo apt install libenchant-2-2 hunspell-it hunspell-en-us"
+fi
+
 # ── 6. AppRun personalizzato ──────────────────────────────────
 # Imposta l'ambiente Python impacchettato, sorgente gli hook dei plugin
 # linuxdeploy (il plugin GTK registra qui pixbuf loaders, moduli GIO, temi...),
 # forza X11 come nel wrapper del .deb e filtra lo stesso rumore GTK innocuo.
 bmsg "$OK Writing custom AppRun..." "$OK Scrittura AppRun personalizzato..."
-cat > "$APPDIR/AppRun" <<APPRUN
+# Si scrive FUORI dall'AppDir: linuxdeploy (--custom-apprun) lo copia dentro, e
+# se sorgente e destinazione coincidono la copia fallisce.
+APPRUN_SRC="$BUILD_DIR/AppRun"
+cat > "$APPRUN_SRC" <<APPRUN
 #!/bin/bash
 HERE="\$(dirname "\$(readlink -f "\${0}")")"
 export APPDIR="\${APPDIR:-\$HERE}"
@@ -551,6 +651,12 @@ export PYTHONHOME="\$APPDIR/usr"
 export PYTHONPATH="\$APPDIR/usr/lib/python$PYVER/site-packages\${PYTHONPATH:+:\$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
 export LD_LIBRARY_PATH="\$APPDIR/usr/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+
+# Dizionari impacchettati (it_IT, en_US): Hunspell li cerca in XDG_DATA_DIRS.
+case ":\${XDG_DATA_DIRS:-}:" in
+    *":\$APPDIR/usr/share:"*) ;;
+    *) export XDG_DATA_DIRS="\$APPDIR/usr/share:\${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac
 
 # xdg-open impacchettato come ripiego: in CODA al PATH, cosi' l'xdg-open
 # dell'host (se presente) ha la precedenza e usa i suoi helper (gio, kde-open).
@@ -618,7 +724,7 @@ spp_filtro() {
 exec 2> >(spp_filtro >&2)
 exec "\$PYBIN" "\$LAUNCH" "\$@"
 APPRUN
-chmod 0755 "$APPDIR/AppRun"
+chmod 0755 "$APPRUN_SRC"
 
 # ── 7. Strumenti: appimagetool + linuxdeploy + plugin GTK ─────
 # Gli AppImage degli strumenti girano senza FUSE grazie a EXTRACT_AND_RUN.
@@ -668,10 +774,16 @@ done < <(
     { for so in "$SITE_PKG/wx/"*.so "$SITE_PKG/wx/"*.so.*; do
           [[ -e "$so" ]] && ldd "$so" 2>/dev/null
       done
+      # dipendenze di Enchant e del plugin Hunspell (libhunspell, ...);
+      # libenchant stessa e' gia' in usr/lib/spp-enchant (passo 5c)
+      for so in "$SPP_ENCHANT/libenchant-2.so.2" "$SPP_ENCHANT/enchant-2/"*.so; do
+          [[ -e "$so" ]] && ldd "$so" 2>/dev/null | grep -v 'libenchant-2\.so'
+      done
+      true
     } | awk '/=>/ && $3 ~ /^\// {print $3}' | sort -u
 )
-# libenchant è aperta per nome da pyenchant: aggiungila se presente.
-if command -v ldconfig &>/dev/null; then
+# Ripiego se il passo 5c non e' riuscito: almeno libenchant, aperta per nome.
+if [[ ! -d "$SPP_ENCHANT" ]] && command -v ldconfig &>/dev/null; then
     while read -r p; do
         [[ -e "$p" ]] && LIBSET["$p"]=1
     done < <(ldconfig -p 2>/dev/null | awk '/libenchant-2\.so/{print $NF}')
@@ -691,13 +803,21 @@ export OUTPUT="${APP_BIN}-${APP_VERSION}-${ARCH}.AppImage"
 export VERSION="$APP_VERSION"
 export DEPLOY_GTK_VERSION=3   # wxPython usa GTK3
 
+# Le wheel (es. Pillow) tengono le proprie librerie in <nome>.libs/. Alcune si
+# richiamano a vicenda senza rpath e linuxdeploy si fermerebbe con "Could not
+# find dependency: libXau-...": gli si indicano quindi quelle cartelle.
+WHEEL_LIBS=""
+for _d in "$SITE_PKG"/*.libs; do
+    [[ -d "$_d" ]] && WHEEL_LIBS="$WHEEL_LIBS${WHEEL_LIBS:+:}$_d"
+done
+
 # --custom-apprun: usa il NOSTRO AppRun (imposta PYTHONHOME e sorgente gli hook).
-"$LD_BIN" \
+LD_LIBRARY_PATH="$WHEEL_LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$LD_BIN" \
     --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/python3" \
     --desktop-file "$APPDIR/$APP_LOWER.desktop" \
     --icon-file "$APPDIR/$APP_LOWER.png" \
-    --custom-apprun "$APPDIR/AppRun" \
+    --custom-apprun "$APPRUN_SRC" \
     "${LD_LIB_ARGS[@]}" \
     --plugin gtk \
     --output appimage

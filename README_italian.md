@@ -385,9 +385,9 @@ songpressplusplus
 > la compatibilità con wxPython su sistemi Wayland. Non è necessario impostare
 > la variabile manualmente.
 >
-> Il wrapper filtra inoltre dalla console sei tipi di messaggi noti e innocui di
-> GTK/wx (vedi "Note tecniche Linux"). Il filtro è mirato: errori, eccezioni e
-> traceback Python restano **sempre** visibili. Per disattivarlo e vedere
+> Il wrapper filtra inoltre dalla console sette tipi di messaggi noti e innocui:
+> sei di GTK/wx e uno di debug dell'app (vedi "Note tecniche Linux"). Il filtro è
+> mirato: errori, eccezioni e traceback Python restano **sempre** visibili. Per disattivarlo e vedere
 > l'output grezzo:
 >
 > ```bash
@@ -399,10 +399,12 @@ songpressplusplus
 ### Note tecniche Linux
 
 - Il pacchetto è testato su **Debian 13 / Ubuntu 24.04** con Python 3.13 e wxPython 4.2.3 GTK3
-- I messaggi GTK alla console (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) sono innocui e non indicano errori. La causa è corretta alla radice dalla **Patch 11** (vedi `patch_debian.md`), che chiama `SetBitmap()` prima di `Append()` come richiesto dalla documentazione di wxWidgets; il wrapper li filtra comunque come rete di sicurezza per i casi che la patch non copre. Nessun altro messaggio viene nascosto
+- I messaggi GTK alla console (`gtk_image_menu_item_set_image`, `invalid cast from 'GtkMenuItem'`, `ScreenToClient cannot work...`) sono innocui e non indicano errori. La causa è corretta alla radice dalla **Patch 11** (vedi `patch_debian.md`), che chiama `SetBitmap()` prima di `Append()` come richiesto dalla documentazione di wxWidgets; il wrapper li filtra comunque come rete di sicurezza per i casi che la patch non copre. Oltre a questi vengono nascosti solo i messaggi descritti nei punti seguenti
 - Il critical `gtk_combo_box_text_insert ... GTK_IS_COMBO_BOX_TEXT` compare **solo alla chiusura**: wxGTK ripopola/distrugge un `ComboBox` mentre il widget GTK sottostante è già in fase di teardown, quindi non è più un combo valido. È innocuo (l'app sta uscendo) ed è filtrato anch'esso dal wrapper. Con `SONGPRESS_VERBOSE=1` lo rivedi comunque, utile in debug
 - Il warning `for_size smaller than min-size (29 < 30) ... owner GtkSpinButton` è un messaggio di **misurazione del layout**: il nodo `entry` del `GtkSpinButton` (i widget `wxSpinCtrl`) ha un `min-height` di 30px nel tema Breeze-GTK ma riceve 29px. La discrepanza di 1px è puramente cosmetica — il widget viene disegnato correttamente — e dipende dal tema/fattore di scala, non dal codice. Filtrato dal wrapper; di nuovo visibile con `SONGPRESS_VERBOSE=1`
 - Anche i warning `Negative content width/height ... while allocating gadget` (visti, per esempio, su `GtkScrollbar`, `GtkEntry`, `GtkRadioButton` e `GtkButton`) sono messaggi di **layout**: durante l'allocazione GTK rileva che lo spazio assegnato a un widget è inferiore a bordi e padding. Di norma sono innocui. Il wrapper li filtra su **qualsiasi** widget; con `SONGPRESS_VERBOSE=1` tornano visibili, utile se qualcosa nell'interfaccia viene disegnato male
+- Le righe `BEATS mode='number' beats=2` (con qualsiasi modo e numero di battiti) sono messaggi di **debug** dell'app sui battiti di durata degli accordi e non segnalano alcun problema. Il wrapper le nasconde; con `SONGPRESS_VERBOSE=1` tornano visibili. Avviando il programma da sorgente, senza wrapper, compaiono comunque
+- Il wrapper filtra sia lo standard error (avvisi GTK/wx) sia lo standard output (messaggi dell'app). Imposta anche `PYTHONUNBUFFERED=1`, così i messaggi non filtrati compaiono subito nel terminale
 - GLib stampa una riga vuota prima di ogni avviso. Il filtro del wrapper (la funzione bash `spp_filtro`) la elimina insieme al messaggio nascosto, così nel terminale non restano spazi vuoti
 - Su sistemi Wayland il programma usa automaticamente il backend X11 tramite XWayland
 - Su Wayland, la **Copia come immagine** usa `wl-copy` (dal pacchetto `wl-clipboard`) per mettere l'immagine negli appunti, perché la clipboard di wxGTK su Wayland registra solo formati testo. Il pacchetto è un `Recommends` del `.deb`; se manca, il programma mostra un messaggio che spiega come installarlo.

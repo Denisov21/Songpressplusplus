@@ -257,6 +257,9 @@ bmsg "$OK Detected distribution family: $DISTRO" \
 # La dipendenza su wxPython usa una "rich dependency" (RPM >= 4.13): accetta uno
 # qualsiasi dei pacchetti elencati; se il tuo rpm è più vecchio, lasciane uno solo.
 #
+# python3-cairo (pycairo) serve a svglib, installata via pip nel %post: su PyPI
+# per Linux esiste solo come sorgente e pip proverebbe a compilarla.
+#
 # ATTENZIONE: i nomi openSUSE sono i più soggetti a variazioni tra Leap e
 # Tumbleweed. Prima di distribuire, verificali sul sistema reale con:
 #     zypper se -s python3-... ;  oppure lancia questo script con --check-deps
@@ -290,6 +293,9 @@ Recommends:     wl-clipboard
 Recommends:     myspell-it_IT
 Recommends:     myspell-en_US
 Recommends:     noto-coloremoji-fonts
+Recommends:     python3-cairo
+Recommends:     python3-gobject
+Recommends:     typelib-1_0-Gtk-3_0
 REC
 )
     SUGGESTS=$(cat <<'SUG'
@@ -310,6 +316,7 @@ Requires:       python3-markdown
 Requires:       python3-mistune
 Requires:       python3-pypdf
 Requires:       python3-enchant
+Requires:       python3-cairo
 Requires:       python3-pillow
 Requires:       python3-docx
 Requires:       xdg-utils
@@ -322,6 +329,7 @@ Recommends:     wl-clipboard
 Recommends:     hunspell-it
 Recommends:     hunspell-en
 Recommends:     google-noto-color-emoji-fonts
+Recommends:     python3-gobject
 REC
 )
     # Righello a schermo (F9): cattura dello schermo su Wayland. Su GNOME e

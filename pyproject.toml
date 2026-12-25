@@ -77,7 +77,7 @@ artifacts = [
 #
 #   python -m venv .venv
 #   .venv\Scripts\activate
-#   pip install cx_Freeze wxPython requests python-pptx pyshortcuts reportlab pypdf markdown mistune pillow svglib
+#   pip install cx_Freeze wxPython requests python-pptx pyshortcuts reportlab pypdf markdown mistune pillow svglib python-docx pyenchant pywin32
 #   python -m cx_Freeze build_exe
 
 [[tool.cxfreeze.executables]]
