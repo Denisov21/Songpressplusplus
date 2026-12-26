@@ -422,7 +422,6 @@ class SongDecorator(object):
             return
 
         mode       = getattr(self, 'durationBeatsMode', 'number')
-        print('BEATS mode=%r beats=%r' % (mode, beats))   # DEBUG: togliere
         colour_hex = getattr(self, 'durationBeatsColourHex', '#6464C8')
         try:
             colour = wx.Colour(colour_hex)
@@ -1807,6 +1806,10 @@ class SongDecorator(object):
           stampa, così anteprima e carta coincidono.
         """
         if getattr(self, 'smp_via_bitmap', False):
+            # vector_music e' attivo solo nella stampa vera (non in anteprima)
+            if (wx.Platform == '__WXMSW__' and getattr(self, 'vector_music', False)
+                    and self._DrawTextSMP_rects(s, x, y)):
+                return
             self._DrawTextSMP_bitmap(s, x, y)
             return
 
@@ -2105,6 +2108,83 @@ class SongDecorator(object):
         except Exception:
             pass
         return max(self._SMP_OVERSAMPLE_MIN, min(int(val), self._SMP_OVERSAMPLE_MAX))
+
+    @staticmethod
+    def _mask_rects(data, w, h):
+        """Copre i pixel accesi (byte != 0) di una maschera w x h con rettangoli
+        (x0, y0, x1, y1), estremi x1/y1 esclusi. I tratti orizzontali uguali su
+        righe consecutive diventano un solo rettangolo."""
+        rects = []
+        live = {}                    # {(x0, x1): riga di partenza}
+        for y in range(h + 1):
+            runs = set()
+            if y < h:
+                row = data[y * w:(y + 1) * w]
+                x = row.find(1)
+                while x >= 0:
+                    end = row.find(0, x)
+                    if end < 0:
+                        end = w
+                    runs.add((x, end))
+                    x = row.find(1, end)
+            for k in [k for k in live if k not in runs]:
+                rects.append((k[0], live.pop(k), k[1], y))
+            for k in runs:
+                live.setdefault(k, y)
+        return rects
+
+    def _DrawTextSMP_rects(self, s: str, x, y):
+        """Stampa su carta da Windows: disegna i simboli come rettangolini
+        pieni alla risoluzione della stampante, senza alcuna bitmap.
+
+        Con StretchBlit + maschera wxMSW rilegge lo sfondo dal DC di
+        destinazione, ma una stampante non si puo' rileggere: attorno al
+        simbolo usciva un riquadro opaco che copriva la filigrana. Qui si
+        toccano solo i punti del simbolo, quindi lo sfondo resta intatto.
+        Ritorna False (senza aver disegnato) se Pillow o il font mancano."""
+        lw, lh = self._GetTextExtentSMP(s)
+        sx, sy = self.dc.GetUserScale()
+        sx = sx if sx > 0 else 1.0
+        sy = sy if sy > 0 else 1.0
+        dw = max(1, int(round(max(1, int(lw)) * sx)))
+        dh = max(1, int(round(max(1, int(lh)) * sy)))
+        try:
+            from PIL import Image, ImageDraw
+            ref = self._smp_pil_font(200)
+            if ref is None:
+                return False
+            # corpo che riempie proprio l'altezza dh in pixel della stampante
+            font = self._smp_pil_font(
+                max(1, int(round(200.0 * dh / sum(ref.getmetrics())))))
+            if font is None:
+                return False
+            w = max(1, int(round(font.getlength(s))), int(font.getbbox(s)[2]))
+            h = max(1, sum(font.getmetrics()))
+            img = Image.new('L', (w, h), 0)
+            ImageDraw.Draw(img).text((0, 0), s, font=font, fill=255)
+            data = img.point([0] * 128 + [1] * 128).tobytes()
+            rects = self._mask_rects(data, w, h)
+        except Exception:
+            return False
+        ox, oy = int(round(x * sx)), int(round(y * sy))
+        fx, fy = dw / float(w), dh / float(h)
+        old_pen, old_brush = self.dc.GetPen(), self.dc.GetBrush()
+        self.dc.SetUserScale(1.0, 1.0)
+        try:
+            self.dc.SetPen(wx.TRANSPARENT_PEN)
+            self.dc.SetBrush(wx.Brush(self.dc.GetTextForeground()))
+            for x0, y0, x1, y1 in rects:
+                l, t = int(round(x0 * fx)), int(round(y0 * fy))
+                r, b = int(round(x1 * fx)), int(round(y1 * fy))
+                self.dc.DrawRectangle(ox + l, oy + t,
+                                      max(1, r - l), max(1, b - t))
+        finally:
+            self.dc.SetUserScale(sx, sy)
+            if old_pen.IsOk():
+                self.dc.SetPen(old_pen)
+            if old_brush.IsOk():
+                self.dc.SetBrush(old_brush)
+        return True
 
     def _DrawTextSMP_bitmap(self, s: str, x: int, y: int, device_res=None):
         """Rasterizza il glifo SMP su una bitmap e la blitta sul DC corrente.
