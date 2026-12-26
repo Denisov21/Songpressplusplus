@@ -30,6 +30,12 @@ def _has_smp(s: str) -> bool:
     return any(ord(c) > 0xFFFF for c in s)
 
 
+def _is_smp_only(s: str) -> bool:
+    """True se la stringa contiene solo simboli SMP (ed eventuali spazi)."""
+    t = ''.join(s.split())
+    return t != '' and all(ord(c) > 0xFFFF for c in t)
+
+
 def _smp_runs(s: str):
     """Genera coppie (substring, is_smp) per run consecutivi di caratteri con
     o senza codepoint SMP (> U+FFFF), così da poter disegnare/misurare ogni
@@ -521,6 +527,7 @@ class SongDecorator(object):
         chordsOnly = True
         hasChords = False
         iconBoxes = []   # (box, altezza del disegno dell'icona, linea di base)
+        smpBoxes = []    # (box, salita sopra e discesa sotto la linea del testo)
         for t in line.boxes:
             self.dc.SetFont(t.font)
             text = t.text
@@ -530,6 +537,9 @@ class SongDecorator(object):
             # _DrawMixed disegnerà e il token successivo non si sovrappone.
             if _has_smp(text):
                 t.w, t.h = self._MeasureMixed(text)
+                if t.type != SongText.chord:
+                    # Simbolo appoggiato sulla linea del testo
+                    smpBoxes.append((t,) + self._SmpRiseDrop(text))
             else:
                 t.w, t.h = self.dc.GetTextExtent(text)
             if getattr(t, 'is_time_sig', False):
@@ -575,8 +585,54 @@ class SongDecorator(object):
                 if text.strip() != '':
                     chordsOnly = False
                 self.SetMarginText(t)
-                textMaxH = max(textMaxH, t.h)
-                textMaxTH = max(textMaxTH, t.GetTotalHeight())
+                if not _is_smp_only(text):
+                    textMaxH = max(textMaxH, t.h)
+                    textMaxTH = max(textMaxTH, t.GetTotalHeight())
+
+        # ── Simboli musicali ({textsize:15}𝄽{textsize}) ───────────────────────
+        # Il simbolo poggia sulla linea del testo e sale verso l'alto. Il suo box
+        # prende altezza e linea di base del testo della riga, percio' la
+        # distanza dagli accordi non cambia; la riga si alza soltanto se il
+        # disegno del simbolo e' davvero piu' alto del testo.
+        smpDrop = 0
+        if smpBoxes:
+            smpOnly = [t for t, _r, _d in smpBoxes if _is_smp_only(t.text)]
+            ref = [b.font for b in line.boxes if b.type != SongText.chord
+                   and b not in smpOnly and b.text.strip() != '']
+            lineH = lineDesc = 0
+            for f in (ref or [line.parent.format.wxFont]):
+                self.dc.SetFont(f)
+                _w, _h, _d, _l = self.dc.GetFullTextExtent('Mg')
+                if _h > lineH:
+                    lineH, lineDesc = _h, _d
+            free = 0
+            if hasChords and not self.s.chordsBelow:
+                # Spazio libero tra la linea di base degli accordi e la cima del
+                # testo (negativo se chordSpacing li sovrappone), meno 1 px
+                chordDesc = 0
+                for t in line.boxes:
+                    if t.type == SongText.chord:
+                        self.dc.SetFont(t.font)
+                        chordDesc = max(chordDesc, self.dc.GetFullTextExtent('Mg')[2])
+                free = int(math.floor(chordDesc + chordMaxH
+                           * (line.parent.format.chordSpacing - 1))) - 1
+            textMaxH = max(textMaxH, lineH)
+            textOnlyH = textMaxH
+            for t, rise, drop in smpBoxes:
+                if t in smpOnly:
+                    t.h = lineH
+                    t.smp_base = lineH - lineDesc
+                    desc = lineDesc
+                else:
+                    self.dc.SetFont(t.font)
+                    desc = self.dc.GetFullTextExtent('Mg')[2]
+                    t.smp_base = t.h - desc
+                # Se il disegno ci sta, la riga e' identica a una senza simbolo
+                used = max(textOnlyH, int(math.ceil(rise)) + desc - free)
+                textMaxTH = max(textMaxTH, t.marginTop + t.marginBottom
+                                + max(t.h, used))
+                # Sotto la linea: spazio in piu' solo oltre la discendente
+                smpDrop = max(smpDrop, int(math.ceil(drop - desc)))
 
         # ── Frazione di tempo: barra all'altezza del centro del testo vicino ──
         # La frazione e' allineata in basso come ogni testo, quindi la barra
@@ -672,7 +728,7 @@ class SongDecorator(object):
             line.h = line.textBaseline + textMaxH * (line.parent.format.textSpacing - 1) + line.parent.format.lineSpacing
 
         # Spazio sotto la riga per la frazione di tempo abbassata.
-        line.h += tsDrop
+        line.h += max(tsDrop, smpDrop)
 
         # Le icone di tempo poggiano sulla linea di base e salgono verso l'alto:
         # se sporgono sopra la riga, la si abbassa di quanto serve, altrimenti
@@ -1477,7 +1533,8 @@ class SongDecorator(object):
         # via GraphicsContext con FreeSerif, mentre il testo normale resta col
         # font del brano. Così cambia carattere solo il simbolo, non tutta la riga.
         if _has_smp(text.text):
-            self._DrawMixed(text.text, int(tx + text.marginLeft), int(ty + text.marginTop))
+            self._DrawMixed(text.text, int(tx + text.marginLeft), int(ty + text.marginTop),
+                            getattr(text, 'smp_base', None))
         else:
             self.dc.DrawText(text.text, int(tx + text.marginLeft), int(ty + text.marginTop))
         
@@ -1575,72 +1632,71 @@ class SongDecorator(object):
     def _MeasureMixed(self, s: str):
         """Larghezza/altezza di *s* misurando ogni run col font giusto:
         il font del brano per il testo normale, FreeSerif (via GDI+) per i run
-        SMP. La larghezza totale è la somma dei run, l'altezza è il massimo.
+        SMP. La larghezza totale è la somma dei run, l'altezza è quella del testo.
         Deve restare coerente con _DrawMixed, altrimenti il token successivo
         si sovrappone (era la causa dell'overlap, amplificata dallo zoom).
         """
         total_w = 0
-        max_h = 0
         for run, is_smp in _smp_runs(s):
             if is_smp:
-                w, h = self._GetTextExtentSMP(run)
-                # Riserva lo spazio dell'abbassamento (vedi _DrawMixed), così il
-                # glifo spostato in basso non invade la riga successiva.
-                h += int(round(h * getattr(self, 'smp_valign_frac', self._SMP_VALIGN_FRAC)))
+                w = self._GetTextExtentSMP(run)[0]
             else:
-                w, h = self.dc.GetTextExtent(run)
+                w = self.dc.GetTextExtent(run)[0]
             total_w += w
-            max_h = max(max_h, h)
-        if max_h == 0:
-            _w, max_h = self.dc.GetTextExtent('Mg')
-        return total_w, max_h
+        # Il simbolo poggia sulla linea del testo: l'altezza e' quella del testo
+        # (se il disegno e' piu' alto, ci pensa LayoutComposeLine).
+        return total_w, self.dc.GetTextExtent('Mg')[1]
 
-    # Abbassamento del glifo SMP come frazione della sua altezza. Il simbolo,
-    # ancorato in alto, risulta troppo in alto rispetto alle lettere. Il valore
-    # utente (spin in Opzioni) è un "livello" su scala compressa: 0 = punto
-    # grezzo, ~ALIGNED_PCT allinea il glifo alla riga di testo.
-    #   frazione effettiva = livello * (ALIGNED_FRAC / ALIGNED_PCT)
-    _SMP_ALIGN_ALIGNED_PCT  = 5       # valore utente che allinea il glifo
-    _SMP_ALIGN_ALIGNED_FRAC = 0.22    # abbassamento (frazione altezza) che allinea
-    _SMP_VALIGN_FRAC = _SMP_ALIGN_ALIGNED_FRAC   # fallback se Config non è disponibile
+    def _SmpRiseDrop(self, s: str):
+        """Quanto i simboli di *s* salgono sopra e scendono sotto la linea del
+        testo, col font impostato sul DC, abbassamento compreso."""
+        rise = drop = 0.0
+        for run, is_smp in _smp_runs(s):
+            if is_smp:
+                h = self._GetTextExtentSMP(run)[1]
+                top, bottom = self._SmpInk(run)
+                low = h * self.smp_lower
+                rise = max(rise, h * (bottom - top) - low)
+                drop = max(drop, low)
+        return rise, drop
+
+    # Abbassamento del simbolo sotto la linea del testo, in percentuale della sua
+    # altezza (spin 0-25% in Opzioni). 0 = appoggiato sulla linea del testo.
     _SMP_VALIGN_CFG_PATH = '/Rendering'
-    # Livello utente (0 = grezzo). Chiave separata dalla vecchia 'smp_valign_pct'
-    # (valore assoluto, semantica diversa): non va riletta qui.
     _SMP_VALIGN_CFG_KEY  = 'smp_valign_offset_pct'
+    _SMP_VALIGN_DEFAULT  = 5     # come Preferences._SMP_VALIGN_DEFAULT
+    smp_lower = 0.0              # frazione 0..1, riletta a ogni render
 
-    def _read_smp_valign_frac(self):
-        """Frazione di abbassamento a partire dal livello utente su scala compressa.
-        0 = punto grezzo (nessun abbassamento); ~5 allinea il glifo alla riga;
-        valori più alti lo abbassano ancora. Ripiega sull'allineamento se Config
-        non è disponibile. Ripristina sempre il path di Config, risultato in 0..1."""
-        frac = 0.0
+    def _read_smp_lower(self):
+        """Abbassamento scelto dall'utente come frazione 0..1 (0 se Config non è
+        disponibile). Ripristina sempre il path di Config."""
         try:
             cfg = wx.Config.Get()
             old = cfg.GetPath()
             try:
                 cfg.SetPath(self._SMP_VALIGN_CFG_PATH)
-                off = cfg.ReadInt(self._SMP_VALIGN_CFG_KEY, self._SMP_ALIGN_ALIGNED_PCT)
+                off = cfg.ReadInt(self._SMP_VALIGN_CFG_KEY, self._SMP_VALIGN_DEFAULT)
             finally:
                 cfg.SetPath(old)
-            frac = max(0.0, min(1.0,
-                       off * (self._SMP_ALIGN_ALIGNED_FRAC / self._SMP_ALIGN_ALIGNED_PCT)))
+            return max(0.0, min(1.0, off / 100.0))
         except Exception:
-            pass
-        return frac
+            return 0.0
 
-    def _DrawMixed(self, s: str, x: int, y: int):
+    def _DrawMixed(self, s: str, x: int, y: int, base=None):
         """Disegna *s* avanzando in orizzontale, un run alla volta: il testo
         normale col font già impostato sul DC, i run SMP con FreeSerif.
         Le larghezze usate per avanzare sono le stesse di _MeasureMixed.
-        Il solo run SMP viene abbassato di _SMP_VALIGN_FRAC * altezza per
-        allinearsi meglio alla riga di testo (vedi immagine: il simbolo stava
-        troppo in alto)."""
+        I simboli poggiano sulla linea del testo e salgono verso l'alto; *base*
+        è la distanza della linea da *y* (None = quella del font corrente)."""
+        if base is None:
+            _w, _h, _d, _l = self.dc.GetFullTextExtent('Mg')
+            base = _h - _d
         cx = x
         for run, is_smp in _smp_runs(s):
             if is_smp:
                 w, h = self._GetTextExtentSMP(run)
-                dy = int(round(h * getattr(self, 'smp_valign_frac', self._SMP_VALIGN_FRAC)))
-                self._DrawTextSMP(run, int(cx), int(y + dy))
+                bottom = self._SmpInk(run)[1]
+                self._DrawTextSMP(run, int(cx), y + base + h * (self.smp_lower - bottom))
             else:
                 self.dc.DrawText(run, int(cx), y)
                 w, _h = self.dc.GetTextExtent(run)
@@ -1756,8 +1812,10 @@ class SongDecorator(object):
     # Cache condivise per la rasterizzazione FreeType/Pillow dei glifi SMP.
     #   _smp_pil_font_cache: {px: ImageFont}          (font per dimensione)
     #   _smp_pil_cache:      {(s, px, (r,g,b)): Image} (glifo RGBA renderizzato)
+    #   _smp_ink_cache:      {s: (alto, basso) del disegno nel riquadro}
     _smp_pil_font_cache = {}
     _smp_pil_cache = {}
+    _smp_ink_cache = {}
 
     def _smp_pil_font(self, px: int):
         """ImageFont FreeType per FreeSerif.ttf alla dimensione *px* (pixel).
@@ -1788,6 +1846,30 @@ class SongDecorator(object):
             font = None
         cache[px] = font
         return font
+
+    def _SmpInk(self, s: str):
+        """(alto, basso) del disegno dei simboli di *s*, come frazioni (0..1)
+        dell'altezza del loro riquadro. Se Pillow o il font non ci sono ripiega
+        su riquadro pieno sopra la linea di base di FreeSerif."""
+        cache = SongDecorator._smp_ink_cache
+        if s not in cache:
+            ink = (0.0, 0.75)
+            font = self._smp_pil_font(200)
+            if font is not None:
+                try:
+                    # Si misurano i pixel disegnati: font.getbbox comprende
+                    # sempre anche la linea di base, quindi pure del vuoto
+                    from PIL import Image, ImageDraw
+                    tot = float(sum(font.getmetrics()))
+                    img = Image.new('L', (int(font.getlength(s)) + 200, int(tot)), 0)
+                    ImageDraw.Draw(img).text((100, 0), s, font=font, fill=255)
+                    box = img.getbbox()
+                    if box:
+                        ink = (max(0.0, box[1] / tot), min(1.0, box[3] / tot))
+                except Exception:
+                    pass
+            cache[s] = ink
+        return cache[s]
 
     def _render_smp_bitmap(self, s: str, px: int, color, bg, transparent=False):
         """Rasterizza *s* (glifo/i SMP) da FreeSerif.ttf con FreeType/Pillow e
@@ -2066,7 +2148,7 @@ class SongDecorator(object):
             gc = wx.GraphicsContext.Create(mdc)
             if gc is None:
                 mdc.SelectObject(wx.NullBitmap)
-                self.dc.DrawText(s, int(x), int(y))
+                self.dc.DrawText(s, int(x), int(round(y)))
                 return
             gc.SetFont(self._smp_gc_font_at(gc, pt, color))
             gc.DrawText(s, 0, 0)
@@ -2117,16 +2199,22 @@ class SongDecorator(object):
                 dy = int(round(y * old_sy))
                 dw = max(1, int(round(lw * old_sx)))
                 dh = max(1, int(round(lh * old_sy)))
+                # La bitmap e' opaca: si salta la fascia vuota sopra il disegno,
+                # che puo' sovrapporsi agli accordi (vedi LayoutComposeLine).
+                blank = self._SmpInk(s)[0]
+                skip = min(int(dh * blank), dh - 1)
+                sskip = min(int(round(h * skip / float(dh))), h - 1)
                 self.dc.SetUserScale(1.0, 1.0)
                 try:
-                    self.dc.StretchBlit(dx, dy, dw, dh, src, 0, 0, w, h)
+                    self.dc.StretchBlit(dx, dy + skip, dw, dh - skip,
+                                        src, 0, sskip, w, h - sskip)
                 finally:
                     self.dc.SetUserScale(old_sx, old_sy)
             else:
                 # Percorso stampa / anteprima di stampa: dest in coordinate
                 # LOGICHE, lasciando che sia il PrinterDC (UserScale tipicamente
                 # 1.0) a scalare → il glifo segue {textsize:N} sul foglio.
-                self.dc.StretchBlit(int(x), int(y), lw, lh, src, 0, 0, w, h,
+                self.dc.StretchBlit(int(x), int(round(y)), lw, lh, src, 0, 0, w, h,
                                     wx.COPY, True)   # useMask: sfondo trasparente
         finally:
             src.SelectObject(wx.NullBitmap)
@@ -2765,7 +2853,7 @@ class SongDecorator(object):
         # Abbassamento verticale del simbolo SMP: valore utente salvato in
         # wx.Config (scritto dalla finestra Simboli musicali). Ricaricato a ogni
         # render così un cambio dell'impostazione si riflette subito in anteprima.
-        self.smp_valign_frac = self._read_smp_valign_frac()
+        self.smp_lower = self._read_smp_lower()
         self.smp_oversample = self._read_smp_oversample()
         self.chord_arrow_pct, self.chord_arrow_colours = self._read_chord_arrow_prefs()
         self.chord_arrow_pos = self._read_chord_arrow_pos()

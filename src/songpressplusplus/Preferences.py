@@ -932,13 +932,13 @@ class Preferences(object):
         self.config.Write('insertVerse', '1' if getattr(self, 'symbolInsertVerse', False) else '0')
         self.config.SetPath('/')
 
-    # Abbassamento verticale del simbolo SMP, in percentuale (0-100).
+    # Abbassamento verticale del simbolo SMP, in percentuale (0-25).
     # Stessi percorso/chiave usati da SongDecorator (_SMP_VALIGN_CFG_*) e, in
     # precedenza, da MusicalSymbolDialog: il renderer legge /Rendering/smp_valign_offset_pct
-    # per far scendere i simboli SMP e allinearli alla riga di testo.
+    # per far scendere i simboli SMP sotto la linea del testo.
     _SMP_VALIGN_CFG_PATH = '/Rendering'
-    _SMP_VALIGN_CFG_KEY  = 'smp_valign_offset_pct'   # ritocco fine (anche negativo)
-    _SMP_VALIGN_DEFAULT  = 5
+    _SMP_VALIGN_CFG_KEY  = 'smp_valign_offset_pct'   # % dell'altezza del simbolo
+    _SMP_VALIGN_DEFAULT  = 0    # 0 = appoggiato sulla linea del testo
     _SMP_VALIGN_MIN      = 0
     _SMP_VALIGN_MAX      = 25
 

@@ -2020,13 +2020,13 @@ The characters offered by the dialog belong to two Unicode families that Songpre
 | **Font coverage** | almost every system font contains them | common fonts (Arial, Times, Calibri) do **not** cover them: a dedicated font is needed (FreeSerif, bundled) |
 | **How they are rendered** | **directly with the song font**, exactly like a letter | through a **separate drawing path** (GDI+/`GraphicsContext` in the preview, FreeType/Pillow rasterization in print) |
 | **Resizable with `{textsize:}`** | yes, always | yes, but only if the font covers the glyph |
-| **Vertical alignment** | natural (they are normal text) | the glyph tends to sit higher: adjust it with **Symbol vertical drop (%)** in the Options |
+| **Vertical alignment** | natural (they are normal text) | the glyph sits on the text line; it can be lowered with **Symbol vertical drop (0-25%)** in the Options |
 
 In short: a **BMP** symbol is a text character in every respect — it scales, prints and aligns like the letters next to it, with no special handling. An **SMP** symbol is "real" musical notation that ordinary fonts don't contain, so Songpress++ draws it separately with FreeSerif.
 
 In the dialog, the description of the selected symbol (at the bottom) states which plane it belongs to, so you immediately know whether it needs the dedicated font.
 
-> **Symbol vertical drop (%)** — Because SMP glyphs are drawn with a separate path, they tend to appear slightly higher than the letters. The **Preferences → Format → Musical symbol insertion → Symbol vertical drop (%)** option lowers them until they line up with the text row, updating the preview in real time. At **0** the symbol stays in its raw position, the default **~5** aligns it to the row; higher values lower it further. BMP symbols are unaffected.
+> **Symbol vertical drop (0-25%)** — SMP glyphs sit on the text line and rise from there. The **Preferences → Format → Musical symbol insertion → Symbol vertical drop (0-25%)** option moves them below the line, updating the preview in real time. At **0** (default) the symbol sits exactly on the line; higher values lower it by that percentage of its height. BMP symbols are unaffected.
 
 Symbols in the Musical Symbols block (U+1D100–U+1D1FF) belong to the Unicode **Supplementary Multilingual Plane** (SMP, codepoints > U+FFFF). Common system fonts (Arial, Times New Roman, Calibri) do not cover this range; Songpress++ solves this in two distinct ways:
 
@@ -2370,7 +2370,7 @@ Below, the scrollable **chord simplification** panel has one slider per chord gr
 | ----- | :-----: | ----------- |
 | **Custom size when inserting musical symbols (pt)** | ☐ | When enabled, the symbol is wrapped in `{textsize:N}`…`{textsize:}` with the size chosen in the spin control (6–144, default 24). |
 | **Wrap symbol in a verse block (not counted)** | ☐ | The symbol is wrapped in `{start_verse}`…`{end_verse}` so it is excluded from verse numbering. |
-| **Symbol vertical drop (%)** | 5 | Lowers **SMP** symbols to line them up with the text row (0–25); 0 = raw position, ~5 aligns them (default). Updates the preview in real time. Does not affect BMP symbols. |
+| **Symbol vertical drop (0-25%)** | 0 | Lowers **SMP** symbols below the text line; 0 = the symbol sits on the line (default), higher values lower it by that percentage of its height. Updates the preview in real time. Does not affect BMP symbols. |
 
 #### **Beat count (`{beats_time}`)** group
 

@@ -314,33 +314,46 @@ def _count_altered_chords(chords, notation=None):
 
 
 def _altered_chords_rows(chords_total, altered, outside=None):
-    """Righe (etichetta, valore) della finestra Statistiche: accordi con note
-    alterate e, se `outside` non e' None, alterazioni non comprese in chiave."""
+    """Righe (etichetta, valore, esito) della finestra Statistiche: accordi con
+    note alterate e, se `outside` non e' None, alterazioni non comprese in
+    chiave. esito: True = verde, False = rosso, None = colore normale."""
     if not chords_total:
         return []
 
     def _detail(items):
-        return [(u'      %s  (%s)' % (name, u', '.join(notes)), count)
+        return [(u'      %s  (%s)' % (name, u', '.join(notes)), count, None)
                 for name, notes, count in items]
 
     rows = []
     if altered is not None:
         n = sum(count for _name, _notes, count in altered)
         rows.append((_('With altered notes'),
-                     '%d  (%.0f%%)' % (n, n * 100.0 / chords_total)))
+                     '%d  (%.0f%%)' % (n, n * 100.0 / chords_total), None))
         rows += _detail(altered)
     if outside is not None:
         label = _('Accidentals beyond the key signature')
         if outside is False:
-            rows.append((label, _('key missing or not recognised')))
+            rows.append((label, _('key missing or not recognised'), None))
         elif not outside:
-            rows.append((label, _('No accidentals')))
+            rows.append((label, _('No accidentals'), True))
         else:
             n = sum(count for _name, _notes, count in outside)
             rows.append((label, _('Yes, in %d chords') % n if n > 1
-                         else _('Yes, in 1 chord')))
+                         else _('Yes, in 1 chord'), False))
             rows += _detail(outside)
     return rows
+
+
+def _outcome_colour(good):
+    """Verde se good e' True, rosso se False, colore del testo se None.
+    Con lo sfondo scuro usa tinte piu' chiare, per restare leggibile."""
+    if good is None:
+        return wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+    bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+    dark = bg.Red() + bg.Green() + bg.Blue() < 384
+    if good:
+        return wx.Colour(110, 210, 120) if dark else wx.Colour(30, 130, 50)
+    return wx.Colour(255, 120, 120) if dark else wx.Colour(200, 30, 30)
 
 
 
@@ -2875,6 +2888,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
     def OnSyntaxCheck(self, evt):
         """Esegue la verifica sintattica ChordPro e mostra il dialogo con i risultati."""
+        # Editor vuoto (o solo spazi): "nessun errore trovato" sarebbe fuorviante.
+        if not self.text.GetText().strip():
+            wx.MessageBox(_("There is no text to check."), _("Syntax check"),
+                          wx.OK | wx.ICON_INFORMATION, self.frame)
+            self.text.SetFocus()
+            return
         position = None      # dove riaprire il dialogo dopo una correzione
         select_index = None  # riga della lista da riselezionare
         while True:
@@ -2957,6 +2976,14 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         import re, math
 
         full_text = self.text.GetText()
+
+        # Editor vuoto (o solo spazi): una finestra di statistiche tutte a zero
+        # non direbbe nulla.
+        if not full_text.strip():
+            wx.MessageBox(_("There is no text to check."), _('Song Statistics'),
+                          wx.OK | wx.ICON_INFORMATION, self.frame)
+            self.text.SetFocus()
+            return
 
         # ── Notazione accordi ─────────────────────────────────────────
         _notation = self.pref.notations[0] if self.pref.notations else None
@@ -3267,12 +3294,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     _body.Add(wx.StaticLine(_page), 0,
                               wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
-                def _row(key, value, _body=body, _page=page):
+                def _row(key, value, good=None, _body=body, _page=page):
                     hz = wx.BoxSizer(wx.HORIZONTAL)
                     k_lbl = wx.StaticText(_page, label=key)
                     k_lbl.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
                     v_lbl = wx.StaticText(_page, label=str(value))
-                    v_lbl.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+                    v_lbl.SetForegroundColour(_outcome_colour(good))
                     fv = v_lbl.GetFont()
                     fv.SetWeight(wx.FONTWEIGHT_BOLD)
                     v_lbl.SetFont(fv)
@@ -3332,10 +3359,10 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                     _row(_('Of which complex'),
                          '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                          if st['n_chords_unique'] else '—')
-                for _k, _v in _altered_chords_rows(st['n_chords_total'],
-                                                   st['altered_chords'],
-                                                   st['outside_key']):
-                    _row(_k, _v)
+                for _k, _v, _good in _altered_chords_rows(
+                        st['n_chords_total'], st['altered_chords'],
+                        st['outside_key']):
+                    _row(_k, _v, _good)
 
                 if not is_total_tab:
                     _section(_('Metadata'))
@@ -3391,12 +3418,12 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 body.Add(wx.StaticLine(scroll), 0,
                          wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
-            def _row(key, value):
+            def _row(key, value, good=None):
                 hz = wx.BoxSizer(wx.HORIZONTAL)
                 k_lbl = wx.StaticText(scroll, label=key)
                 k_lbl.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
                 v_lbl = wx.StaticText(scroll, label=str(value))
-                v_lbl.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+                v_lbl.SetForegroundColour(_outcome_colour(good))
                 fv = v_lbl.GetFont()
                 fv.SetWeight(wx.FONTWEIGHT_BOLD)
                 v_lbl.SetFont(fv)
@@ -3439,10 +3466,10 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             _row(_('Of which complex'),
                  '%d  (%.0f%%)' % (st['n_hard'], st['pct_hard'])
                  if st['n_chords_unique'] else '—')
-            for _k, _v in _altered_chords_rows(st['n_chords_total'],
-                                               st['altered_chords'],
-                                               st['outside_key']):
-                _row(_k, _v)
+            for _k, _v, _good in _altered_chords_rows(
+                    st['n_chords_total'], st['altered_chords'],
+                    st['outside_key']):
+                _row(_k, _v, _good)
 
             _section(_('Metadata'))
             if st['key']:    _row(_('Key'),            st['key'])

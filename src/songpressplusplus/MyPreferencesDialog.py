@@ -405,7 +405,7 @@ class MyPreferencesDialog(PreferencesDialog):
         self.symbolSizeSpin.Enable(getattr(self.pref, 'symbolScaleEnabled', False))
         self.symbolInsertVerseCB.SetValue(getattr(self.pref, 'symbolInsertVerse', False))
         # Abbassamento verticale del simbolo: valore all'apertura + refresh live
-        self.symbolValignSpin.SetValue(getattr(self.pref, 'symbolValignPct', 5))
+        self.symbolValignSpin.SetValue(getattr(self.pref, 'symbolValignPct', 0))
         self.symbolValignSpin.Bind(wx.EVT_SPINCTRL, self.OnSymbolValignChanged)
         # Qualità (sovracampionamento) simbolo SMP — ha effetto SOLO su Linux
         # (wxGTK), dove i simboli SMP in anteprima passano da una bitmap. Su
