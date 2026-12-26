@@ -216,6 +216,9 @@ _CLOSE_HELP = {
 # the same name can mean different things, e.g. 'scale' is a percentage for
 # print_options but a factor or percentage of the image for {image:}.
 _DIRECTIVE_OPTION_HELP = {
+    'time': {
+        'symbol': "Shows the C symbol instead of the numbers: C for 4/4, cut C for 2/2.",
+    },
     'keysig': {
         'clef':   "Clef: G = treble (default), F = bass, both = piano grand staff.",
         'size':   "Size of the staff in % (30-300, default 100).",

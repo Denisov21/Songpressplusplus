@@ -19,6 +19,7 @@ import wx
 
 from .Renderer import *
 from . import Voicing as _Voicing
+from . import KeySignature
 from .SongDecorator import SongDecorator
 from .Globals import glb as _glb
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
@@ -570,7 +571,12 @@ class HtmlExporter(object):
     @staticmethod
     def _TimeSigHtml(val):
         """Indicazione di tempo come frazione impilata (4 sopra 4, con la
-        linea in mezzo). Se il valore non e' del tipo N/M resta testo."""
+        linea in mezzo) o, con {time: 4/4 symbol}, come simbolo C. Se il
+        valore non e' del tipo N/M resta testo."""
+        val, symbol = KeySignature.time_symbol(str(val))
+        if symbol:
+            return '<span class="tsym" title="%s">%s</span>' % (
+                _xml_escape(val), KeySignature.symbol_svg(symbol, 24, 'currentColor'))
         m = re.match(r'^\s*(\d+)\s*/\s*(\d+)\s*$', str(val))
         if not m:
             return _xml_escape(str(val))
@@ -905,6 +911,11 @@ class HtmlExporter(object):
             font-style: normal;
             font-weight: bold;
             line-height: 1.1;
+        }
+        .tsym svg {
+            height: 1.5em;
+            width: auto;
+            vertical-align: middle;
         }
         .frac .num {
             border-bottom: 2px solid currentColor;

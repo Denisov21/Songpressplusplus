@@ -13,8 +13,8 @@
 # come {image:} incorporata, quindi zoom, stampa ed esportazioni grafiche
 # funzionano come per le altre immagini.
 #
-# I tracciati delle chiavi di violino e di basso, della graffa, diesis, bemolle e cifre
-# del tempo vengono dal font
+# I tracciati delle chiavi di violino e di basso, della graffa, diesis, bemolle, cifre e
+# simboli del tempo vengono dal font
 # Bravura, Copyright © 2019 Steinberg Media Technologies GmbH,
 # SIL Open Font License 1.1 (https://openfontlicense.org).
 
@@ -242,10 +242,90 @@ _TIME_DIGITS = {
 }
 
 
+# Simboli del tempo: C (4/4) e C tagliato (2/2), centrati come le cifre sulla
+# terza linea: (larghezza, tracciato, scritta Unicode).
+_TIME_SYMBOLS = {
+    'common': (424, (
+        'M233 -251C203 -251 168 -243 141 -231C52 -192 5 -85 5 10C5 19 5 '
+        '28 6 37C11 91 37 142 70 182C108 228 163 249 223 249C398 249 '
+        '424 90 424 61C424 39 413 39 409 39C401 39 394 40 394 57C394 '
+        '186 284 216 252 216C171 216 128 137 128 -28C128 -193 204 -227 '
+        '258 -227C310 -227 331 -203 331 -193C331 -184 328 -171 313 '
+        '-171C273 -171 250 -128 250 -97C250 -40 299 -22 327 -22C327 -22 '
+        '403 -25 403 -108C403 -239 252 -251 233 -251Z'
+    ), u'\U0001D134'),
+    'cut': (418, (
+        'M398 40C394 40 388 42 388 57C388 185 278 215 246 215C236 215 '
+        '228 214 220 212C216 211 210 205 210 197V-199C210 -206 228 -223 '
+        '235 -224C241 -225 247 -225 252 -225C303 -225 325 -201 325 '
+        '-191C325 -183 322 -169 307 -169C267 -169 244 -126 244 -95C244 '
+        '-39 293 -21 321 -21C321 -21 397 -24 397 -107C397 -237 246 -249 '
+        '227 -249C225 -249 228 -248 221 -248C215 -249 210 -266 210 '
+        '-271V-344C210 -352 203 -361 192 -361C184 -361 175 -352 175 '
+        '-344V-256C175 -249 165 -240 163 -240L136 -230C46 -191 0 -85 0 '
+        '10C0 19 0 29 1 38C6 91 31 141 66 182C90 211 121 231 156 '
+        '240C163 243 175 256 175 265V342C175 351 184 359 192 359C203 '
+        '359 210 351 210 342V263C210 257 214 252 221 249C391 246 418 90 '
+        '418 59C417 40 407 40 402 40ZM175 163C175 172 172 175 169 '
+        '175C167 175 165 174 164 172C137 134 123 67 123 -26C123 -102 '
+        '139 -149 161 -180C162 -182 163 -182 164 -182C169 -182 175 -174 '
+        '175 -166Z'
+    ), u'\U0001D135'),
+}
+_SYMBOL_H = 720         # altezza del riquadro dei simboli (asta di C tagliato)
+
+# {time: 4/4 symbol}: parola che chiede il simbolo al posto dei numeri
+TIME_SYMBOL_WORD = 'symbol'
+_SYMBOL_OF = {('4', '4'): 'common', ('2', '2'): 'cut'}
+
+
+def time_symbol(value):
+    """Separa il valore di {time:} dalla parola 'symbol'.
+
+    Ritorna (numeri, simbolo): simbolo e' 'common' (C) per '4/4 symbol', 'cut'
+    (C tagliato) per '2/2 symbol', None negli altri casi (solo 4/4 e 2/2 hanno
+    un simbolo: con gli altri tempi la parola viene ignorata)."""
+    text = (value or '').strip()
+    m = re.fullmatch(r'(.*\S)\s+' + TIME_SYMBOL_WORD, text, re.IGNORECASE)
+    if not m:
+        return text, None
+    text = m.group(1)
+    return text, symbol_for(text)
+
+
+def symbol_for(numbers):
+    """'common' per '4/4', 'cut' per '2/2', None per gli altri tempi."""
+    return _SYMBOL_OF.get(tuple(p.strip() for p in (numbers or '').split('/')))
+
+
+def time_inline(value):
+    """Il tempo come testo semplice: il carattere del simbolo oppure i numeri."""
+    text, symbol = time_symbol(value)
+    return _TIME_SYMBOLS[symbol][2] if symbol else text
+
+
+def symbol_aspect(symbol):
+    """Rapporto larghezza/altezza del disegno di symbol_svg."""
+    return _TIME_SYMBOLS[symbol][0] / float(_SYMBOL_H)
+
+
+def symbol_svg(symbol, height, colour='#000000'):
+    """SVG del solo simbolo ('common' o 'cut'), alto *height* pixel."""
+    width, path, _char = _TIME_SYMBOLS[symbol]
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="%.2f" height="%.2f" '
+            'viewBox="0 %d %d %d"><g fill="%s"><path d="%s"/></g></svg>'
+            % (height * symbol_aspect(symbol), height,
+               -_SYMBOL_H // 2, width, _SYMBOL_H, colour, path))
+
+
 def parse_time(value):
-    """('2', '4') da '2/4'; None se il valore non si puo' scrivere sul rigo
+    """('2', '4') da '2/4', ('common',) da '4/4 symbol', ('cut',) da
+    '2/2 symbol'; None se il valore non si puo' scrivere sul rigo
     (per esempio un intervallo come '2-4/4'), che resta quindi come testo."""
-    m = re.fullmatch(r'([1-9]\d?)\s*/\s*([1-9]\d?)', (value or '').strip())
+    text, symbol = time_symbol(value)
+    if symbol:
+        return (symbol,)
+    m = re.fullmatch(r'([1-9]\d?)\s*/\s*([1-9]\d?)', text)
     return m.groups() if m else None
 
 
@@ -330,8 +410,13 @@ def _digits_width(num):
 
 
 def _time_width(time):
-    """Spazio occupato sul rigo dal tempo ('2', '4'), distacco compreso."""
-    return _TIME_GAP + max(_digits_width(n) for n in time) if time else 0
+    """Spazio occupato sul rigo dal tempo ('2', '4') o dal simbolo ('common',),
+    distacco compreso."""
+    if not time:
+        return 0
+    if len(time) == 1:
+        return _TIME_GAP + _TIME_SYMBOLS[time[0]][0]
+    return _TIME_GAP + max(_digits_width(n) for n in time)
 
 
 def _staff(count, kind, clef, left, top, width, time=None):
@@ -352,7 +437,11 @@ def _staff(count, kind, clef, left, top, width, time=None):
         out.append('<path transform="translate(%d %d)" d="%s"/>'
                    % (x, top + int((y + shift) * _SPACE), glyph))
         x += advance
-    if time:
+    if time and len(time) == 1:
+        # C o C tagliato, centrato sulla terza linea
+        out.append('<path transform="translate(%d %d)" d="%s"/>'
+                   % (x + _TIME_GAP, top + 2 * _SPACE, _TIME_SYMBOLS[time[0]][1]))
+    elif time:
         # Numeratore sulla quarta linea, denominatore sulla seconda, centrati
         # l'uno sull'altro; uguali in chiave di sol e di fa
         x += _TIME_GAP
@@ -370,7 +459,7 @@ def _staff(count, kind, clef, left, top, width, time=None):
 def build_svg(count, kind, size=100, clef='G', time=None):
     """SVG con chiave di sol ('G'), di fa ('F') o doppio rigo ('both') e
     *count* diesis ('#') o bemolli ('b'); *time* e' il tempo da scrivere dopo
-    l'armatura, es. '2/4' (None o non scrivibile = nessuno)."""
+    l'armatura, es. '2/4' o '4/4 symbol' (None o non scrivibile = nessuno)."""
     time = parse_time(time)
     width = (940 + count * (275 if kind == '#' else 245) + _time_width(time)
              + 220)

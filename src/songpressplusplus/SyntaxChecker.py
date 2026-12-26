@@ -1384,7 +1384,10 @@ def _validate_command(content: str, line_num: int, col: int,
         import re as _re
         # Numeratore e denominatore possono essere un intero oppure un
         # intervallo con trattino (spazi facoltativi): 4/4, 2-4/4, 2 - 4/4.
-        if not _TIME_SIGNATURE_RE.fullmatch(cmd_value.strip()):
+        # 'symbol' (C / C tagliato) e' ammesso solo dopo 4/4 e 2/2.
+        _numbers, _symbol = _KeySignature.time_symbol(cmd_value)
+        if not _TIME_SIGNATURE_RE.fullmatch(
+                _numbers if _symbol else cmd_value.strip()):
             result.errors.append(SyntaxError(
                 line=line_num, column=col,
                 message=_("Command '{%s:}' requires a time signature (e.g. 4/4 or 2-4/4), got: '%s'") % (

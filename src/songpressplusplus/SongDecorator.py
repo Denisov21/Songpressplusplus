@@ -1200,6 +1200,7 @@ class SongDecorator(object):
         """Misure della frazione 'N/M' (None se il testo non e' nel formato
         N/M). La barra sporge ai lati delle cifre, che sono centrate; a destra
         resta un margine in modo che il testo seguente non si appiccichi."""
+        txt, symbol = KeySignature.time_symbol(txt)
         parts = txt.split('/')
         if len(parts) != 2:
             return None
@@ -1210,6 +1211,14 @@ class SongDecorator(object):
         nw, nh = self.dc.GetTextExtent(num)
         dw, dh = self.dc.GetTextExtent(den)
         self.dc.SetFont(old)
+        if symbol:
+            # C / C tagliato: la C e' alta circa quanto una cifra, il riquadro
+            # comprende l'asta. 'nh' e' la meta' dell'altezza, perche' chi
+            # allinea la frazione al testo vicino ne usa il centro
+            half = max(2, int(round(nh * 0.7)))
+            sym_w = max(2, int(round(2 * half * KeySignature.symbol_aspect(symbol))))
+            return {'symbol': symbol, 'nh': half, 'gap': 0, 'bar_th': 0,
+                    'sym_w': sym_w, 'w': sym_w + max(4, nh // 3), 'h': 2 * half}
         pad = max(2, nh // 5)               # sporgenza della barra
         gap = max(2, nh // 6)               # cifra <-> barra
         bar_th = max(1, nh // 14)           # spessore barra (px logici)
@@ -1246,6 +1255,9 @@ class SongDecorator(object):
         if not m:
             self.dc.DrawText(txt, bx, by)
             return False
+        if m.get('symbol'):
+            self._DrawTimeSymbol(m['symbol'], bx, by, m['sym_w'], m['h'], color)
+            return True
         bar_w, gap, th = m['bar_w'], m['gap'], m['bar_th']
         line_y = by + m['nh'] + gap
         self.dc.SetFont(m['font'])
@@ -1256,6 +1268,36 @@ class SongDecorator(object):
             self.dc.SetPen(wx.Pen(color, max(1, int(th / self.pen_scale))))
             self.dc.DrawLine(bx, line_y, bx + bar_w, line_y)
         return True
+
+    def _DrawTimeSymbol(self, symbol, x, y, w, h, color):
+        """Disegna C ('common') o C tagliato ('cut') nel riquadro dato: a
+        schermo come bitmap sfumata alla risoluzione del dispositivo, in stampa
+        e nelle esportazioni come poligoni."""
+        color = wx.Colour(color) if color is not None else wx.BLACK
+        svg = KeySignature.symbol_svg(
+            symbol, h, '#%02x%02x%02x' % (color.Red(), color.Green(), color.Blue()))
+        if not (self._VectorTarget() or getattr(self, 'smp_via_bitmap', False)):
+            sx, sy = self.dc.GetUserScale()
+            sx = sx if sx > 0 else 1.0
+            sy = sy if sy > 0 else 1.0
+            dw, dh = max(1, int(round(w * sx))), max(1, int(round(h * sy)))
+            key = ('time', svg, dw, dh)
+            bmp = self._TEMPO_SVG_CACHE.get(key)
+            if bmp is None:
+                img = _svg_to_wximage(svg, dw, dh)
+                if img is not None and img.IsOk():
+                    bmp = wx.Bitmap(img)
+                    if len(self._TEMPO_SVG_CACHE) > 64:
+                        self._TEMPO_SVG_CACHE.clear()
+                    self._TEMPO_SVG_CACHE[key] = bmp
+            if bmp is not None:
+                self.dc.SetUserScale(1.0, 1.0)
+                try:
+                    self.dc.DrawBitmap(bmp, int(round(x * sx)), int(round(y * sy)), True)
+                finally:
+                    self.dc.SetUserScale(sx, sy)
+                return
+        self._DrawKeySigVector(svg, x, y, w, h, color)
 
 
     def PreDrawLine(self, line, lx, ly):
@@ -2518,15 +2560,15 @@ class SongDecorator(object):
             return int(self.s.marginLeft + max(0, available_w - final_w))
         return int(self.s.marginLeft + max(0, (available_w - final_w) // 2))
 
-    def _DrawKeySigVector(self, svg, x, y, w, h):
-        """Armatura di chiave disegnata a poligoni (nessuna bitmap)."""
+    def _DrawKeySigVector(self, svg, x, y, w, h, color=None):
+        """Armatura di chiave (o simbolo del tempo) disegnata a poligoni (nessuna bitmap)."""
         vw, vh, shapes = KeySignature.outlines(svg)
         fine = 20    # il DC accetta coordinate intere: si disegna ingrandito
         sx, sy = self.dc.GetUserScale()
         self.dc.SetUserScale(sx / fine, sy / fine)
         try:
             self.dc.SetPen(wx.TRANSPARENT_PEN)
-            self.dc.SetBrush(wx.BLACK_BRUSH)
+            self.dc.SetBrush(wx.Brush(color) if color else wx.BLACK_BRUSH)
             fx, fy = w * fine / vw, h * fine / vh
             for contours in shapes:
                 # Un solo poligono per forma: ogni contorno torna al punto di

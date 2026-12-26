@@ -1177,7 +1177,7 @@ class Renderer(object):
                                     self.currentBlock.time_sig = a.strip()
                                 else:
                                     # Cambio di tempo a meta' blocco: in linea.
-                                    self.AddText(a.strip(), SongText.comment)
+                                    self.AddText(_KeySignature.time_inline(a), SongText.comment)
                             elif (self._staff_keysig is not None
                                     and _KeySignature.parse_time(a)):
                                 # {keysig:} appena sopra: il tempo va sul rigo

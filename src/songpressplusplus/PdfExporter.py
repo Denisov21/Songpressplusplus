@@ -952,7 +952,10 @@ class _SongDC(object):
     def StretchBlit(self, xdest, ydest, dstWidth, dstHeight, source,
                     xsrc, ysrc, srcWidth, srcHeight, *args, **kwargs):
         """Usato dal decorator per i simboli Unicode oltre il piano base:
-        `source` e' un wx.MemoryDC con la bitmap del glifo."""
+        `source` e' un wx.MemoryDC con la bitmap del glifo. Gli argomenti
+        opzionali sono (rop, useMask): con la maschera lo sfondo del glifo e'
+        trasparente (ignorandola, usciva un rettangolo nero)."""
+        use_mask = bool(kwargs.get('useMask', args[1] if len(args) > 1 else False))
         try:
             sel = source.GetSelectedBitmap()
             if sel is None or not sel.IsOk():
@@ -966,7 +969,7 @@ class _SongDC(object):
             source.SelectObject(wx.NullBitmap)
             try:
                 reader = _bitmap_reader(
-                    keep, False,
+                    keep, use_mask,
                     (xsrc, ysrc, xsrc + srcWidth, ysrc + srcHeight))
             finally:
                 source.SelectObject(keep)

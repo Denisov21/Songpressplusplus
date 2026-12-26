@@ -3023,7 +3023,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 if v.strip())
             tempo   = (_meta('tempo') or _meta('tempo_s') or _meta('tempo_m')
                        or _meta('tempo_mp'))
-            time_   = _meta('time')
+            time_   = KeySignature.time_symbol(_meta('time'))[0]
             capo    = _meta('capo')
             artist  = _meta('artist')
 
@@ -3907,7 +3907,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         self.text.SetSelection(caret, caret)
 
     def OnInsertTime(self, evt):
-        """Inserisce la direttiva {time: <numeratore>/<denominatore>}."""
+        """Inserisce la direttiva {time: <numeratore>/<denominatore>}, con
+        'symbol' in coda se per 4/4 o 2/2 si sceglie il simbolo C."""
         d = wx.Dialog(self.frame, title=_("Time signature"))
         vbox = wx.BoxSizer(wx.VERTICAL)
 
@@ -3915,8 +3916,28 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         txt = wx.TextCtrl(d, -1, "4/4")
         vbox.Add(txt, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         self._PrefillFromDirective(txt, 'time')
+        # {time: 4/4 symbol}: nel campo restano i numeri, la parola 'symbol'
+        # diventa la scelta qui sotto
+        numbers, symbol = KeySignature.time_symbol(txt.GetValue())
+        txt.ChangeValue(numbers)
 
-        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        # Numeri o simbolo: solo 4/4 (C) e 2/2 (C tagliato) hanno un simbolo
+        rb_num = wx.RadioButton(d, -1, _("Numbers"), style=wx.RB_GROUP)
+        rb_sym = wx.RadioButton(d, -1, _("C symbol"))
+        rb_sym.SetToolTip(_(
+            "Available for 4/4 (C) and 2/2 (cut C). Applies to this time "
+            "signature only."))
+        (rb_sym if symbol else rb_num).SetValue(True)
+        sym_h = d.FromDIP(28)
+        sym_bmp = wx.StaticBitmap(d, -1, size=(sym_h, sym_h))
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        row.Add(rb_num, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
+        row.Add(rb_sym, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        row.Add(sym_bmp, 0, wx.ALIGN_CENTER_VERTICAL)
+        row.Add((1, sym_h))     # riga sempre alta uguale, anche senza simbolo
+        vbox.Add(row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
+        cb_show = wx.CheckBox(d, -1, _("Show in 'Songpress++ Page'"))
         cb_show.SetToolTip(_(
             "Checked: the value is shown in 'Songpress++ Page' and in print. "
             "Unchecked: the directive stays in the song text as metadata only."))
@@ -3933,13 +3954,37 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         is_shown = getattr(self.pref, 'timeDisplay', True)
         cb_show.SetValue(is_shown)
-        txt.Enable(is_shown)
-        cb_line.Enable(is_shown)
 
-        def on_meta(e):
-            txt.Enable(cb_show.GetValue())
-            cb_line.Enable(cb_show.GetValue())
-        cb_show.Bind(wx.EVT_CHECKBOX, on_meta)
+        def chosen_symbol():
+            """'common' o 'cut' se va scritto il simbolo, altrimenti None."""
+            return (KeySignature.symbol_for(txt.GetValue())
+                    if rb_sym.GetValue() else None)
+
+        def update(e=None):
+            shown = cb_show.GetValue()
+            avail = KeySignature.symbol_for(txt.GetValue())
+            txt.Enable(shown)
+            rb_num.Enable(shown and avail is not None)
+            rb_sym.Enable(shown and avail is not None)
+            # Con il simbolo non ci sono due numeri da separare
+            cb_line.Enable(shown and chosen_symbol() is None)
+            img = None
+            if avail:
+                c = wx.SystemSettings.GetColour(
+                    wx.SYS_COLOUR_WINDOWTEXT if rb_sym.IsEnabled()
+                    else wx.SYS_COLOUR_GRAYTEXT)
+                img = _svg_to_wximage(
+                    KeySignature.symbol_svg(
+                        avail, sym_h, '#%02x%02x%02x' % (c.Red(), c.Green(), c.Blue())),
+                    int(sym_h * KeySignature.symbol_aspect(avail)), sym_h)
+            sym_bmp.SetBitmap(wx.Bitmap(img) if img is not None else wx.NullBitmap)
+            sym_bmp.Show(img is not None)
+            row.Layout()
+        cb_show.Bind(wx.EVT_CHECKBOX, update)
+        txt.Bind(wx.EVT_TEXT, update)
+        rb_num.Bind(wx.EVT_RADIOBUTTON, update)
+        rb_sym.Bind(wx.EVT_RADIOBUTTON, update)
+        update()
 
         btn_sizer = d.CreateButtonSizer(wx.OK | wx.CANCEL)
         vbox.Add(btn_sizer, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
@@ -3952,6 +3997,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             self.previewCanvas.SetTimeDisplay(self.pref.timeDisplay)
             self._SaveTempoDisplay()
             val = txt.GetValue().strip()
+            if chosen_symbol():
+                val += u' ' + KeySignature.TIME_SYMBOL_WORD
             self._InsertDirectiveValue('time', val)
             self.previewCanvas.Refresh(self._get_display_text())
         d.Destroy()
@@ -4046,7 +4093,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         rb_box.Add(grid, 0, wx.ALL, 8)
         vbox.Add(rb_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
-        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show = wx.CheckBox(d, -1, _("Show in 'Songpress++ Page'"))
         cb_show.SetToolTip(_(
             "Checked: the value is shown in 'Songpress++ Page' and in print. "
             "Unchecked: the directive stays in the song text as metadata only."))
@@ -4061,7 +4108,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         rb_metro.SetValue(td == 3)
         if cur_name in fixed_radios:
             fixed_radios[cur_name].SetValue(True)
-        # Senza «Mostra in pagina» si disattivano solo i modi di visualizzazione di {tempo:}.
+        # Senza «Mostra in 'Pagina Songpress++'» si disattivano solo i modi di visualizzazione di {tempo:}.
         # Le note restano attive: dicono a quale figura si riferisce il
         # valore (e quindi quale comando si scrive); «Tempo:» resta attivo
         # per scrivere {tempo:} senza figura.
@@ -4236,7 +4283,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             wrap=420),
             0, wx.EXPAND | wx.ALL, 8)
 
-        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show = wx.CheckBox(d, -1, _("Show in 'Songpress++ Page'"))
         cb_show.SetToolTip(_(
             "Checked: the value is shown in 'Songpress++ Page' and in print. "
             "Unchecked: the directive stays in the song text as metadata only."))
@@ -4398,7 +4445,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if staff_time:
             # Il tempo non si sceglie qui: si dice da dove arriva
             vbox.Add(wx.StaticText(
-                d, -1, _(u"Time signature %s taken from {time:}") % staff_time),
+                d, -1, _(u"Time signature %s taken from {time:}")
+                % KeySignature.time_symbol(staff_time)[0]),
                 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
 
         code = wx.StaticText(d, -1, u"")
@@ -4857,7 +4905,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         lbl_detect.SetForegroundColour(wx.Colour(0, 100, 0))
         vbox.Add(lbl_detect, 0, wx.LEFT | wx.BOTTOM, 8)
 
-        cb_show = wx.CheckBox(d, -1, _("Show on page (metadata)"))
+        cb_show = wx.CheckBox(d, -1, _("Show in 'Songpress++ Page'"))
         cb_show.SetToolTip(_(
             "Checked: the value is shown in 'Songpress++ Page' and in print. "
             "Unchecked: the directive stays in the song text as metadata only."))

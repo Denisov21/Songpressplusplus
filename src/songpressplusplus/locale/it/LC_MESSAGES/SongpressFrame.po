@@ -425,10 +425,10 @@ msgstr ""
 
 #: SongpressFrame.py — OnInsertTime / OnInsertTempo / OnInsertMeta /
 #: OnInsertKey "show on page" checkbox
-msgid "Show on page (metadata)"
-msgstr "Mostra in pagina (metadato)"
+msgid "Show in 'Songpress++ Page'"
+msgstr "Mostra in 'Pagina Songpress++'"
 
-#. Tooltip shown when hovering the "Show on page (metadata)" checkbox in the
+#. Tooltip shown when hovering the "Show in 'Songpress++ Page'" checkbox in the
 #. Time signature, Tempo, Metadata and Key dialogs.
 #: SongpressFrame.py — show on page checkbox tooltip
 msgid ""
@@ -1617,6 +1617,21 @@ msgstr "Diteggiatura primo accordo"
 #: SongpressFrame.py — OnInsertTime dialog title
 msgid "Time signature"
 msgstr "Indicazione del tempo"
+
+#: SongpressFrame.py — OnInsertTime, numbers or C symbol
+msgid "Numbers"
+msgstr "Numeri"
+
+#: SongpressFrame.py — OnInsertTime, numbers or C symbol
+msgid "C symbol"
+msgstr "Simbolo C"
+
+#: SongpressFrame.py — OnInsertTime, C symbol tooltip
+msgid ""
+"Available for 4/4 (C) and 2/2 (cut C). Applies to this time signature only."
+msgstr ""
+"Disponibile per 4/4 (C) e 2/2 (C tagliato). Vale solo per questa indicazione "
+"di tempo."
 
 #: SongpressFrame.py — OnInsertTime, stacked numbers without line checkbox
 msgid "Remove the line between the two numbers"

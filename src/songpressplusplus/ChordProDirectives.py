@@ -146,6 +146,10 @@ DIRECTIVE_OPTIONS = {
         ('center', None),
         ('right',  None),
     ],
+    # {time: 4/4 symbol}: C al posto dei numeri (C tagliato con 2/2)
+    'time': [
+        ('symbol', None),
+    ],
     'taste':     _KEYBOARD_OPTIONS,
     'fingering': _KEYBOARD_OPTIONS,
     'start_of_grid': [

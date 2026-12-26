@@ -765,6 +765,12 @@ msgid "Size of the staff in % (30-300, default 100)."
 msgstr "Dimensione del rigo in % (30-300, predefinito 100)."
 
 #: ChordProDirectiveHelp.py
+msgid ""
+"Shows the C symbol instead of the numbers: C for 4/4, cut C for 2/2."
+msgstr ""
+"Mostra il simbolo C al posto dei numeri: C per 4/4, C tagliato per 2/2."
+
+#: ChordProDirectiveHelp.py
 msgid "Aligns the key signature to the left (default)."
 msgstr "Allinea l'armatura a sinistra (predefinito)."
 
