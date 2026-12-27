@@ -2715,7 +2715,7 @@ class PrintOptionsDialog:
         self.cb_remove_blank = wx.CheckBox(dlg, label=_("Remove blank pages"))
         self.cb_remove_blank.SetValue(owner._remove_blank_pages)
         self.cb_remove_blank.SetToolTip(_("Skip pages that are empty or contain only whitespace, based on the threshold below"))
-        box_adv.Add(self.cb_remove_blank, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, PAD)
+        box_adv.Add(self.cb_remove_blank, 0, wx.ALL, PAD)
 
         self.lbl_blank_threshold = wx.StaticText(dlg, label=_("Blank page threshold (%):"))
         self.spin_blank_threshold = self._make_spin(
