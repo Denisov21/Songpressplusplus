@@ -241,10 +241,28 @@ def _info_icon_raster_path():
     return path
 
 
+def _svg_uses_gradients(path):
+    """True if the SVG paints shapes with url(#...) references (gradients or
+    patterns). Many svglib versions cannot render them ("Can't handle color:
+    url(#...)") and leave those shapes unfilled, i.e. transparent."""
+    try:
+        with open(path, 'rb') as f:
+            return re.search(rb'(?:fill|stroke)\s*(?::|=\s*["\'])\s*url\(',
+                             f.read(), re.IGNORECASE) is not None
+    except OSError:
+        return False
+
+
 def _info_icon_flowable(size):
     """ReportLab flowable of the info icon (`size` in points), or None.
-    Vector (via svglib, if installed) first; then the raster image."""
+
+    Vector (via svglib, if installed) first; then the raster image. An SVG
+    with gradients goes straight to the raster image (rendered by wx at high
+    resolution), because svglib would drop its coloured background; svglib is
+    then only the last resort."""
     svg = _info_icon_svg_path()
+    if svg and _svg_uses_gradients(svg) and _info_icon_raster_path():
+        svg = None
     if svg:
         try:
             from svglib.svglib import svg2rlg
@@ -989,7 +1007,12 @@ def build_index_docx(songs, out_path, heading=None, watermark=None, note=None,
 
     def add_table(rows):
         table = doc.add_table(rows=1, cols=3 if show_page else 2)
-        table.allow_autofit = False
+        table.autofit = False
+        # LibreOffice takes the widths from the table grid (w:gridCol), not
+        # from the single cells: set them on the columns too
+        for col, w_mm in zip(table.columns,
+                             (col_num_mm, col_title_mm, col_page_mm)):
+            col.width = Mm(w_mm)
 
         hdr = table.rows[0].cells
         _docx_cell(hdr[0], _(u"No."), width_mm=col_num_mm, bold=True,
