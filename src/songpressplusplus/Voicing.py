@@ -384,7 +384,8 @@ def voicing_text(notes):
     se le note sono marcate "boxed"."""
     if not notes:
         return u""
-    text = u" ".join(notes)
+    from .Accidentals import chord_text
+    text = chord_text(u" ".join(notes))
     return u"[%s]" % text if getattr(notes, 'boxed', False) else text
 
 
@@ -423,7 +424,8 @@ def voicing_extent(dc, notes, font):
     """(larghezza, altezza) della scritta, in pixel del DC."""
     old = dc.GetFont()
     dc.SetFont(font)
-    w, h = dc.GetTextExtent(voicing_text(notes))
+    from .Accidentals import text_extent
+    w, h = text_extent(dc, voicing_text(notes))
     if old is not None:
         dc.SetFont(old)
     return w, h
@@ -439,11 +441,12 @@ def draw_voicing(dc, notes, x, y, font, colour, width=None, align='left'):
     text = voicing_text(notes)
     dc.SetFont(font)
     dc.SetTextForeground(colour)
-    w, h = dc.GetTextExtent(text)
+    from .Accidentals import text_extent, draw_text
+    w, h = text_extent(dc, text)
     if width is not None:
         if align == 'center':
             x += (width - w) / 2.0
         elif align == 'right':
             x += width - w
-    dc.DrawText(text, int(round(x)), int(round(y)))
+    draw_text(dc, text, int(round(x)), int(round(y)))
     return w, h

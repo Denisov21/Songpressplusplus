@@ -158,6 +158,12 @@ class MyPreferencesDialog(PreferencesDialog):
             self.fingerNumHexCtrl.SetValue(fn_hex)
             self.fingerNumColourSwatch.SetBackgroundColour(self._hex_to_colour(fn_hex))
 
+        # Bemolli e diesis degli accordi: 'b' e '#' o simboli
+        if hasattr(self, 'chordFlatSymbol'):
+            _cfs = getattr(self.pref, 'chordFlatStyle', 'letter')
+            self.chordFlatLetter.SetValue(_cfs != 'symbol')
+            self.chordFlatSymbol.SetValue(_cfs == 'symbol')
+
         # Chord suffix (full size / superscript)
         if hasattr(self, 'chordSuffixSuper'):
             _sup = getattr(self.pref, 'chordSuffixStyle', 'full') == 'super'
@@ -2262,6 +2268,8 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.decoSliderBarColourHex = self.decoBarHexCtrl.GetValue().strip()
         if hasattr(self, 'fingerNumHexCtrl'):
             self.pref.fingerNumColourHex = self.fingerNumHexCtrl.GetValue().strip()
+        if hasattr(self, 'chordFlatSymbol'):
+            self.pref.chordFlatStyle = 'symbol' if self.chordFlatSymbol.GetValue() else 'letter'
         if hasattr(self, 'chordSuffixSuper'):
             self.pref.chordSuffixStyle = 'super' if self.chordSuffixSuper.GetValue() else 'full'
         if hasattr(self, 'chordArrowSizeSpin'):

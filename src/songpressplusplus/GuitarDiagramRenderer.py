@@ -28,6 +28,8 @@ draw_guitar_diagram_section(dc, define_list, x, y, base_font,
 import re
 import wx
 
+from .Accidentals import chord_text, text_extent, draw_text
+
 # ---------------------------------------------------------------------------
 # Geometry constants (logical pixels @ 96 dpi – same reference as klavier)
 # ---------------------------------------------------------------------------
@@ -119,9 +121,10 @@ def _draw_one_diagram(dc, name, base_fret, frets, x, y,
     fret_top  = nut_y                             # adjusted below if nut drawn
 
     # ---- Chord name --------------------------------------------------------
-    nw, _ = dc.GetTextExtent(name)
+    name = chord_text(name)   # b/# o simboli, come nel testo
+    nw, _ = text_extent(dc, name)
     dc.SetTextForeground(wx.BLACK)
-    dc.DrawText(name, int(grid_x + (grid_w - nw) / 2), int(name_y))
+    draw_text(dc, name, int(grid_x + (grid_w - nw) / 2), int(name_y))
 
     # ---- Open / mute markers (in their own dedicated row) ------------------
     marker_cy = int(marker_y + MARKER_ROW_H // 2)  # vertical centre of marker row

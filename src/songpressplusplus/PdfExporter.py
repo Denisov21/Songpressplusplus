@@ -18,6 +18,7 @@
 #
 ###############################################################
 
+import re
 import sys
 import os
 import subprocess
@@ -248,6 +249,47 @@ def _rl_font_name(font):
     return fam + suffix
 
 
+# ── Bemolle e diesis (U+266D, U+266F) ────────────────────────────────────────
+# Arial, Courier New e quasi tutti i font di testo non hanno i glifi: a schermo
+# li sostituisce il sistema, nel PDF si prendono dal FreeSerif del programma.
+_ACCIDENTALS = u'\u266d\u266f'
+_FLAT_FONTS = {}
+
+
+def _flat_font(bold):
+    """Nome reportlab del FreeSerif distribuito col programma, o None."""
+    if bold not in _FLAT_FONTS:
+        name = None
+        try:
+            from reportlab.pdfbase import pdfmetrics
+            from reportlab.pdfbase.ttfonts import TTFont
+            path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'templates', 'fonts',
+                'FreeSerifBold.ttf' if bold else 'FreeSerif.ttf')
+            tt = TTFont('SPPFlat%d' % int(bold), path)
+            if all(tt.face.charToGlyph.get(ord(ch)) for ch in _ACCIDENTALS):
+                pdfmetrics.registerFont(tt)
+                name = tt.fontName
+        except Exception:
+            name = None
+        _FLAT_FONTS[bold] = name
+    return _FLAT_FONTS[bold]
+
+
+def _has_accidentals(text):
+    return any(ch in text for ch in _ACCIDENTALS)
+
+
+def _accidental_runs(text):
+    """'SI♭7' -> [(0, 'SI'), (2, '♭'), (3, '7')]"""
+    out, i = [], 0
+    for part in re.split(u'([%s])' % _ACCIDENTALS, text):
+        if part:
+            out.append((i, part))
+            i += len(part)
+    return out
+
+
 class _VectorDC(object):
     """Mini wx.DC che disegna su un canvas reportlab in vettoriale.
 
@@ -257,6 +299,8 @@ class _VectorDC(object):
     verso l'alto) e k i punti per pixel logico. Con canvas=None non disegna
     nulla ma risponde alle misure: serve a calcolare l'ingombro della sezione.
     """
+
+    own_accidentals = True   # ♭ e ♯: ci pensa _runs(), non Accidentals
 
     def __init__(self, canvas, ox=0.0, oy=0.0, k=_PX_TO_PT):
         self.c = canvas
@@ -308,8 +352,17 @@ class _VectorDC(object):
 
     def _text_width(self, text):
         from reportlab.pdfbase.pdfmetrics import stringWidth
-        return stringWidth(self._clean(text), _rl_font_name(self._font),
-                           self._size_px())
+        return sum(stringWidth(s, name, self._size_px())
+                   for s, name in self._runs(text))
+
+    def _runs(self, text):
+        """[(testo, font reportlab)]: bemolli e diesis col FreeSerif, il resto coi font base."""
+        base = _rl_font_name(self._font)
+        flat = _flat_font('Bold' in base) if _has_accidentals(text) else None
+        if flat is None:
+            return [(self._clean(text), base)]
+        return [(part, flat) if part in _ACCIDENTALS else (self._clean(part), base)
+                for _i, part in _accidental_runs(text)]
 
     @staticmethod
     def _clean(text):
@@ -403,8 +456,13 @@ class _VectorDC(object):
         _w, h, desc, _lead = self._mdc.GetFullTextExtent(text)
         baseline = y + (h - desc)      # (x, y) = angolo alto-sinistro del testo
         self.c.setFillColorRGB(*self._rgb(self._tcol))
-        self.c.setFont(_rl_font_name(self._font), self._size_px() * self.k)
-        self.c.drawString(self._x(x), self._y(baseline), self._clean(text))
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        for s, name in self._runs(text):
+            self.c.setFont(name, self._size_px() * self.k)
+            # il diesis di FreeSerif scende sotto la riga: si alza un po'
+            up = 0.15 * self._size_px() if s == u'\u266f' else 0
+            self.c.drawString(self._x(x), self._y(baseline - up), s)
+            x += stringWidth(s, name, self._size_px())
 
 
 def _call_or_none(obj, name):
@@ -981,14 +1039,52 @@ class _SongDC(object):
             return
         self._place_image(reader, xdest, ydest, dstWidth, dstHeight)
 
+    def _draw_with_accidentals(self, text, x, y, font, flat):
+        """Testo con bemolli o diesis assenti dal font: ogni pezzo va dove l'ha misurato
+        il layout, tutti sulla stessa riga di base."""
+        _w, h, desc, _l = self._m.GetFullTextExtent(text)
+        base = y + h - desc
+        for i, part in _accidental_runs(text):
+            px = x + (self._m.GetTextExtent(text[:i])[0] if i else 0)
+            if part not in _ACCIDENTALS:
+                _pw, ph, pd, _pl = self._m.GetFullTextExtent(part)
+                self.DrawText(part, px, base - (ph - pd))
+            elif self.c is not None:
+                from reportlab.pdfbase.pdfmetrics import stringWidth
+                em = _font_em_px(font, self._ppi) * self._sy
+                room = (self._m.GetTextExtent(text[:i + 1])[0]
+                        - (px - x)) * self._sx
+                t = self.c.beginText()
+                t.setFont(flat, em)
+                t.setFillColorRGB(*self._rgb(self._tcol))
+                t.setTextOrigin(
+                    px * self._sx + (room - stringWidth(part, flat, em)) / 2.0,
+                    -(base * self._sy))
+                t.textOut(part)
+                self.c.drawText(t)
+
     def DrawText(self, text, x, y):
         """(x, y) e' l'angolo alto-sinistro del testo; la riga di base si
         ricava dalle metriche misurate dal DC vero."""
         if not text:
             return
         font = self.GetFont()
+        # Solo ♭/♯ (Accidentals li disegna a parte, in FreeSerif): e' un font
+        # privato, che la ricerca dei font di sistema non troverebbe
+        if all(ch in _ACCIDENTALS for ch in text):
+            flat = _flat_font(_font_bold_italic(font)[0])
+            if flat is not None:
+                self._draw_with_accidentals(text, x, y, font, flat)
+                return
         name, tt = _get_rl_font(font)
         cmap = tt.face.charToGlyph
+        # Anche glifo 0 (.notdef) = assente: Liberation Sans dichiara il
+        # carattere ma disegnerebbe un quadratino
+        if any(ch in text and not cmap.get(ord(ch)) for ch in _ACCIDENTALS):
+            flat = _flat_font(_font_bold_italic(font)[0])
+            if flat is not None:
+                self._draw_with_accidentals(text, x, y, font, flat)
+                return
         # Spazi e caratteri invisibili assenti nel font (tabulazioni, spazi
         # tipografici, zero-width...): GDI non disegna nulla, mentre reportlab
         # disegnerebbe il quadratino .notdef. Gli spazi diventano spazi

@@ -11,6 +11,8 @@
 import wx
 import re
 
+from .Accidentals import chord_text, text_extent, draw_text
+
 try:
     from .Transpose import translateChord
     _has_transpose = True
@@ -680,7 +682,7 @@ def keyboard_header_height(dc, label_font, chord_name, hand=None):
     """
     if label_font:
         dc.SetFont(label_font)
-    _, chord_lh = dc.GetTextExtent(chord_name)
+    _, chord_lh = text_extent(dc, chord_text(chord_name))
     total = chord_lh + 2  # spazio nome accordo + gap
 
     if hand in ('R', 'L'):
@@ -941,7 +943,8 @@ def draw_keyboard(dc, x, y, w, h, chord_name, highlighted_keys,
     # 1) Misura nome accordo con label_font
     if label_font:
         dc.SetFont(label_font)
-    chord_lw, chord_lh = dc.GetTextExtent(chord_name or u"A")
+    chord_name = chord_text(chord_name)   # b/# o simboli, come nel testo
+    chord_lw, chord_lh = text_extent(dc, chord_name or u"A")
     if not chord_name:
         chord_lw = 0   # modalità "solo note": nessun nome da scrivere
 
@@ -984,7 +987,7 @@ def draw_keyboard(dc, x, y, w, h, chord_name, highlighted_keys,
         dc.SetTextForeground(wx.BLACK)
 
     label_x = x + (kbd_w - label_w) // 2
-    dc.DrawText(chord_name, label_x, chord_ty)
+    draw_text(dc, chord_name, label_x, chord_ty)
     if arrow_w:
         col = (arrow_colours or {}).get(arrow) or wx.BLACK
         _draw_arrow(dc, arrow, col,

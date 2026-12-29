@@ -18,6 +18,7 @@ from .KlavierRenderer import NEW_ROW_TOKEN
 from .SongFormat import *
 from .SongBoxes import *
 from .ChordArrow import split_arrow, arrow_glyph
+from .Accidentals import chord_text
 from .Transpose import translateChord, autodetectNotation
 from .EditDistance import minEditDist
 from . import Voicing as _Voicing
@@ -296,6 +297,7 @@ class Renderer(object):
         chord_color = grid_fmt.chord.color
         label = getattr(self, '_grid_label', _("Grid"))
         beats_rows = getattr(self, '_grid_beats_rows', None) or None
+        rows = [[self._ChordText(c) for c in r] for r in rows]
         box = SongGridBox(rows, display_mode=mode, font=font, label=label,
                           beats_rows=beats_rows,
                           size=getattr(self, '_grid_size', 1),
@@ -470,7 +472,10 @@ class Renderer(object):
                                          self._text_italic, self._text_underline)
             else:
                 font = format.wxFont
-        t = SongText(text, font, type, format.color)
+        # Bemolli e diesis con 'b' e '#' o coi simboli: cambia solo la scritta nel box, `text`
+        # resta il nome vero dell'accordo (serve qui sotto per {beats_time:})
+        t = SongText(self._ChordText(text) if type == SongText.chord else text,
+                     font, type, format.color)
         t.arrow = arrow
         if type == SongText.chord and getattr(self, '_pending_voicing', None):
             # Note da scrivere sopra l'accordo ({voicing:}): voce posizionale
@@ -503,6 +508,13 @@ class Renderer(object):
                     self._beats_time_format_snapshot = None
         if not type == SongText.chord or self.sf.showChords > 0:
             self.currentLine.AddBox(t)
+
+    def _ChordText(self, text):
+        """Accordo come va scritto in uscita. I formati di solo testo (TAB)
+        tengono 'b' e '#', perche' vengono riletti come accordi."""
+        if getattr(self.sd, 'plainAccidentals', False):
+            return text
+        return chord_text(text)
 
     def AddTitle(self, title):
         if self.currentBlock is None or self.currentBlock.type != SongBlock.title:
@@ -1204,7 +1216,7 @@ class Renderer(object):
                             # vengono mostrati nel punto in cui compaiono.
                             self._key_count += 1
                             if self.keyDisplay:
-                                _key_label = _(u'Key: %s') % a.strip()
+                                _key_label = _(u'Key: %s') % self._ChordText(a.strip())
                                 _in_block = (
                                     state in (SongBlock.verse, SongBlock.chorus)
                                     and not getattr(self.currentBlock, 'is_tab', False))

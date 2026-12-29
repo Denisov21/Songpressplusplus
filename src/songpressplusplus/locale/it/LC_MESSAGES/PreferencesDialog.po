@@ -1133,3 +1133,33 @@ msgstr "La finestra 'Apri' parte sempre da questa cartella, e così 'Salva con n
 
 msgid "Clear the default folder"
 msgstr "Svuota la cartella predefinita"
+
+msgid "Flats and sharps in chords"
+msgstr "Bemolli e diesis negli accordi"
+
+msgid "Letters b and # (Bb, F#)"
+msgstr "Lettere b e # (SIb, FA#)"
+
+msgid "Symbols ♭ and ♯ (B♭, F♯)"
+msgstr "Simboli ♭ e ♯ (SI♭, FA♯)"
+
+msgid "Show flats and sharps exactly as they are written in the song"
+msgstr "Mostra bemolli e diesis così come sono scritti nel brano"
+
+msgid "Show flats and sharps with the musical symbols on the page, in print, PDF and HTML. The song file is not changed."
+msgstr "Mostra bemolli e diesis coi simboli musicali in pagina, in stampa, nel PDF e nell'HTML. Il file del brano non cambia."
+
+msgid "Chord numbers and suffixes"
+msgstr "Numeri e suffissi degli accordi"
+
+msgid "Full size (C7)"
+msgstr "Grandezza intera (DO7)"
+
+msgid "Superscript (C⁷)"
+msgstr "In apice (DO⁷)"
+
+msgid "Draw the whole chord name at the same size"
+msgstr "Scrive tutto l'accordo alla stessa grandezza"
+
+msgid "Draw the whole suffix (7, maj7, sus4, add9...) smaller and raised. The root, the minor sign and the bass note stay at full size. The song text does not change."
+msgstr "Scrive tutto il suffisso (7, maj7, sus4, add9...) più piccolo e in alto. La fondamentale, il segno del minore e il basso restano a grandezza intera. Il testo del brano non cambia."

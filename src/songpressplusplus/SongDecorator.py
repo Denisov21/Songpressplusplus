@@ -16,6 +16,7 @@ from .SongFormat import *
 from .SongBoxes import *
 from .ChordArrow import arrow_points, render_icon, ARROW_ASPECT
 from .ChordSuffix import split_suffix
+from . import Accidentals as _Acc
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
 from .GuitarDiagramRenderer import draw_guitar_diagram_section
 from .Globals import glb as _glb
@@ -315,10 +316,14 @@ class SongDecorator(object):
         """[(pezzo, font, larghezza, dy), ...] da disegnare di seguito per
         `text`; dy = distanza dall'alto del box. None se l'accordo va scritto
         come testo normale. Lascia sul DC il font `font`."""
-        if getattr(self, 'chord_suffix_style', 'full') != 'super' or _has_smp(text):
+        if _has_smp(text):
             return None
-        runs = split_suffix(text)
-        if not any(sup for _s, sup in runs):
+        if getattr(self, 'chord_suffix_style', 'full') == 'super':
+            runs = split_suffix(text)
+        else:
+            runs = [(text, False)]
+        symbols = _Acc.has_symbols(text)   # bemolli e diesis hanno un font loro
+        if not symbols and not any(sup for _s, sup in runs):
             return None
         small = wx.Font(font)
         small.SetPointSize(max(5, int(round(font.GetPointSize() * self.CHORD_SUP_SCALE))))
@@ -334,8 +339,14 @@ class SongDecorator(object):
         out = []
         for s, sup in runs:
             f = small if sup else font
-            self.dc.SetFont(f)
-            out.append((s, f, self.dc.GetTextExtent(s)[0], dy if sup else 0))
+            sf = _Acc.symbol_font(f) if _Acc.has_symbols(s) else None
+            for part, is_sym in (_Acc.split_symbols(s) if sf else [(s, False)]):
+                pf, pdy = f, (dy if sup else 0)
+                if is_sym:   # stessa linea di base delle lettere vicine
+                    pf = sf
+                    pdy += _Acc.symbol_dy(self.dc, part, f, sf)
+                self.dc.SetFont(pf)
+                out.append((part, pf, self.dc.GetTextExtent(part)[0], pdy))
         self.dc.SetFont(font)
         return out
 
@@ -405,7 +416,7 @@ class SongDecorator(object):
     def _VoicingWidth(self, notes, base_font):
         """Larghezza (px) della scritta delle note. Altera il font del DC."""
         self.dc.SetFont(self._VoicingFont(base_font, notes))
-        return self.dc.GetTextExtent(_Voicing.voicing_text(notes))[0]
+        return _Acc.text_extent(self.dc, _Voicing.voicing_text(notes))[0]
 
     def _DrawVoicing(self, notes, chord_left, chord_w, chord_top, base_font):
         """Disegna le note sopra un accordo; ritorna l'altezza occupata.
@@ -428,7 +439,7 @@ class SongDecorator(object):
         self.dc.SetTextForeground(colour)
         self.dc.SetBackgroundMode(wx.TRANSPARENT)
         text = _Voicing.voicing_text(notes)
-        w = self.dc.GetTextExtent(text)[0]
+        w = _Acc.text_extent(self.dc, text)[0]
         lh = self.dc.GetTextExtent('Ag')[1]
         align = getattr(self, 'voicingAlign', 'left')
         x = int(chord_left)
@@ -436,7 +447,7 @@ class SongDecorator(object):
             x += (int(chord_w) - w) // 2
         elif align == 'right':
             x += int(chord_w) - w
-        self.dc.DrawText(text, x, int(chord_top) - lh - 1)
+        _Acc.draw_text(self.dc, text, x, int(chord_top) - lh - 1)
         return lh + 1
 
     def _ArrowShown(self, arrow):
@@ -611,7 +622,7 @@ class SongDecorator(object):
                     # Simbolo appoggiato sulla linea del testo
                     smpBoxes.append((t,) + self._SmpRiseDrop(text))
             else:
-                t.w, t.h = self.dc.GetTextExtent(text)
+                t.w, t.h = _Acc.text_extent(self.dc, text)
                 if t.type == SongText.chord:
                     t.w = self._ChordTextWidth(text, t.font)
             if getattr(t, 'is_time_sig', False):
@@ -1384,6 +1395,9 @@ class SongDecorator(object):
         import wx.stc as _stc
         match_case = bool(self.find_flags & _stc.STC_FIND_MATCHCASE)
         haystack = text.text if match_case else text.text.lower()
+        if text.type == SongText.chord:
+            # In pagina ci possono essere i simboli, nell'editor 'b' e '#'
+            haystack = haystack.replace(u'\u266d', u'b').replace(u'\u266f', u'#')
         needle   = fw        if match_case else fw.lower()
         if needle not in haystack:
             return
@@ -1657,7 +1671,7 @@ class SongDecorator(object):
             self._DrawChordText(text.text, int(tx + text.marginLeft),
                                 int(ty + text.marginTop), text.font)
         else:
-            self.dc.DrawText(text.text, int(tx + text.marginLeft), int(ty + text.marginTop))
+            _Acc.draw_text(self.dc, text.text, int(tx + text.marginLeft), int(ty + text.marginTop))
         
     # ------------------------------------------------------------------ #
     # Supporto simboli Unicode SMP (U+10000+, es. Musical Symbols)       #

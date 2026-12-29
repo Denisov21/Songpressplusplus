@@ -1001,6 +1001,9 @@ class Preferences(object):
         # oppure accanto al numero dei battiti di {beats_time} ('beats').
         p = (self.config.Read('chord_arrow_pos') or '').strip()
         self.chordArrowPos = p if p in ('chord', 'beats') else 'chord'
+        # Bemolli e diesis negli accordi: 'b' e '#' ('letter', default) o simboli ('symbol')
+        p = (self.config.Read('chord_flat_style') or '').strip()
+        self.chordFlatStyle = p if p in ('letter', 'symbol') else 'letter'
         # Suffisso degli accordi: 'full' = grandezza intera, 'super' = in apice
         s = (self.config.Read('chord_suffix_style') or '').strip()
         self.chordSuffixStyle = s if s in ('full', 'super') else 'full'
@@ -1019,6 +1022,8 @@ class Preferences(object):
         self.config.WriteInt('chord_arrow_size_pct', max(30, min(int(getattr(self, 'chordArrowSizePct', 90)), 150)))
         _pos = getattr(self, 'chordArrowPos', 'chord')
         self.config.Write('chord_arrow_pos', _pos if _pos in ('chord', 'beats') else 'chord')
+        _flat = getattr(self, 'chordFlatStyle', 'letter')
+        self.config.Write('chord_flat_style', _flat if _flat in ('letter', 'symbol') else 'letter')
         _suf = getattr(self, 'chordSuffixStyle', 'full')
         self.config.Write('chord_suffix_style', _suf if _suf in ('full', 'super') else 'full')
         self.config.Write('chord_arrow_up_colour', getattr(self, 'chordArrowUpColourHex', '') or '')

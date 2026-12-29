@@ -25,6 +25,7 @@ from .Globals import glb as _glb
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
 from .ChordArrow import arrow_points, ARROW_ASPECT
 from .ChordSuffix import split_suffix
+from .Accidentals import split_symbols
 from .GuitarDiagramRenderer import (
     draw_guitar_diagram_section, _parse_define,
     STRINGS, CELL_W, FRET_LABEL_W, DIAGRAM_GAP, DOT_R)
@@ -243,10 +244,14 @@ class HtmlExporter(object):
 
     def _ChordHtml(self, name):
         """Nome dell'accordo, con il suffisso in apice se scelto in Opzioni."""
+        def esc(s):
+            # ♭ e ♯ in un font che li ha, grandi quanto le lettere
+            return ''.join('<span class="acc">%s</span>' % p if sym
+                           else _xml_escape(p) for p, sym in split_symbols(s))
         if self.chordSuffixStyle != 'super':
-            return _xml_escape(name)
-        return ''.join('<sup class="csuf">%s</sup>' % _xml_escape(s) if sup
-                       else _xml_escape(s) for s, sup in split_suffix(name))
+            return esc(name)
+        return ''.join('<sup class="csuf">%s</sup>' % esc(s) if sup
+                       else esc(s) for s, sup in split_suffix(name))
 
     # ── Battiti e icone del tempo ───────────────────────────────────────
     def _BeatsHtml(self, beats, arrow_html=''):
@@ -821,6 +826,12 @@ class HtmlExporter(object):
             white-space: pre;
             min-height: 1em;
         }
+        .acc {
+            font-family: FreeSerif, "Segoe UI Symbol", "Apple Symbols", "Noto Music", serif;
+            font-style: normal;
+            font-size: 1.15em;
+            line-height: 0;
+        }
         .csuf {
             font-size: 0.68em;
             line-height: 0;
@@ -1136,6 +1147,8 @@ class HtmlExporter(object):
 
 
 class TabExporter(object):
+    plainAccidentals = True   # testo semplice: restano 'b' e '#'
+
     def __init__(self, sf):
         object.__init__(self)
         self.sf = sf

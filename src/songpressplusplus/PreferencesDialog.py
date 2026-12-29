@@ -704,6 +704,19 @@ class PreferencesDialog(wx.Dialog):
         bSizerSuffix.Add(self.chordSuffixSuper, 0, wx.ALIGN_CENTER_VERTICAL)
         grpChords.Add(bSizerSuffix, 0, wx.EXPAND | wx.ALL, 5)
 
+        # Bemolli e diesis degli accordi: 'b' e '#' come nel file, o simboli
+        bSizerFlat = wx.BoxSizer(wx.HORIZONTAL)
+        self.labelChordFlat = wx.StaticText(_boxChords, wx.ID_ANY, _(u"Flats and sharps in chords"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.labelChordFlat.Wrap(-1)
+        bSizerFlat.Add(self.labelChordFlat, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.chordFlatLetter = wx.RadioButton(_boxChords, wx.ID_ANY, _(u"Letters b and # (Bb, F#)"), style=wx.RB_GROUP)
+        self.chordFlatLetter.SetToolTip(_(u"Show flats and sharps exactly as they are written in the song"))
+        self.chordFlatSymbol = wx.RadioButton(_boxChords, wx.ID_ANY, _(u"Symbols \u266d and \u266f (B\u266d, F\u266f)"))
+        self.chordFlatSymbol.SetToolTip(_(u"Show flats and sharps with the musical symbols on the page, in print, PDF and HTML. The song file is not changed."))
+        bSizerFlat.Add(self.chordFlatLetter, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        bSizerFlat.Add(self.chordFlatSymbol, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpChords.Add(bSizerFlat, 0, wx.EXPAND | wx.ALL, 5)
+
         # Freccia di direzione dell'accordo ([DO^] su, [DOv] giù)
         bSizerArrowSize = wx.BoxSizer(wx.HORIZONTAL)
         self.labelChordArrowSize = wx.StaticText(_boxChords, wx.ID_ANY, _(u"Chord arrow size (%)"), wx.DefaultPosition, wx.DefaultSize, 0)
