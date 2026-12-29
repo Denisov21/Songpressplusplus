@@ -340,6 +340,30 @@ class PreferencesDialog(wx.Dialog):
         bSizerClearRecent.Add(self.openTemplatesFolderBtn, 0, wx.LEFT, 8)
         grpGeneral.Add(bSizerClearRecent, 0, wx.ALL, 5)
 
+        # ── Cartella predefinita per l'apertura ──────────────────────
+        bSizerOpenDir = wx.BoxSizer(wx.HORIZONTAL)
+        self.labelDefaultOpenDir = wx.StaticText(_boxGeneral, wx.ID_ANY, _(u"Default folder for opening files"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.labelDefaultOpenDir.Wrap(-1)
+        bSizerOpenDir.Add(self.labelDefaultOpenDir, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        # Larghezza fissa: il gruppo e' piu' largo della finestra e, allargando
+        # il campo, il pulsante "Sfoglia" finirebbe fuori dalla vista.
+        self.defaultOpenDirTC = wx.TextCtrl(_boxGeneral, wx.ID_ANY, u"", wx.DefaultPosition, self.FromDIP(wx.Size(330, -1)), 0)
+        self.defaultOpenDirTC.SetToolTip(_(u"The 'Open' dialog always starts from this folder, and so does 'Save as' for a new song. Leave it empty to let the system choose. If the folder is not available, the system chooses."))
+        bSizerOpenDir.Add(self.defaultOpenDirTC, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        # Pulsante per svuotare il campo: icona close (SVG, poi PNG), altrimenti ✕
+        from .utils import icon_bitmap
+        _bmpClearDir = icon_bitmap('close', self.FromDIP(14))
+        if _bmpClearDir is not None:
+            self.defaultOpenDirClearBtn = wx.BitmapButton(_boxGeneral, wx.ID_ANY, _bmpClearDir)
+        else:
+            self.defaultOpenDirClearBtn = wx.Button(_boxGeneral, wx.ID_ANY, u"\u2715", style=wx.BU_EXACTFIT)
+        self.defaultOpenDirClearBtn.SetToolTip(_(u"Clear the default folder"))
+        self.defaultOpenDirClearBtn.Disable()  # attivo solo se il campo non e' vuoto
+        bSizerOpenDir.Add(self.defaultOpenDirClearBtn, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.defaultOpenDirBtn = wx.Button(_boxGeneral, wx.ID_ANY, _(u"Browse..."), wx.DefaultPosition, wx.DefaultSize, 0)
+        bSizerOpenDir.Add(self.defaultOpenDirBtn, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpGeneral.Add(bSizerOpenDir, 0, wx.ALL, 5)
+
         # Ordine alfabetico italiano:
         # A - Abilita il pulsante 'Salva'…
         # A - Abilita intellisense…
@@ -666,6 +690,19 @@ class PreferencesDialog(wx.Dialog):
         self.fingerNumColourSwatch = wx.Panel(_boxChords, wx.ID_ANY, wx.DefaultPosition, wx.Size(24, 24), wx.BORDER_SIMPLE)
         bSizerFingerNum.Add(self.fingerNumColourSwatch, 0, wx.ALIGN_CENTER_VERTICAL)
         grpChords.Add(bSizerFingerNum, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Suffisso degli accordi (7, maj7, sus4...): grandezza intera o apice
+        bSizerSuffix = wx.BoxSizer(wx.HORIZONTAL)
+        self.labelChordSuffix = wx.StaticText(_boxChords, wx.ID_ANY, _(u"Chord numbers and suffixes"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.labelChordSuffix.Wrap(-1)
+        bSizerSuffix.Add(self.labelChordSuffix, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 5)
+        self.chordSuffixFull = wx.RadioButton(_boxChords, wx.ID_ANY, _(u"Full size (C7)"), style=wx.RB_GROUP)
+        self.chordSuffixFull.SetToolTip(_(u"Draw the whole chord name at the same size"))
+        self.chordSuffixSuper = wx.RadioButton(_boxChords, wx.ID_ANY, _(u"Superscript (C\u2077)"))
+        self.chordSuffixSuper.SetToolTip(_(u"Draw the whole suffix (7, maj7, sus4, add9...) smaller and raised. The root, the minor sign and the bass note stay at full size. The song text does not change."))
+        bSizerSuffix.Add(self.chordSuffixFull, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        bSizerSuffix.Add(self.chordSuffixSuper, 0, wx.ALIGN_CENTER_VERTICAL)
+        grpChords.Add(bSizerSuffix, 0, wx.EXPAND | wx.ALL, 5)
 
         # Freccia di direzione dell'accordo ([DO^] su, [DOv] giù)
         bSizerArrowSize = wx.BoxSizer(wx.HORIZONTAL)
@@ -1701,6 +1738,9 @@ class PreferencesDialog(wx.Dialog):
         self.btnPin.Bind(wx.EVT_BUTTON, self.OnPin)
         self.clearRecentFilesBtn.Bind(wx.EVT_BUTTON, self.OnClearRecentFiles)
         self.openTemplatesFolderBtn.Bind(wx.EVT_BUTTON, self.OnOpenTemplatesFolder)
+        self.defaultOpenDirBtn.Bind(wx.EVT_BUTTON, self.OnBrowseDefaultOpenDir)
+        self.defaultOpenDirClearBtn.Bind(wx.EVT_BUTTON, self.OnClearDefaultOpenDir)
+        self.defaultOpenDirTC.Bind(wx.EVT_TEXT, self.OnDefaultOpenDirChanged)
         self.showDebugMsgCB.Bind(wx.EVT_CHECKBOX, self.OnShowDebugMsgChanged)
         self.cmConfirmDelete.Bind(wx.EVT_CHECKBOX, self.OnCmConfirmDeleteChanged)
         self.cmShowIcons.Bind(wx.EVT_CHECKBOX, self.OnCmShowIconsChanged)
@@ -2117,6 +2157,15 @@ class PreferencesDialog(wx.Dialog):
         event.Skip()
 
     def OnOpenTemplatesFolder(self, event):
+        event.Skip()
+
+    def OnBrowseDefaultOpenDir(self, event):
+        event.Skip()
+
+    def OnClearDefaultOpenDir(self, event):
+        event.Skip()
+
+    def OnDefaultOpenDirChanged(self, event):
         event.Skip()
 
     def OnApplyFileAssoc(self, event):

@@ -24,6 +24,7 @@ from .SongDecorator import SongDecorator
 from .Globals import glb as _glb
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
 from .ChordArrow import arrow_points, ARROW_ASPECT
+from .ChordSuffix import split_suffix
 from .GuitarDiagramRenderer import (
     draw_guitar_diagram_section, _parse_define,
     STRINGS, CELL_W, FRET_LABEL_W, DIAGRAM_GAP, DOT_R)
@@ -237,6 +238,15 @@ class HtmlExporter(object):
         # 'chord' = accanto al nome dell'accordo; 'beats' = accanto al numero dei
         # battiti (se l'accordo ne ha uno visibile, altrimenti resta accanto al nome)
         self.chordArrowPos = 'chord'
+        # Suffisso degli accordi: 'full' = grandezza intera, 'super' = in apice
+        self.chordSuffixStyle = 'full'
+
+    def _ChordHtml(self, name):
+        """Nome dell'accordo, con il suffisso in apice se scelto in Opzioni."""
+        if self.chordSuffixStyle != 'super':
+            return _xml_escape(name)
+        return ''.join('<sup class="csuf">%s</sup>' % _xml_escape(s) if sup
+                       else _xml_escape(s) for s, sup in split_suffix(name))
 
     # ── Battiti e icone del tempo ───────────────────────────────────────
     def _BeatsHtml(self, beats, arrow_html=''):
@@ -507,10 +517,10 @@ class HtmlExporter(object):
                     if bh:
                         inner.append('<span class="gch"><span class="cb">%s'
                                      '<span class="chord">%s</span></span></span>'
-                                     % (bh, _xml_escape(name)))
+                                     % (bh, self._ChordHtml(name)))
                     else:
                         inner.append('<span class="gch"><span class="chord">%s'
-                                     '</span></span>' % _xml_escape(name))
+                                     '</span></span>' % self._ChordHtml(name))
                 cls = 'gc'
                 if mode == 'pipe':
                     cls += ' bar' + (' last' if j == len(row) - 1 else '')
@@ -811,6 +821,13 @@ class HtmlExporter(object):
             white-space: pre;
             min-height: 1em;
         }
+        .csuf {
+            font-size: 0.68em;
+            line-height: 0;
+            vertical-align: baseline;
+            position: relative;
+            top: -0.4em;
+        }
         .text {
             white-space: pre;
         }
@@ -1014,7 +1031,7 @@ class HtmlExporter(object):
                     elif t.type == SongText.chord:
                         pairs.append(current_pair)
                         current_pair = [
-                            _xml_escape(t.text),
+                            self._ChordHtml(t.text),
                             "", getattr(t, 'duration_beats', 0) or 0,
                             self._SpanStyle(t, getattr(base_fmt, 'chord', base_fmt),
                                             is_chord=True),

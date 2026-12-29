@@ -705,7 +705,9 @@ def _get_rl_font(font):
 def _font_em_px(font, ppi):
     """Corpo del font in pixel DEVICE a scala 1 (come lo disegna il DC)."""
     try:
-        h = font.GetPixelSize().GetHeight()
+        # Su GTK GetPixelSize da' l'altezza della riga, non il corpo: il testo
+        # del PDF verrebbe piu' grande del layout e con le lettere accavallate
+        h = 0 if wx.Platform == '__WXGTK__' else font.GetPixelSize().GetHeight()
         if h and h > 0:
             return float(h)
     except Exception:

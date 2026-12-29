@@ -9755,6 +9755,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             h.showArrows = self._ReadArrowVisible('show_arrows')
             h.chordArrowSizePct = getattr(self.pref, 'chordArrowSizePct', 90)
             h.chordArrowPos = getattr(self.pref, 'chordArrowPos', 'chord')
+            h.chordSuffixStyle = getattr(self.pref, 'chordSuffixStyle', 'full')
             h.chordArrowUpColourHex = getattr(self.pref, 'chordArrowUpColourHex', '')
             h.chordArrowDownColourHex = getattr(self.pref, 'chordArrowDownColourHex', '')
             try:

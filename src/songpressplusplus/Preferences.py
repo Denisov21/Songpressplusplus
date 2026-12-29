@@ -221,6 +221,7 @@ class Preferences(object):
         self._LoadPasteChordsOnlyWhenNeeded()
         self._LoadReplaceSpacesInFilenames()
         self._LoadSuggestTitleAsFilename()
+        self._LoadDefaultOpenDir()
         self._LoadHtmlIncludeFavicon()
         self._LoadToolbarVis()
         self._LoadToolbarIconSize()
@@ -565,6 +566,7 @@ class Preferences(object):
         self._SavePasteChordsOnlyWhenNeeded()
         self._SaveReplaceSpacesInFilenames()
         self._SaveSuggestTitleAsFilename()
+        self._SaveDefaultOpenDir()
         self._SaveHtmlIncludeFavicon()
         self._SaveToolbarVis()
         self._SaveToolbarIconSize()
@@ -999,6 +1001,9 @@ class Preferences(object):
         # oppure accanto al numero dei battiti di {beats_time} ('beats').
         p = (self.config.Read('chord_arrow_pos') or '').strip()
         self.chordArrowPos = p if p in ('chord', 'beats') else 'chord'
+        # Suffisso degli accordi: 'full' = grandezza intera, 'super' = in apice
+        s = (self.config.Read('chord_suffix_style') or '').strip()
+        self.chordSuffixStyle = s if s in ('full', 'super') else 'full'
         old = (self.config.Read('chord_arrow_colour') or '').strip()   # compat. versione precedente
         for name, key, default in (('Up', 'chord_arrow_up_colour', old),
                                    ('Down', 'chord_arrow_down_colour', old)):
@@ -1014,6 +1019,8 @@ class Preferences(object):
         self.config.WriteInt('chord_arrow_size_pct', max(30, min(int(getattr(self, 'chordArrowSizePct', 90)), 150)))
         _pos = getattr(self, 'chordArrowPos', 'chord')
         self.config.Write('chord_arrow_pos', _pos if _pos in ('chord', 'beats') else 'chord')
+        _suf = getattr(self, 'chordSuffixStyle', 'full')
+        self.config.Write('chord_suffix_style', _suf if _suf in ('full', 'super') else 'full')
         self.config.Write('chord_arrow_up_colour', getattr(self, 'chordArrowUpColourHex', '') or '')
         self.config.Write('chord_arrow_down_colour', getattr(self, 'chordArrowDownColourHex', '') or '')
         self.config.SetPath('/')
@@ -1109,6 +1116,17 @@ class Preferences(object):
     def _SaveReplaceSpacesInFilenames(self):
         self.config.SetPath('/App')
         self.config.Write('replaceSpacesInFilenames', '1' if getattr(self, 'replaceSpacesInFilenames', False) else '0')
+        self.config.SetPath('/')
+
+    def _LoadDefaultOpenDir(self):
+        # Cartella iniziale della finestra "Apri" ("" = decide il sistema)
+        self.config.SetPath('/App')
+        self.defaultOpenDir = self.config.Read('defaultOpenDir')
+        self.config.SetPath('/')
+
+    def _SaveDefaultOpenDir(self):
+        self.config.SetPath('/App')
+        self.config.Write('defaultOpenDir', getattr(self, 'defaultOpenDir', '') or '')
         self.config.SetPath('/')
 
     def _LoadSuggestTitleAsFilename(self):

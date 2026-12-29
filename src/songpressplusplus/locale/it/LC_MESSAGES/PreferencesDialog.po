@@ -1121,3 +1121,15 @@ msgstr "Salva le impostazioni scelte nell'anteprima di stampa"
 
 msgid "When enabled, the settings changed in the print preview (print options, page setup, margins and driver settings) are saved and restored the next time Songpress++ is launched. When disabled, they last only until the program is closed, and the settings saved before are left unchanged."
 msgstr "Se attivo, le impostazioni modificate nell'anteprima di stampa (opzioni di stampa, impostazione pagina, margini e impostazioni del driver) vengono salvate e ripristinate al prossimo avvio di Songpress++. Se disattivo, valgono solo fino alla chiusura del programma e le impostazioni salvate in precedenza restano invariate."
+
+msgid "Default folder for opening files"
+msgstr "Cartella predefinita per l'apertura"
+
+msgid "Browse..."
+msgstr "Sfoglia..."
+
+msgid "The 'Open' dialog always starts from this folder, and so does 'Save as' for a new song. Leave it empty to let the system choose. If the folder is not available, the system chooses."
+msgstr "La finestra 'Apri' parte sempre da questa cartella, e così 'Salva con nome' per un brano nuovo. Se il campo è vuoto, o la cartella non è raggiungibile, decide il sistema."
+
+msgid "Clear the default folder"
+msgstr "Svuota la cartella predefinita"

@@ -15,6 +15,7 @@ from . import KeySignature
 from .SongFormat import *
 from .SongBoxes import *
 from .ChordArrow import arrow_points, render_icon, ARROW_ASPECT
+from .ChordSuffix import split_suffix
 from .KlavierRenderer import draw_klavier_section, start_note_to_semitone
 from .GuitarDiagramRenderer import draw_guitar_diagram_section
 from .Globals import glb as _glb
@@ -218,6 +219,9 @@ class SongDecorator(object):
         self.showDurationBeats = True
         # Frecce di direzione ^ (su) / v (giù): visibilità, riletta a ogni render
         self.chord_arrow_show = {'up': True, 'down': True}
+        # Suffisso degli accordi (7, maj7, sus4...): 'full' = grandezza intera,
+        # 'super' = piccolo in apice. Riletto a ogni render
+        self.chord_suffix_style = 'full'
         # {time: N/M}: True = numeri sovrapposti senza lineetta (come sul rigo),
         # False = frazione con la lineetta. Riletta a ogni render
         self.time_hide_line = True
@@ -300,6 +304,74 @@ class SongDecorator(object):
             dot_r = max(1, int(apex_size * 0.30))
             return dot_r * 2 + 2
         return 0
+
+    # ── Suffisso degli accordi in apice (DO7 -> DO + 7 piccolo in alto) ─────────
+    # Solo resa grafica: il testo dell'accordo non cambia. Misura e disegno
+    # passano da _ChordRuns, cosi' la larghezza riservata e' quella disegnata.
+    CHORD_SUP_SCALE = 0.68   # corpo dell'apice rispetto all'accordo
+    CHORD_SUP_RAISE = 0.30   # sollevamento, in frazione dell'altezza sopra la linea di base
+
+    def _ChordRuns(self, text, font):
+        """[(pezzo, font, larghezza, dy), ...] da disegnare di seguito per
+        `text`; dy = distanza dall'alto del box. None se l'accordo va scritto
+        come testo normale. Lascia sul DC il font `font`."""
+        if getattr(self, 'chord_suffix_style', 'full') != 'super' or _has_smp(text):
+            return None
+        runs = split_suffix(text)
+        if not any(sup for _s, sup in runs):
+            return None
+        small = wx.Font(font)
+        small.SetPointSize(max(5, int(round(font.GetPointSize() * self.CHORD_SUP_SCALE))))
+        small.SetUnderlined(False)
+        self.dc.SetFont(small)
+        _w, h, desc, _l = self.dc.GetFullTextExtent('Mg')
+        small_asc = h - desc
+        self.dc.SetFont(font)
+        _w, h, desc, _l = self.dc.GetFullTextExtent('Mg')
+        asc = h - desc
+        # Mai sopra il bordo del box: li' ci sono battiti e note ({voicing:})
+        dy = max(0, int(round(asc * (1 - self.CHORD_SUP_RAISE) - small_asc)))
+        out = []
+        for s, sup in runs:
+            f = small if sup else font
+            self.dc.SetFont(f)
+            out.append((s, f, self.dc.GetTextExtent(s)[0], dy if sup else 0))
+        self.dc.SetFont(font)
+        return out
+
+    def _ChordTextWidth(self, text, font, n=None):
+        """Larghezza dei primi `n` caratteri di `text` (tutti se None) come
+        disegnati da _DrawChordText. Lascia sul DC il font `font`."""
+        self.dc.SetFont(font)
+        runs = self._ChordRuns(text, font)
+        if n is None:
+            n = len(text)
+        if runs is None:
+            return self.dc.GetTextExtent(text[:n])[0] if n else 0
+        width = 0
+        for s, f, w, _dy in runs:
+            if n >= len(s):
+                width += w
+            elif n > 0:
+                self.dc.SetFont(f)
+                width += self.dc.GetTextExtent(s[:n])[0]
+            n -= len(s)
+        self.dc.SetFont(font)
+        return width
+
+    def _DrawChordText(self, text, x, y, font):
+        """Disegna un accordo (o una cella con piu' accordi) con angolo in alto
+        a sinistra in (x, y). Lascia sul DC il font `font`."""
+        self.dc.SetFont(font)
+        runs = self._ChordRuns(text, font)
+        if runs is None:
+            self.dc.DrawText(text, x, y)
+            return
+        for s, f, w, dy in runs:
+            self.dc.SetFont(f)
+            self.dc.DrawText(s, x, y + dy)
+            x += w
+        self.dc.SetFont(font)
 
     # ── Note sopra l'accordo ({voicing: ...}) ──────────────────────────────────
     # La fascia delle note sta SUBITO sopra il nome dell'accordo; il numero dei
@@ -509,12 +581,11 @@ class SongDecorator(object):
             if not b:
                 continue
             # Offset x del token: larghezza del prefisso (token precedenti + spazi)
-            self.dc.SetFont(chord_font)
             prefix = u' '.join(tokens[:k])
             if prefix:
                 prefix += u' '
-            pw, _ph = self.dc.GetTextExtent(prefix) if prefix else (0, 0)
-            tw, _th = self.dc.GetTextExtent(tok)
+            pw = self._ChordTextWidth(prefix, chord_font)
+            tw = self._ChordTextWidth(tok, chord_font)
             self._DrawBeatsApex(b, cell_text_left + pw, tw, cell_text_top, chord_font)
 
     def LayoutComposeLine(self, line):
@@ -541,6 +612,8 @@ class SongDecorator(object):
                     smpBoxes.append((t,) + self._SmpRiseDrop(text))
             else:
                 t.w, t.h = self.dc.GetTextExtent(text)
+                if t.type == SongText.chord:
+                    t.w = self._ChordTextWidth(text, t.font)
             if getattr(t, 'is_time_sig', False):
                 # Frazione musicale: dimensioni calcolate da _TimeSigMetrics
                 # (cifre dritte e in grassetto, barra piu' larga delle cifre).
@@ -1326,8 +1399,12 @@ class SongDecorator(object):
             idx = haystack.find(needle, start)
             if idx == -1:
                 break
-            prefix_w, _ = self.dc.GetTextExtent(text.text[:idx])
-            match_w,  _ = self.dc.GetTextExtent(text.text[idx:idx + nd_len])
+            if text.type == SongText.chord:
+                prefix_w = self._ChordTextWidth(text.text, text.font, idx)
+                match_w = self._ChordTextWidth(text.text, text.font, idx + nd_len) - prefix_w
+            else:
+                prefix_w, _ = self.dc.GetTextExtent(text.text[:idx])
+                match_w,  _ = self.dc.GetTextExtent(text.text[idx:idx + nd_len])
             self.dc.DrawRectangle(bx + prefix_w - 1, by, match_w + 2, bh)
             start = idx + nd_len
 
@@ -1576,6 +1653,9 @@ class SongDecorator(object):
         if _has_smp(text.text):
             self._DrawMixed(text.text, int(tx + text.marginLeft), int(ty + text.marginTop),
                             getattr(text, 'smp_base', None))
+        elif text.type == SongText.chord:
+            self._DrawChordText(text.text, int(tx + text.marginLeft),
+                                int(ty + text.marginTop), text.font)
         else:
             self.dc.DrawText(text.text, int(tx + text.marginLeft), int(ty + text.marginTop))
         
@@ -2090,6 +2170,21 @@ class SongDecorator(object):
         except Exception:
             pass
         return pos
+
+    def _read_chord_suffix_style(self):
+        """'full' (DO7 a grandezza intera, default) oppure 'super' (suffisso
+        piccolo in apice): Opzioni -> Formattazione (wx.Config /Rendering)."""
+        try:
+            cfg = wx.Config.Get()
+            old = cfg.GetPath()
+            try:
+                cfg.SetPath('/Rendering')
+                v = (cfg.Read('chord_suffix_style', 'full') or '').strip()
+                return v if v in ('full', 'super') else 'full'
+            finally:
+                cfg.SetPath(old)
+        except Exception:
+            return 'full'
 
     def _read_smp_oversample(self):
         """Pavimento di sovracampionamento SMP scelto dall'utente (1..4).
@@ -2921,10 +3016,11 @@ class SongDecorator(object):
                     if cell:
                         self.dc.SetFont(_chord_font)
                         self.dc.SetTextForeground(_chord_color)
-                        tw, th = self.dc.GetTextExtent(cell)
+                        th = self.dc.GetTextExtent(cell)[1]
+                        tw = self._ChordTextWidth(cell, _chord_font)
                         tx = cx + (cell_w - tw) // 2
                         ty = cy + row_top + (cell_h - th) // 2
-                        self.dc.DrawText(cell, tx, ty)
+                        self._DrawChordText(cell, tx, ty, _chord_font)
                         # Battiti sopra ciascun accordo della cella
                         beats = gridbox.GetBeats(ri, ci)
                         if beats:
@@ -2949,7 +3045,7 @@ class SongDecorator(object):
                     if cell:
                         self.dc.SetFont(_chord_font)
                         self.dc.SetTextForeground(_chord_color)
-                        self.dc.DrawText(cell, cx + pad_x, cy + row_top + pad_y)
+                        self._DrawChordText(cell, cx + pad_x, cy + row_top + pad_y, _chord_font)
                         beats = gridbox.GetBeats(ri, ci)
                         if beats:
                             self._DrawCellBeats(cell, beats, cx + pad_x,
@@ -2980,6 +3076,7 @@ class SongDecorator(object):
         self.chord_arrow_pct, self.chord_arrow_colours = self._read_chord_arrow_prefs()
         self.chord_arrow_pos = self._read_chord_arrow_pos()
         self.chord_arrow_show = self._read_chord_arrow_show()
+        self.chord_suffix_style = self._read_chord_suffix_style()
         self.time_hide_line = self._read_time_hide_line()
         self.InitDraw()
         self.LayoutCompose()

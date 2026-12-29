@@ -207,6 +207,15 @@ Chords are inserted in the text with square brackets, immediately before the syl
 [Am]In the [F]blue [C]painted [G]blue
 ```
 
+### Superscript Chord Numbers
+
+*Options → Format → Chords and keyboard → Chord numbers and suffixes* sets how to draw what follows the chord name:
+
+- **Full size (C7)** — default
+- **Superscript (C⁷)** — the whole suffix (`7`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) is smaller and raised
+
+The root with its `#` or `b`, the minor sign (`m` or `-`) and the bass note (`/G`) stay at full size. It applies to the page, grids, print, PDF and HTML export; in the song you still write `[C7]`. Text in brackets that is not recognised as a chord is left as it is. Names under keyboards and guitar diagrams stay at full size.
+
 ### Chord Direction Arrow — `[C^]` / `[Cv]`
 
 A small **arrow** can be added to a chord to show whether the chord should be played upwards or downwards. The arrow is written as a suffix inside the square brackets:
@@ -2238,6 +2247,7 @@ Opened from **Tools → Options…** (window title: *Songpress++ options*). It i
 | ---------------- | :-----: | ----------- |
 | **Clear recent files** (button) | — | Empties the recent-files list. The removal happens when you confirm with OK. |
 | **Open templates folder** (button) | — | Opens the **user** templates folder (`templates/`, also used for colour themes) in the system file manager — the same one the app reads from. `.crd` files placed in `songs/` appear under *File → New from template* (see the *New from template* chapter). |
+| **Default folder for opening files** | empty | The **Open** dialog always starts from this folder, and so does **Save as** for a new song; a song already saved stays in its own folder. Choose it with **Browse…** and clear it with the **✕** button. If the field is empty, or the folder is not available (e.g. unplugged USB drive), the system chooses. |
 | **Enable 'Save' button only when the song is modified** | ✓ | Save (menu and toolbar) stays greyed out until there are unsaved changes. |
 | **Enable the chord conversion commands only when needed** | ✓ | **Integrate chords**, **Convert Tab to ChordPro** and **Convert inline chords to ChordPro** stay greyed out when they have nothing to do (see *Chord Management*). When unchecked, they are always enabled. The value is saved on exit and restored at startup. |
 | **Enable directive intellisense (Ctrl+Space)** | ✓ | Auto-completion of ChordPro directives in the editor. |
@@ -2344,6 +2354,7 @@ Below, the scrollable **chord simplification** panel has one slider per chord gr
 | **Different colour for the upper octave key** | off, `#3C78D2` | On 8-key keyboards, draws the rightmost key matching the first one in a second colour (e.g. high B on B…B). |
 | **Keyboard size (%)** | 100 | Size of the keyboards at the bottom of the page (50–200). Lower values fit more of them on each row. Applies to preview and print; for a single song it can be changed for printing only (see *Print Options*). |
 | **Finger number colour** | `#1A1A1A` | Colour of `{fingering:}` numbers. |
+| **Chord numbers and suffixes** | Full size (C7) | *Full size (C7)* or *Superscript (C⁷)*: with the second choice the whole suffix (`7`, `maj7`, `sus4`, `add9`…) is drawn smaller and raised. |
 | **Chord arrow size (%)** | 90 | Size of the `[C^]` / `[Cv]` direction arrow, as a percentage of the chord height (30–150). |
 | **Chord arrow position** | Next to the chord | Where to draw the direction arrow: *Next to the chord* (right after the name) or *Next to the beat count (if present)* (beside the `{beats_time:}` number, with the same alignment as the number). When the number is not visible the arrow stays next to the chord. The choice is saved. |
 | **Custom colour for the up arrow** | off, `#2E7D32` | When on, the up arrow uses this colour; otherwise it uses the chord colour. |

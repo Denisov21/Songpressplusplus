@@ -228,6 +228,15 @@ Gli accordi si inseriscono nel testo con le parentesi quadre, immediatamente pri
 [Am]Nel [F]blu [C]dipinto di [G]blu
 ```
 
+### Numeri degli accordi in apice
+
+In *Opzioni → Formattazione → Accordi e tastiera → Numeri e suffissi degli accordi* si sceglie come disegnare ciò che segue il nome dell'accordo:
+
+- **Grandezza intera (DO7)** — predefinito
+- **In apice (DO⁷)** — tutto il suffisso (`7`, `7+`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) è più piccolo e in alto
+
+Restano a grandezza intera la fondamentale con `#` o `b`, il minore (`-` o `m`) e il basso (`/SOL`). Vale per pagina, griglie, stampa, PDF ed esportazione HTML; nel brano si continua a scrivere `[DO7]`. Se il testo tra parentesi non è riconosciuto come accordo, resta com'è. I nomi sotto le tastiere e i diagrammi chitarra restano a grandezza intera.
+
 ### Freccia di direzione dell'accordo — `[DO^]` / `[DOv]`
 
 A un accordo si può aggiungere una piccola **freccia** che indica se l'accordo va suonato verso l'alto o verso il basso. La freccia si scrive come suffisso dentro le parentesi quadre:
@@ -2266,6 +2275,7 @@ Si apre da **Strumenti → Opzioni…** (titolo della finestra: *Opzioni Songpre
 | ----------------- | :---------: | ----------- |
 | **Cancella file recenti** (pulsante) | — | Svuota l'elenco dei file recenti. La cancellazione avviene alla conferma con OK. |
 | **Apri cartella modelli** (pulsante) | — | Apre nel file manager di sistema la cartella modelli **utente** (`templates/`, usata anche per i temi dei colori) — la stessa che l'app rilegge. I file `.crd` messi in `songs/` compaiono in *File → Nuovo da template* (vedi il capitolo *Nuovo da template*). |
+| **Cartella predefinita per l'apertura** | vuoto | La finestra **Apri** parte sempre da questa cartella, e così **Salva con nome** per un brano nuovo; un brano già salvato resta nella sua cartella. Si sceglie con **Sfoglia…** e si svuota con il pulsante **✕**. Se il campo è vuoto, o la cartella non è raggiungibile (es. chiavetta scollegata), decide il sistema. |
 | **Abilita il pulsante «Salva» solo quando la canzone è modificata** | ✓ | Il comando Salva (menu e toolbar) resta disabilitato finché non ci sono modifiche non salvate. |
 | **Attiva i comandi di conversione degli accordi solo quando servono** | ✓ | **Integra accordi**, **Converti Tab in ChordPro** e **Converti accordi in linea in ChordPro** restano grigi quando non hanno nulla da fare (vedi *Gestione degli accordi*). Se disattivata, sono sempre attivi. Il valore viene salvato alla chiusura e ripristinato all'avvio. |
 | **Abilita intellisense direttive (Ctrl+Spazio)** | ✓ | Attiva il completamento automatico delle direttive ChordPro nell'editor. |
@@ -2372,6 +2382,7 @@ Sotto, il pannello scorrevole **semplificazione accordi** contiene un cursore pe
 | **Colore diverso per il tasto dell'ottava superiore** | disattivato, `#3C78D2` | Nelle tastiere a 8 tasti colora con un secondo colore il tasto più a destra uguale al primo (es. Si alto in Si…Si). |
 | **Dimensione tastiere (%)** | 100 | Dimensione delle tastiere in fondo alla pagina (50–200). Con valori più bassi ne entrano di più su ogni riga. Vale per anteprima e stampa; per un singolo brano si può cambiare solo in stampa (vedi *Opzioni di stampa*). |
 | **Colore numeri diteggiatura** | `#1A1A1A` | Colore dei numeri di `{fingering:}`. |
+| **Numeri e suffissi degli accordi** | Grandezza intera (DO7) | *Grandezza intera (DO7)* oppure *In apice (DO⁷)*: con la seconda scelta tutto il suffisso (`7`, `maj7`, `sus4`, `add9`…) è disegnato più piccolo e in alto. |
 | **Dimensione freccia accordo (%)** | 90 | Dimensione della freccia di direzione `[DO^]` / `[DOv]`, in percentuale dell'altezza dell'accordo (30–150). |
 | **Posizione freccia accordo** | Accanto all'accordo | Dove disegnare la freccia di direzione: *Accanto all'accordo* (subito dopo il nome) oppure *Accanto al numero di battiti (se presente)* (di fianco al numero di `{beats_time:}`, con lo stesso allineamento del numero). Con il numero non visibile la freccia resta accanto all'accordo. La scelta viene salvata. |
 | **Colore personalizzato per la freccia su** | disattivato, `#2E7D32` | Se attivo, la freccia su usa questo colore; altrimenti usa il colore dell'accordo. |

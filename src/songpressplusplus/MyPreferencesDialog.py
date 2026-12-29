@@ -158,6 +158,11 @@ class MyPreferencesDialog(PreferencesDialog):
             self.fingerNumHexCtrl.SetValue(fn_hex)
             self.fingerNumColourSwatch.SetBackgroundColour(self._hex_to_colour(fn_hex))
 
+        # Chord suffix (full size / superscript)
+        if hasattr(self, 'chordSuffixSuper'):
+            _sup = getattr(self.pref, 'chordSuffixStyle', 'full') == 'super'
+            (self.chordSuffixSuper if _sup else self.chordSuffixFull).SetValue(True)
+
         # Chord arrow (size + colour)
         if hasattr(self, 'chordArrowSizeSpin'):
             self.chordArrowSizeSpin.SetValue(getattr(self.pref, 'chordArrowSizePct', 90))
@@ -270,6 +275,9 @@ class MyPreferencesDialog(PreferencesDialog):
 
         # Sostituzione spazi con '_' nei nomi file salvati
         self.replaceSpacesInFilenamesCB.SetValue(getattr(self.pref, 'replaceSpacesInFilenames', False))
+
+        # Cartella predefinita per l'apertura
+        self.defaultOpenDirTC.SetValue(getattr(self.pref, 'defaultOpenDir', '') or '')
 
         # Suggerisci {title:} come nome file in "Salva con nome"
         self.suggestTitleAsFilenameCB.SetValue(getattr(self.pref, 'suggestTitleAsFilename', False))
@@ -1580,6 +1588,26 @@ class MyPreferencesDialog(PreferencesDialog):
         return seed_user_templates(
             _os.path.join(pkg_path, 'templates'), user_templates)
 
+    def OnBrowseDefaultOpenDir(self, evt):
+        current = os.path.expanduser(self.defaultOpenDirTC.GetValue().strip().strip('"').strip())
+        dlg = wx.DirDialog(
+            self, _(u"Choose the default folder for opening files"),
+            current if os.path.isdir(current) else "",
+            wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
+        try:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.defaultOpenDirTC.SetValue(dlg.GetPath())
+        finally:
+            dlg.Destroy()
+
+    def OnClearDefaultOpenDir(self, evt):
+        self.defaultOpenDirTC.SetFocus()
+        self.defaultOpenDirTC.SetValue("")
+
+    def OnDefaultOpenDirChanged(self, evt):
+        self.defaultOpenDirClearBtn.Enable(bool(self.defaultOpenDirTC.GetValue()))
+        evt.Skip()
+
     def OnOpenTemplatesFolder(self, evt):
         import os as _os
         import sys as _sys
@@ -2234,6 +2262,8 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.decoSliderBarColourHex = self.decoBarHexCtrl.GetValue().strip()
         if hasattr(self, 'fingerNumHexCtrl'):
             self.pref.fingerNumColourHex = self.fingerNumHexCtrl.GetValue().strip()
+        if hasattr(self, 'chordSuffixSuper'):
+            self.pref.chordSuffixStyle = 'super' if self.chordSuffixSuper.GetValue() else 'full'
         if hasattr(self, 'chordArrowSizeSpin'):
             self.pref.chordArrowSizePct = max(30, min(int(self.chordArrowSizeSpin.GetValue()), 150))
             self.pref.chordArrowPos = 'beats' if self.chordArrowPosBeats.GetValue() else 'chord'
@@ -2278,6 +2308,9 @@ class MyPreferencesDialog(PreferencesDialog):
         self.pref.replaceSpacesInFilenames = self.replaceSpacesInFilenamesCB.GetValue()
         # Suggerisci {title:} come nome file in "Salva con nome"
         self.pref.suggestTitleAsFilename = self.suggestTitleAsFilenameCB.GetValue()
+        # Cartella predefinita per l'apertura (toglie anche le virgolette di
+        # "Copia come percorso" di Windows)
+        self.pref.defaultOpenDir = self.defaultOpenDirTC.GetValue().strip().strip('"').strip()
         # Esporta come HTML: includi la favicon
         self.pref.htmlIncludeFavicon = self.htmlIncludeFaviconCB.GetValue()
         # Dimensione icone toolbar

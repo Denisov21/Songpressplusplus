@@ -147,6 +147,14 @@ class SDIMainFrame(object):
             self.modified = False
             self.UpdateTitle()
 
+    def _GetDefaultOpenDir(self):
+        """Cartella iniziale scelta nelle opzioni per "Apri" e per "Salva con
+        nome" di un brano nuovo. Restituisce "" (decide il sistema, come prima)
+        se non e' impostata o non e' raggiungibile, p.es. chiavetta scollegata."""
+        folder = getattr(getattr(self, 'pref', None), 'defaultOpenDir', '')
+        folder = os.path.expanduser(folder) if folder else ""
+        return folder if folder and os.path.isdir(folder) else ""
+
     def OnOpen(self, evt):
         """Menu handler for File->Open"""
         if self.AskSaveModified():
@@ -162,7 +170,7 @@ class SDIMainFrame(object):
             dlg = wx.FileDialog(
                 self.frame,
                 _("Open file"),
-                "",
+                self._GetDefaultOpenDir(),
                 "",
                 filter,
                 wx.FD_OPEN
@@ -322,7 +330,7 @@ class SDIMainFrame(object):
         """Ask and updates the filename (without saving); return False if user cancels, True otherwise"""
         leave = False;
         consensus = False;
-        defaultDir = os.path.dirname(self.document) if self.document else ""
+        defaultDir = os.path.dirname(self.document) if self.document else self._GetDefaultOpenDir()
         try:
             defaultFile = self.GetSuggestedFilename() or ""
         except Exception:

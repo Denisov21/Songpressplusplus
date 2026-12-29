@@ -344,3 +344,6 @@ msgstr "Tastiere"
 
 msgid "Key signature {keysig:}..."
 msgstr "Armatura di chiave {keysig:}..."
+
+msgid "Choose the default folder for opening files"
+msgstr "Scegli la cartella predefinita per l'apertura"
