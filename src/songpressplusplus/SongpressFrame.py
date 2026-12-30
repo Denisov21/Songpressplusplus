@@ -7107,60 +7107,16 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             except Exception:
                 return it_name
 
-        def _chord_to_it(chord_str):
-            """Converte un accordo dalla notazione corrente all'italiana per il parser."""
-            if _cur_notation is None or _it_notation is None:
-                return chord_str
-            try:
-                return translateChord(chord_str, _cur_notation, _it_notation)
-            except Exception:
-                return chord_str
-
-        # Note italiane -> semitono (per il parser interno)
-        _IT_SEMITONE = {
-            'do': 0,  'do#': 1, 'dob': 11,
-            're': 2,  're#': 3, 'reb': 1,
-            'mi': 4,  'mi#': 5, 'mib': 3,
-            'fa': 5,  'fa#': 6, 'fab': 4,
-            'sol': 7, 'sol#': 8,'solb': 6,
-            'la': 9,  'la#': 10,'lab': 8,
-            'si': 11, 'si#': 0, 'sib': 10,
-        }
-        _CHORD_INTERVALS = [
-            ('maj7', [0,4,7,11]), ('maj', [0,4,7]),
-            ('m7b5', [0,3,6,10]), ('m7',  [0,3,7,10]),
-            ('min',  [0,3,7]),    ('m',   [0,3,7]),
-            ('dim7', [0,3,6,9]), ('dim',  [0,3,6]),
-            ('aug',  [0,4,8]),   ('sus4', [0,5,7]),
-            ('sus2', [0,2,7]),   ('7',    [0,4,7,10]),
-            ('5',    [0,7]),     ('-',    [0,3,7]),
-            ('',     [0,4,7]),
-        ]
-
         def chord_semitones(chord_str):
             """
-            Parsa chord_str nella notazione corrente, restituisce i nomi delle
-            note dell'accordo nella notazione corrente (per la griglia dita).
+            Coppie (nome_nota, semitono 0-11) delle note dell'accordo, nella
+            notazione corrente e nell'ordine dell'accordo (fondamentale, terza,
+            quinta...), per la griglia dita. Il semitono serve per l'eventuale
+            ordinamento "come sulla tastiera". Lista vuota se l'accordo non e'
+            supportato: in quel caso la tastiera non viene disegnata.
             """
-            # Normalizza verso italiano per il parser
-            it_chord = _chord_to_it(chord_str.strip())
-            sl = it_chord.lower()
-            root = None; rest = ''
-            for name, semi in sorted(_IT_SEMITONE.items(), key=lambda x: -len(x[0])):
-                if sl.startswith(name):
-                    root = semi; rest = it_chord[len(name):]; break
-            if root is None:
-                return []
-            rest = rest.split('/')[0].strip()
-            ivs = [0, 4, 7]
-            for suffix, intervals in _CHORD_INTERVALS:
-                if rest.lower().startswith(suffix.lower()):
-                    ivs = intervals; break
-            # Restituisce coppie (nome_nota, semitono 0-11) nell'ordine
-            # dell'accordo (fondamentale, terza, quinta...). Il semitono serve
-            # per l'eventuale ordinamento "come sulla tastiera".
-            return [(_semi_to_note((root + i) % 12), (root + i) % 12)
-                    for i in ivs]
+            keys = KlavierRenderer.chord_keys(chord_str, self.pref.notations)
+            return [(_semi_to_note(k), k) for k in keys or []]
 
         # ── Costruisce il dialog ──────────────────────────────────────
         dlg = wx.Dialog(self.frame, title=_(u"First chord fingering"),
@@ -7340,7 +7296,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 # i tasti con il puntino (0) non si colorano
                 keys = [k for k, f in finger_map.items() if f != 0]
             else:
-                keys = KlavierRenderer.get_chord_keys(chord_name)
+                keys = KlavierRenderer.chord_keys(chord_name, self.pref.notations)
             if keys is None:
                 return
 

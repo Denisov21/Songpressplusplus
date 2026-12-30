@@ -14,7 +14,7 @@ import wx
 from .SongDecorator import *
 from .SongTokenizer import *
 from .GuitarDiagramRenderer import draw_guitar_diagram_section
-from .KlavierRenderer import NEW_ROW_TOKEN
+from .KlavierRenderer import NEW_ROW_TOKEN, is_entry_drawable
 from .SongFormat import *
 from .SongBoxes import *
 from .ChordArrow import split_arrow, arrow_glyph
@@ -402,8 +402,15 @@ class Renderer(object):
         il KlavierRenderer la disegnerà su una nuova riga. Senza riga vuota la
         voce resta identica a prima (le tastiere si dispongono di seguito, con
         il solo a capo automatico a fine riga).
+
+        Se l'accordo non e' supportato la voce non viene aggiunta: niente
+        tastiera e, se non ce ne sono altre, nemmeno il titolo della sezione.
+        Un'eventuale riga vuota che la precede vale per la tastiera successiva.
         """
         entry = entry.strip()
+        if not is_entry_drawable(entry, self.notations):
+            self._klavier_line = True
+            return
         if self._klavier_blank and self.song.klavier_list:
             entry += ' ' + NEW_ROW_TOKEN
         self._klavier_blank = False   # la riga vuota è "consumata"

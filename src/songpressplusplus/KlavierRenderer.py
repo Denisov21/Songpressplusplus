@@ -53,7 +53,8 @@ _ENGLISH_NOTES = [
     ('h', 11),
 ]
 
-# Suffissi accordo -> intervalli (ordinati per lunghezza decrescente)
+# Suffissi accordo supportati -> intervalli. Il suffisso deve coincidere per
+# intero: 'add11', '6', '9'... non sono in tabella e l'accordo non si disegna.
 _CHORD_INTERVALS = [
     ('maj7',  [0, 4, 7, 11]),
     ('maj',   [0, 4, 7]),
@@ -68,6 +69,8 @@ _CHORD_INTERVALS = [
     ('sus2',  [0, 2, 7]),
     ('7',     [0, 4, 7, 10]),
     ('5',     [0, 7]),
+    ('7+',    [0, 4, 7, 11]),   # maj7 nella notazione italiana
+    ('4',     [0, 5, 7]),       # sus4 nella notazione italiana
     ('',      [0, 4, 7]),
 ]
 
@@ -336,9 +339,12 @@ def _keyboard_layout(start_semi):
 def parse_chord(chord_str):
     """
     Analizza una stringa accordo (notazione italiana o inglese).
-    Restituisce (root_semitone, intervals) o None.
+    Restituisce (root_semitone, intervals), oppure None se la nota o il tipo
+    di accordo non sono supportati (es. 'DOadd11'): meglio nessuna tastiera
+    che una con le note sbagliate.
     """
-    s = chord_str.strip()
+    # Freccia di direzione in coda (DO^ / DOv): non fa parte del nome
+    s = _split_chord_arrow(chord_str.strip())[0].strip()
     sl = s.lower()
     root = None
     rest = ''
@@ -361,8 +367,8 @@ def parse_chord(chord_str):
     if root is None:
         return None
 
-    # Ignora il basso dopo /
-    rest = rest.split('/')[0].strip()
+    # Ignora il basso dopo / e quanto segue una virgola ("DO,")
+    rest = re.split(r'[/,]', rest)[0].strip()
 
     # Il '-' indica "minore" ovunque compaia nella parte estensione:
     # sia in coda ("7-"), sia subito dopo la radice come nella notazione
@@ -373,17 +379,21 @@ def parse_chord(chord_str):
     if is_minor:
         rest = rest.replace('-', '', 1)
 
-    intervals = [0, 4, 7]  # default maggiore
-    for suffix, ivs in _CHORD_INTERVALS:
-        if rest.lower().startswith(suffix.lower()):
-            intervals = ivs
-            break
-
     # Se compare una 'm' ovunque nel resto (es. "m7-", "Am-", "7m-", ma
     # anche "maj7-"), il '-' è ridondante o contraddittorio: "m" indica
     # già il minore, "maj" indica esplicitamente il maggiore. In entrambi
     # i casi l'accordo è ambiguo e viene considerato non riconosciuto.
     if is_minor and 'm' in rest.lower():
+        return None
+
+    # "-7b5" = m7b5 (semidiminuito) nella notazione italiana
+    if is_minor and rest.lower() == '7b5':
+        rest = 'm7b5'
+        is_minor = False
+
+    # Il suffisso deve coincidere per intero con uno di quelli supportati
+    intervals = dict(_CHORD_INTERVALS).get(rest.lower())
+    if intervals is None:
         return None
 
     if is_minor:
@@ -1009,6 +1019,27 @@ def _entry_keys(chord_name, finger_map, notations):
     if keys is None:
         keys = get_chord_keys(chord_name)
     return keys
+
+
+def chord_keys(chord_name, notations=None):
+    """Semitoni (0-11) dell'accordo scritto nella notazione corrente, freccia
+    ^ / v ammessa; None se l'accordo non e' supportato."""
+    if not chord_name or not chord_name.strip():
+        return None
+    return _entry_keys(_split_chord_arrow(chord_name.strip())[0], {}, notations)
+
+
+def is_entry_drawable(entry, notations=None):
+    """True se la voce ({taste:} / {fingering:}) produce una tastiera; False
+    se l'accordo non e' supportato (vedi parse_chord)."""
+    chord_name, finger_map, _hand = parse_fingering(entry)
+    if chord_name is None:
+        return False
+    if chord_name == NOTES_ONLY_TOKEN:
+        chord_name = u""
+    else:
+        chord_name = _split_chord_arrow(chord_name)[0]
+    return _entry_keys(chord_name, finger_map, notations) is not None
 
 
 def _section_label_h(dc, label_font, entries):
