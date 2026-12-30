@@ -954,6 +954,7 @@ La direttiva `{tempo:BPM}` indica la velocità della canzone in battiti per minu
 Il comando *Inserisci → Tempo {tempo:}…* apre un dialogo con due campi:
 
 - **Campo testo** — inserisci il valore BPM (es. `120`). Se lasciato vuoto, viene inserito un segnaposto `{tempo:|}` con il cursore posizionato pronto per la digitazione.
+- **Valore approssimativo (~)** — se spuntato, scrive la tilde `~` davanti al valore, col significato di «circa» (es. `{tempo:~125}`).
 - **Visualizza come** — quattro opzioni disposte in griglia 2×2:
 
 | Opzione | Icona/Testo | Aspetto nell'anteprima |
@@ -980,6 +981,20 @@ Per forzare una modalità diversa su un singolo comando senza cambiare la prefer
 | `-1` | **Metadati** | *(non visualizzato)* |
 
 Se `,M` è omesso, viene usata la modalità impostata nelle preferenze globali.
+
+**Valore approssimativo — la tilde `~`:**
+
+Una `~` davanti al numero indica che il tempo è approssimativo («circa»). Vale per `{tempo:}` e per tutte le varianti con la nota, anche con un intervallo o con il parametro `,M`:
+
+```chordpro
+{tempo:~125}
+{tempo:~125,1}
+{tempo_s:~75-85}
+```
+
+In pagina e in stampa la `~` compare davanti al numero (es. `♩ = ~125`). La durata stimata delle statistiche usa il numero senza la `~`.
+
+La `~` si inserisce spuntando **Valore approssimativo (~)** nel dialogo. In alternativa, su Windows, si scrive col suo codice ASCII: tieni premuto **Alt**, digita **126** sul tastierino numerico e rilascia **Alt** (**Alt+126**).
 
 **Icone del tempo (♩ e 🎼).** Le icone sono caricate **prima in vettoriale** da `img/vector/` (`tempo_note`, `minima`, `minima_punto`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinte col colore scelto e rasterizzate alla risoluzione reale del dispositivo, quindi restano nitide con lo zoom, in stampa e in PDF. Solo se l'SVG manca si ripiega sul PNG: prima `img/32/<nome>.png`, poi `img/<nome>.png`.
 

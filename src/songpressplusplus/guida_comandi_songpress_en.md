@@ -702,6 +702,8 @@ The optional second parameter `M` specifies the **display mode** for this specif
 
 If `M` is omitted, the mode set in *Insert→ Tempo {tempo:}*... is used.
 
+A `~` before the number means **about** (e.g. `{tempo: ~120}`) and also works with the `tempo_m`, `tempo_s` etc. variants. Insert it with the *Approximate value (~)* checkbox in the dialog or, on Windows, with the ASCII code **Alt+126** (126 on the numeric keypad).
+
 The **icon size** (graphic note or metronome) can be configured in *Tools → Options... → Formatting → Tempo*: available values are 16×16, 24×24, and 32×32 pixels.
 
 ```chordpro
@@ -710,6 +712,7 @@ The **icon size** (graphic note or metronome) can be configured in *Tools → Op
 {tempo: 120,0}      # forced: compact text (♩ = 120)
 {tempo: 120,3}      # forced: metronome icon
 {tempo: 120,-1}     # stored but not displayed
+{tempo: ~120}       # about 120
 ```
 
 ---

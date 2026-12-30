@@ -4028,6 +4028,26 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         if cur and cur['value'].strip():
             txt.SetValue(cur['value'].strip())
 
+        # «Circa»: '~' davanti al valore ({tempo:~125}). La casella e il testo
+        # restano allineati: la '~' si puo' anche scrivere a mano nel campo.
+        cb_approx = wx.CheckBox(d, -1, _("Approximate value (~)"))
+        cb_approx.SetToolTip(_(
+            "Writes '~' before the value, meaning \"about\" (e.g. ~125)."))
+        cb_approx.SetValue(txt.GetValue().lstrip().startswith('~'))
+        vbox.Add(cb_approx, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+
+        def on_approx(e):
+            v = txt.GetValue().strip().lstrip('~').lstrip()
+            txt.ChangeValue(('~' + v) if cb_approx.GetValue() else v)
+            txt.SetFocus()
+            txt.SetInsertionPointEnd()
+        cb_approx.Bind(wx.EVT_CHECKBOX, on_approx)
+
+        def on_tempo_text(e):
+            cb_approx.SetValue(txt.GetValue().lstrip().startswith('~'))
+            e.Skip()
+        txt.Bind(wx.EVT_TEXT, on_tempo_text)
+
         vbox.Add(wx.StaticText(d, -1, _("Display as:")), 0, wx.LEFT | wx.TOP, 8)
 
         # Icone: prima scelta img/vector/<nome>.svg, ripiego img/<nome>.png
@@ -4143,6 +4163,8 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
 
         if d.ShowModal() == wx.ID_OK:
             val = txt.GetValue().strip()
+            if val == '~':      # casella «circa» senza numero: campo vuoto
+                val = ''
             new_name = next((n for n, r in fixed_radios.items()
                              if r.GetValue()), 'tempo')
             if not cb_show.GetValue():

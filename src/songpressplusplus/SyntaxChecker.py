@@ -1251,7 +1251,8 @@ def _make_rename_command_fix(cmd_name: str, line, line_num: int, col: int):
 
 
 # Comandi di tempo: il valore può essere un numero (75) o un intervallo con
-# trattino (75-85, anche con spazi: 75 - 85).
+# trattino (75-85, anche con spazi: 75 - 85), preceduto facoltativamente da
+# '~' = circa (~125, ~75-85).
 _TEMPO_COMMANDS = {"tempo", "tempo_m", "tempo_mp", "tempo_s", "tempo_sp", "tempo_c", "tempo_cp"}
 
 _NUMBER_RANGE_RE = re.compile(r'\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?')
@@ -1273,6 +1274,17 @@ def _is_number_or_range(value: str) -> bool:
         return True
     except ValueError:
         return bool(_NUMBER_RANGE_RE.fullmatch(value))
+
+
+def _is_tempo_value(value: str) -> bool:
+    """Come _is_number_or_range, ma accetta una '~' iniziale (= circa)."""
+    value = value.strip()
+    if value.startswith('~'):
+        value = value[1:].strip()
+        # Dopo la '~' deve esserci una cifra (non un segno o un'altra '~')
+        if not value[:1].isdigit():
+            return False
+    return _is_number_or_range(value)
 
 
 def _validate_command(content: str, line_num: int, col: int,
@@ -1434,8 +1446,8 @@ def _validate_command(content: str, line_num: int, col: int,
             mode_part = mode_part.strip()
 
             # ── Validazione BPM ─────────────────────────────
-            # (accetta anche un intervallo con trattino, es. 75-85)
-            if not _is_number_or_range(bpm_part):
+            # (accetta anche un intervallo con trattino, es. 75-85, e la '~' iniziale = circa)
+            if not _is_tempo_value(bpm_part):
                 result.errors.append(SyntaxError(
                     line=line_num,
                     column=col,
@@ -1475,9 +1487,10 @@ def _validate_command(content: str, line_num: int, col: int,
         if value_to_check is not None:
 
             # I comandi di tempo accettano anche un intervallo con trattino
-            # (es. {tempo_s: 75-85}); gli altri solo un numero.
+            # (es. {tempo_s: 75-85}) e la '~' iniziale = circa (es. {tempo: ~125});
+            # gli altri solo un numero.
             if cmd_name in _TEMPO_COMMANDS:
-                is_ok = _is_number_or_range(value_to_check)
+                is_ok = _is_tempo_value(value_to_check)
             else:
                 try:
                     float(value_to_check)

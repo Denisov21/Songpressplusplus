@@ -371,6 +371,12 @@ msgstr "Tempo"
 msgid "Enter the song tempo (e.g. 120):"
 msgstr "Inserisci il tempo della canzone (es. 120):"
 
+msgid "Approximate value (~)"
+msgstr "Valore approssimativo (~)"
+
+msgid "Writes '~' before the value, meaning \"about\" (e.g. ~125)."
+msgstr "Scrive '~' davanti al valore, col significato di «circa» (es. ~125)."
+
 #: /home/luca/Documenti/dev/Applicazioni/songpress/master/src/songpress/SongpressFrame.py
 msgid "Chord keys"
 msgstr "Tasti accordo"

@@ -926,6 +926,7 @@ The `{tempo:BPM}` directive sets the song's speed in beats per minute. Songpress
 The command *Insert → Tempo {tempo:}…* opens a dialog with two areas:
 
 - **Text field** — enter the BPM value (e.g. `120`). If left empty, a placeholder `{tempo:|}` is inserted with the cursor ready for typing.
+- **Approximate value (~)** — when checked, writes a tilde `~` before the value, meaning "about" (e.g. `{tempo:~125}`).
 - **Display as** — four options arranged in a 2×2 grid:
 
 | Option | Icon / Text | Appearance in preview |
@@ -952,6 +953,20 @@ To force a different mode on a single command without changing the global prefer
 | `-1` | **Metadata** | *(not displayed)* |
 
 If `,M` is omitted, the mode set in the global preferences is used.
+
+**Approximate value — the tilde `~`:**
+
+A `~` before the number marks the tempo as approximate ("about"). It works with `{tempo:}` and all the note variants, including with a range or the `,M` parameter:
+
+```chordpro
+{tempo:~125}
+{tempo:~125,1}
+{tempo_s:~75-85}
+```
+
+On the page and in print the `~` appears before the number (e.g. `♩ = ~125`). The estimated duration in the statistics uses the number without the `~`.
+
+To insert the `~`, check **Approximate value (~)** in the dialog. Alternatively, on Windows, type it with its ASCII code: hold down **Alt**, type **126** on the numeric keypad and release **Alt** (**Alt+126**).
 
 **Tempo icons (♩ and 🎼).** The icons are loaded **vector first** from `img/vector/` (`tempo_note`, `minima`, `minima_punto`, `semiminima`, `semiminima_punto`, `croma`, `croma_punto`, `metronomeWindows`), tinted with the chosen colour and rasterised at the real device resolution, so they stay sharp with zoom, in print and in PDF. Only if the SVG is missing does it fall back to the PNG: first `img/32/<name>.png`, then `img/<name>.png`.
 

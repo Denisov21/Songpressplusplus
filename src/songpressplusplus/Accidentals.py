@@ -4,6 +4,9 @@
 # Purpose:      Bemolli e diesis degli accordi: 'b' e '#' oppure i simboli
 # Created:      2026-12-29
 # License:      GNU GPL v2
+# Author:       Denisov21
+# Copyright:    Denisov21
+# License:      GNU GPL v2
 ###############################################################
 #
 # Nel file .crd restano SEMPRE 'b' e '#' (ChordPro, trasposizione, ricerca della

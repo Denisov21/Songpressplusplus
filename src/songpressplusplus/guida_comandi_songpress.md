@@ -723,6 +723,8 @@ Il secondo parametro opzionale `M` specifica la **modalità di visualizzazione**
 
 Se `M` è omesso, viene usata la modalità impostata in *Inserisci→ Tempo {tempo:}...*.
 
+Una `~` davanti al numero significa **circa** (es. `{tempo: ~120}`) e vale anche per le varianti `tempo_m`, `tempo_s` ecc. Si inserisce con la casella *Valore approssimativo (~)* del dialogo oppure, su Windows, col codice ASCII **Alt+126** (126 sul tastierino numerico).
+
 La **dimensione dell'icona** (nota grafica o metronomo) è configurabile in *Strumenti → Opzioni... → Formattazione → Tempo*: valori disponibili 16×16, 24×24, 32×32 pixel.
 
 ```chordpro
@@ -731,6 +733,7 @@ La **dimensione dell'icona** (nota grafica o metronomo) è configurabile in *Str
 {tempo: 120,0}      # forza: testo compatto (♩ = 120)
 {tempo: 120,3}      # forza: icona metronomo
 {tempo: 120,-1}     # memorizzato ma non visualizzato
+{tempo: ~120}       # circa 120
 ```
 
 ---
