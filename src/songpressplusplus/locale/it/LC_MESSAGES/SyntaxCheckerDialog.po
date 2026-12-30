@@ -56,8 +56,8 @@ msgstr "Vai alla riga"
 
 #. Hint shown under the header of the error list
 #: SyntaxCheckerDialog.py
-msgid "Click an error to highlight its line in the editor."
-msgstr "Fai clic su un errore per evidenziarne la riga nell'editor."
+msgid "Select an item to highlight its line in the editor."
+msgstr "Seleziona una voce per evidenziarne la riga nell'editor."
 
 #. Label of the colour picker used to highlight the error line in the editor
 #: SyntaxCheckerDialog.py

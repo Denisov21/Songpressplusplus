@@ -273,7 +273,7 @@ class SyntaxCheckerDialog(wx.Dialog):
         font.SetWeight(wx.FONTWEIGHT_BOLD)
         font.SetPointSize(font.GetPointSize() + 2)
         header.SetFont(font)
-        hint = wx.StaticText(band, label=_("Click an error to highlight its line in the editor."))
+        hint = wx.StaticText(band, label=_("Select an item to highlight its line in the editor."))
         hint.SetForegroundColour(wx.Colour(90, 90, 90))
 
         texts = wx.BoxSizer(wx.VERTICAL)
@@ -337,6 +337,10 @@ class SyntaxCheckerDialog(wx.Dialog):
 
     def _on_list_resize(self, event):
         """Keeps the Description column filling the remaining list width."""
+        self._fill_description_column()
+        event.Skip()
+
+    def _fill_description_column(self):
         total = self._list.GetClientSize().width
         fixed = (self._list.GetColumnWidth(0)
                  + self._list.GetColumnWidth(1)
@@ -344,7 +348,6 @@ class SyntaxCheckerDialog(wx.Dialog):
         remaining = total - fixed
         if remaining > 0:
             self._list.SetColumnWidth(3, remaining)
-        event.Skip()
 
     def _on_fit_width(self, _event):
         """Resize the dialog horizontally so the Description column fits the longest text."""
@@ -366,23 +369,31 @@ class SyntaxCheckerDialog(wx.Dialog):
         col1_w = self._list.GetColumnWidth(1)   # Line
         col2_w = self._list.GetColumnWidth(2)   # Column
         fixed_cols_w = col0_w + col1_w + col2_w
-        # cell padding (~ 8 px) + vertical scrollbar + list border
-        desc_col_w   = max_desc_px + 8
-        scrollbar_w  = wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X)
-        list_chrome  = scrollbar_w + 4   # 2 px border each side
-        dialog_extra = 32                # outer margins (10+10) + panel border
 
-        needed_w = fixed_cols_w + desc_col_w + list_chrome + dialog_extra
-        target_w = max(needed_w, 550)    # never shrink below the minimum
+        # Description column: text + cell padding. The native autosize is also
+        # asked, in case the list draws the text wider than the DC measures it.
+        desc_col_w = max_desc_px + self.FromDIP(24)
+        self._list.SetColumnWidth(3, wx.LIST_AUTOSIZE)
+        desc_col_w = max(desc_col_w, self._list.GetColumnWidth(3))
 
-        _cur_w, cur_h = self.GetSize()
-        if target_w == _cur_w:
-            return
-        self.SetSize(target_w, cur_h)
+        # Everything around the columns: window frame, list margins in the
+        # sizer (14 + 14), list border and room for a vertical scrollbar.
+        frame_w = max(0, self.GetSize().width - self.GetClientSize().width)
+        scrollbar_w = max(0, wx.SystemSettings.GetMetric(wx.SYS_VSCROLL_X))
+        chrome_w = frame_w + 28 + 4 + scrollbar_w
+
+        target_w = max(fixed_cols_w + desc_col_w + chrome_w, 550)
+        # Never wider than the screen
+        display = wx.Display.GetFromWindow(self.GetParent() or self)
+        if display != wx.NOT_FOUND:
+            target_w = min(target_w, wx.Display(display).GetClientArea().width)
+
+        cur_w, cur_h = self.GetSize()
+        if target_w != cur_w:
+            self.SetSize(target_w, cur_h)
+            self.Layout()
         # Let the Description column fill the new list width
-        list_inner = target_w - dialog_extra - list_chrome - fixed_cols_w
-        self._list.SetColumnWidth(3, max(list_inner, desc_col_w))
-        self.Layout()
+        self._fill_description_column()
 
     def _on_item_selected(self, event):
         # Evidenzia subito la riga dell'errore nell'editor
