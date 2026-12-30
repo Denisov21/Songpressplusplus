@@ -393,6 +393,12 @@ msgstr "{beats_time}: accordo non riconosciuto '%s'"
 msgid "{taste}: unrecognized chord '%s'"
 msgstr "{taste}: accordo non riconosciuto '%s'"
 
+#. Valid chord type that the {taste:}/{fingering:} keyboards cannot draw (e.g. DO7b9)
+#. %s = directive ("{taste}" or "{fingering}"), %s = chord name
+#: SyntaxChecker.py
+msgid "%s: chord '%s' is not supported, the keyboard is not drawn"
+msgstr "%s: l'accordo '%s' non è supportato, la tastiera non viene disegnata"
+
 #. The beat count after '=' is missing entirely
 #. %s = chord name
 #: SyntaxChecker.py

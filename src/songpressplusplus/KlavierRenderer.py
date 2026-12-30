@@ -54,7 +54,8 @@ _ENGLISH_NOTES = [
 ]
 
 # Suffissi accordo supportati -> intervalli. Il suffisso deve coincidere per
-# intero: 'add11', '6', '9'... non sono in tabella e l'accordo non si disegna.
+# intero: '7b9', 'maj9'... non sono in tabella e l'accordo non si disegna.
+# La tastiera e' di una sola ottava: 9 e 11 cadono sui tasti 2 e 5.
 _CHORD_INTERVALS = [
     ('maj7',  [0, 4, 7, 11]),
     ('maj',   [0, 4, 7]),
@@ -69,6 +70,14 @@ _CHORD_INTERVALS = [
     ('sus2',  [0, 2, 7]),
     ('7',     [0, 4, 7, 10]),
     ('5',     [0, 7]),
+    ('6',     [0, 4, 7, 9]),
+    ('m6',    [0, 3, 7, 9]),
+    ('9',     [0, 4, 7, 10, 2]),
+    ('m9',    [0, 3, 7, 10, 2]),
+    ('add9',  [0, 4, 7, 2]),
+    ('madd9', [0, 3, 7, 2]),
+    ('add11', [0, 4, 7, 5]),
+    ('madd11', [0, 3, 7, 5]),
     ('7+',    [0, 4, 7, 11]),   # maj7 nella notazione italiana
     ('4',     [0, 5, 7]),       # sus4 nella notazione italiana
     ('',      [0, 4, 7]),
@@ -340,7 +349,7 @@ def parse_chord(chord_str):
     """
     Analizza una stringa accordo (notazione italiana o inglese).
     Restituisce (root_semitone, intervals), oppure None se la nota o il tipo
-    di accordo non sono supportati (es. 'DOadd11'): meglio nessuna tastiera
+    di accordo non sono supportati (es. 'DO7b9'): meglio nessuna tastiera
     che una con le note sbagliate.
     """
     # Freccia di direzione in coda (DO^ / DOv): non fa parte del nome
@@ -350,7 +359,9 @@ def parse_chord(chord_str):
     rest = ''
 
     # Prova prima notazione italiana
-    for note_str, semitone in _ITALIAN_NOTES:
+    # ("Fadd9" / "Faug" sono F + add9 / aug, non FA + "dd9" / "ug")
+    italian = [] if re.match(r'f(add|aug)', sl) else _ITALIAN_NOTES
+    for note_str, semitone in italian:
         if sl.startswith(note_str):
             root = semitone
             rest = s[len(note_str):]

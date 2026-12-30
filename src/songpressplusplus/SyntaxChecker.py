@@ -16,7 +16,7 @@ import wx
 
 from .ChordArrow import split_arrow
 from .SongTokenizer import SongTokenizer
-from .KlavierRenderer import _MIDDLE_C_MODES
+from .KlavierRenderer import _MIDDLE_C_MODES, chord_keys
 from . import Voicing as _Voicing
 from . import KeySignature as _KeySignature
 
@@ -64,6 +64,9 @@ class SyntaxError:
 class SyntaxCheckResult:
     """Overall result of the syntax check."""
     errors: List[SyntaxError] = field(default_factory=list)
+    # Notazioni del programma (la prima e' quella corrente): servono a sapere se
+    # le tastiere {taste:}/{fingering:} riconoscono l'accordo cosi' com'e' scritto.
+    notations: Optional[list] = None
 
     @property
     def is_valid(self) -> bool:
@@ -384,12 +387,36 @@ def _check_chord_name(content: str, line_num: int, col: int,
         ))
 
 
+def _keyboard_chord_keys(chord: str, line_num: int, col: int,
+                         result: SyntaxCheckResult, directive: str):
+    """
+    Semitoni dell'accordo come li disegna la tastiera (KlavierRenderer), None
+    se la tastiera non viene disegnata. In quel caso aggiunge un avvertimento:
+    nome non riconosciuto (Xyz) oppure tipo di accordo valido ma non supportato
+    dalle tastiere (DO7b9, DOmaj9, DO7sus4...).
+    """
+    keys = chord_keys(chord, result.notations)
+    if keys is not None:
+        return set(keys)
+    if _parse_chord_semitones(chord) is None:
+        if directive == "{taste}":
+            msg = _("{taste}: unrecognized chord '%s'") % chord
+        else:
+            msg = _("{fingering}: unrecognized chord '%s'") % chord
+    else:
+        msg = _("%s: chord '%s' is not supported, the keyboard is not drawn") % (
+            directive, chord)
+    result.errors.append(SyntaxError(
+        line=line_num, column=col, message=msg, severity=SEVERITY_WARNING))
+    return None
+
+
 def _validate_taste(cmd_value: str, line_num: int, col: int,
                     result: SyntaxCheckResult):
     """
     Valida il valore di {taste: ...}: un nome di accordo (o più, separati da
     spazi/virgole) più le eventuali opzioni tastiera start= / octave=.
-    Ogni nome di accordo deve essere riconosciuto.
+    Ogni accordo deve essere riconosciuto e supportato dalle tastiere.
     """
     tokens = [t for t in re.split(r'[\s,]+', cmd_value.strip()) if t]
     kbd_opts_seen = set()
@@ -398,12 +425,7 @@ def _validate_taste(cmd_value: str, line_num: int, col: int,
         if _validate_kbd_option(token, line_num, col, result,
                                 kbd_opts_seen, "{taste}"):
             continue
-        if _parse_chord_semitones(token) is None:
-            result.errors.append(SyntaxError(
-                line=line_num, column=col,
-                message=_("{taste}: unrecognized chord '%s'") % token,
-                severity=SEVERITY_WARNING
-            ))
+        _keyboard_chord_keys(token, line_num, col, result, "{taste}")
 
 
 def _validate_fingering(cmd_value: str, line_num: int, col: int,
@@ -412,7 +434,7 @@ def _validate_fingering(cmd_value: str, line_num: int, col: int,
     Valida il valore di {fingering: ...}.
 
     Controlli:
-    1. Il primo token deve essere un accordo riconosciuto, oppure il segnaposto
+    1. Il primo token deve essere un accordo supportato, oppure il segnaposto
        '-' (modalita' "solo note": nessun accordo, si scelgono le note).
     2. I token successivi devono avere il formato  N=NomeNota  (N intero 1-5,
        oppure 0 = solo puntino sul tasto, solo con '-')
@@ -430,14 +452,10 @@ def _validate_fingering(cmd_value: str, line_num: int, col: int,
 
     chord_name = parts[0]
     notes_only = (chord_name == '-')   # modalita' "solo note"
-    chord_semitones = None if notes_only else _parse_chord_semitones(chord_name)
+    chord_semitones = None if notes_only else _keyboard_chord_keys(
+        chord_name, line_num, col, result, "{fingering}")
 
     if chord_semitones is None and not notes_only:
-        result.errors.append(SyntaxError(
-            line=line_num, column=col,
-            message=_("{fingering}: unrecognized chord '%s'") % chord_name,
-            severity=SEVERITY_WARNING
-        ))
         return   # senza accordo valido non ha senso continuare
 
     # Parsa le assegnazioni dito=nota (e i token hand=, start=, octave= opzionali)
@@ -685,8 +703,8 @@ def check_print_options_text(text):
     return out
 
 
-def check(text: str) -> SyntaxCheckResult:
-    result = SyntaxCheckResult()
+def check(text: str, notations=None) -> SyntaxCheckResult:
+    result = SyntaxCheckResult(notations=notations)
     lines = text.splitlines()
 
     # Riga delle impostazioni di stampa «# {print_options: ...}»: e' un

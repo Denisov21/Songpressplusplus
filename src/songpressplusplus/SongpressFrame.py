@@ -2897,7 +2897,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
         position = None      # dove riaprire il dialogo dopo una correzione
         select_index = None  # riga della lista da riselezionare
         while True:
-            result = syntax_check(self.text.GetText())
+            result = syntax_check(self.text.GetText(), self.pref.notations)
             self._ClearSyntaxHighlight()
             dlg = SyntaxCheckerDialog(self.frame, result, self.config,
                                       on_fix=self._ApplySyntaxFix,
