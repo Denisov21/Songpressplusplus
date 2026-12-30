@@ -9446,6 +9446,7 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
             hideGrid       : {start_of_grid} / {sog} / {grid} ... {end_of_grid}
             hideTempo      : {tempo_m} / {tempo_mp} / {tempo_s} / {tempo_sp} / {tempo_c} / {tempo_cp}
             hideTime       : {time}
+            hideKeySig     : {keysig: ...}      (armatura di chiave)
             hideImage      : {image: ...}
             hideTransposerImage : {start_of_tab: TP} ... {end_of_tab}
             hideFingering  : {fingering: ...}   (tastiera con diteggiatura)
@@ -9499,6 +9500,20 @@ class SongpressFrame(SDIMainFrame, PrintManager, CopyAIBeatsPromptMixin, Voicing
                 .replace(r'\U0001D13D', '\U0001D13D'),
                 ' ', text, flags=re.IGNORECASE)
             text = re.sub(r'^[ \t]+$', '', text, flags=re.MULTILINE)
+
+        # Armatura di chiave {keysig: ...}: si toglie solo la direttiva, cosi'
+        # un {time:} sulla stessa riga resta; la riga sparisce se resta vuota.
+        if getattr(self.pref, 'hideKeySig', False):
+            _keysig_re = re.compile(r'\{\s*keysig\s*(?::[^}]*)?\}', re.IGNORECASE)
+            kept = []
+            for line in text.split('\n'):
+                new = _keysig_re.sub('', line)
+                if new != line:
+                    if not new.strip() or new.lstrip().startswith('#'):
+                        continue
+                    line = new
+                kept.append(line)
+            text = '\n'.join(kept)
 
         if not open_tags and not single_tags and not hide_tp:
             return text

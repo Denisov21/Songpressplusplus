@@ -2445,7 +2445,7 @@ Contiene tre gruppi già descritti in dettaglio nei capitoli *Opzioni Pagina*, *
 
 - **Pagina Songpress++** — Doppio clic porta il focus all'editor (✓), Dimensione minima pannello 370×520 (✓), Mostra indicatore pagina (✓), Ritarda aggiornamento durante la digitazione — debounce (✓), Sfondo grigio (✓).
 - **Stampa** — Aggiornamento in tempo reale dello stato duplex/colore nell'anteprima ogni 1,5 s (✓), Chiedi quale stampante usare quando apri le impostazioni del driver (✓), Mantieni l'anteprima di stampa sempre in primo piano (☐), Mostra anteprima di stampa prima di stampare (✓).
-- **Nessun accordo: blocchi da nascondere** — Accordi di intro, Bridge, Griglia, Indicazione di tempo `{time}`, Tempo `{tempo_*}`, Simboli musicali `{textsize:N}𝄽{textsize}` (tutti ☐).
+- **Nessun accordo: blocchi da nascondere** — Accordi di intro, Bridge, Griglia, Indicazione di tempo `{time}`, Armatura di chiave `{keysig:}`, Tempo `{tempo_*}`, Simboli musicali `{textsize:N}𝄽{textsize}` (tutti ☐).
 
 ---
 
@@ -3280,13 +3280,14 @@ Le opzioni si trovano in **Strumenti → Opzioni... → scheda Pagina Songpress+
 | **Griglia `{start_of_grid}`\`{end_of_grid}`** | ☐ | Nasconde i blocchi griglia accordi quando gli accordi sono disabilitati (copre anche le forme `{sog}`, `{grid}`) |
 | **Tempo `{tempo_m}`\`{tempo_mp}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Nasconde tutte le direttive di indicazione del tempo quando gli accordi sono disabilitati |
 | **Indicazione di tempo `{time}`** | ☐ | Nasconde le direttive `{time:…}` (indicazione metrica, es. `4/4`) quando gli accordi sono disabilitati |
+| **Armatura di chiave `{keysig:}`** | ☐ | Nasconde le direttive `{keysig:…}` (diesis o bemolli in chiave, es. `3#`) quando gli accordi sono disabilitati; un eventuale `{time:…}` sulla stessa riga resta |
 | **Simboli musicali `{textsize:N}𝄽{textsize}`** | ☐ | Nasconde i simboli musicali `{textsize:N}𝄽{textsize}` (con qualsiasi dimensione `N`) e gli spazi che li circondano quando gli accordi sono disabilitati |
 
 > **Nota:** le checkbox agiscono **esclusivamente** quando lo slider Mostra accordi è su *Nessuno* (valore 0). Con le altre modalità (*Solo prima strofa*, *Intera canzone*) i blocchi vengono sempre visualizzati normalmente, indipendentemente da queste impostazioni.
 
 > **Nota:** il filtro agisce sul testo passato al renderer prima del ridisegno. Il documento sorgente nell'editor non viene mai modificato.
 
-> **Nota tecnica:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` sono **blocchi paired** (apertura + contenuto + chiusura): l'intera sezione viene soppressa. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` e `{time}` sono invece **direttive singole**: viene rimossa soltanto la riga che le contiene. I simboli musicali `{textsize:N}𝄽{textsize}` non sono un blocco né una riga a sé: viene rimosso solo il simbolo (con gli spazi attorno), il resto della riga resta.
+> **Nota tecnica:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` sono **blocchi paired** (apertura + contenuto + chiusura): l'intera sezione viene soppressa. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` e `{time}` sono invece **direttive singole**: viene rimossa soltanto la riga che le contiene. Di `{keysig:}` viene rimossa solo la direttiva, e la riga se resta vuota. I simboli musicali `{textsize:N}𝄽{textsize}` non sono un blocco né una riga a sé: viene rimosso solo il simbolo (con gli spazi attorno), il resto della riga resta.
 
 ### Compatibilità di `{new_song}` con i filtri accordi
 

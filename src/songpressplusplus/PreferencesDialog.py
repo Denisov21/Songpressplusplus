@@ -1389,6 +1389,15 @@ class PreferencesDialog(wx.Dialog):
         )
         grpNoChords.Add(self.hideTimeCB, 0, wx.ALL, 5)
 
+        self.hideKeySigCB = wx.CheckBox(
+            _boxNoChords, wx.ID_ANY,
+            _(u"Key signature  {keysig:}")
+        )
+        self.hideKeySigCB.SetToolTip(
+            _(u"Hide {keysig:...} directives when no chords are shown.")
+        )
+        grpNoChords.Add(self.hideKeySigCB, 0, wx.ALL, 5)
+
         self.hideTempoCB = wx.CheckBox(
             _boxNoChords, wx.ID_ANY,
             _(u"Tempo  {tempo_m}\\{tempo_mp}\\{tempo_s}\\{tempo_sp}\\{tempo_c}\\{tempo_cp}")

@@ -816,6 +816,12 @@ msgstr "Questo non è un file di opzioni di Songpress++."
 msgid "Time signature  {time}"
 msgstr "Indicazione di tempo  {time}"
 
+msgid "Key signature  {keysig:}"
+msgstr "Armatura di chiave  {keysig:}"
+
+msgid "Hide {keysig:...} directives when no chords are shown."
+msgstr "Nasconde le direttive {keysig:...} quando gli accordi sono disabilitati."
+
 msgid "Title and structure"
 msgstr "Titolo e struttura"
 

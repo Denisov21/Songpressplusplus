@@ -2417,7 +2417,7 @@ Holds three groups already described in detail in the *Page options*, *Printing 
 
 - **Songpress++ Page** — Double-click jumps to the editor (✓), Minimum panel size 370×520 (✓), Show page indicator (✓), Delay preview refresh while typing — debounce (✓), Grey background (✓).
 - **Print** — Live update of duplex/colour status in the print preview every 1.5 s (✓), Ask which printer to use when opening the driver settings (✓), Keep print preview always on top (☐), Show print preview before printing (✓).
-- **No chords: blocks to hide** — Intro chords, Bridge, Grid, Time signature `{time}`, Tempo `{tempo_*}`, Musical symbols `{textsize:N}𝄽{textsize}` (all ☐).
+- **No chords: blocks to hide** — Intro chords, Bridge, Grid, Time signature `{time}`, Key signature `{keysig:}`, Tempo `{tempo_*}`, Musical symbols `{textsize:N}𝄽{textsize}` (all ☐).
 
 ---
 
@@ -3252,13 +3252,14 @@ Options are found in **Tools → Options... → Songpress++ Page tab → No chor
 | **Grid `{start_of_grid}`\`{end_of_grid}`** | ☐ | Hides chord grid blocks when chords are disabled (also covers `{sog}`, `{grid}`) |
 | **Tempo `{tempo_m}`\`{tempo_mp}`\`{tempo_s}`\`{tempo_sp}`\`{tempo_c}`\`{tempo_cp}`\`{tempo_label}`** | ☐ | Hides all tempo directives when chords are disabled |
 | **Time signature `{time}`** | ☐ | Hides `{time:…}` directives (e.g. `4/4`) when chords are disabled |
+| **Key signature `{keysig:}`** | ☐ | Hides `{keysig:…}` directives (sharps or flats, e.g. `3#`) when chords are disabled; a `{time:…}` on the same line is kept |
 | **Musical symbols `{textsize:N}𝄽{textsize}`** | ☐ | Hides the musical symbols `{textsize:N}𝄽{textsize}` (any size `N`) and the spaces around them when chords are disabled |
 
 > **Note:** the checkboxes take effect **only** when the Show chords slider is set to *None* (value 0). With the other modes (*First verse only*, *Entire song*) blocks are always rendered normally, regardless of these settings.
 
 > **Note:** the filter acts on the text passed to the renderer before each redraw. The source document in the editor is never modified.
 
-> **Technical note:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` are **paired blocks** (open tag + content + close tag): the entire section is suppressed. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` and `{time}` are **single directives**: only the line containing them is removed. The musical symbols `{textsize:N}𝄽{textsize}` are neither a block nor a line of their own: only the symbol (with the spaces around it) is removed, the rest of the line stays.
+> **Technical note:** `{start_chord}`, `{start_bridge}`, `{start_of_grid}` are **paired blocks** (open tag + content + close tag): the entire section is suppressed. `{tempo_m}`, `{tempo_mp}`, `{tempo_s}`, `{tempo_sp}`, `{tempo_c}`, `{tempo_cp}`, `{tempo_label}` and `{time}` are **single directives**: only the line containing them is removed. For `{keysig:}` only the directive is removed, and the line too if nothing else is left. The musical symbols `{textsize:N}𝄽{textsize}` are neither a block nor a line of their own: only the symbol (with the spaces around it) is removed, the rest of the line stays.
 
 ### `{new_song}` compatibility with chord filters
 
