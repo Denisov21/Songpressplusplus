@@ -1160,8 +1160,7 @@ def _make_decorator(frame_obj):
         dec = copy.copy(frame_obj.pref.decorator)
     else:
         dec = SongDecorator()
-    dec.chord_sup_print = True         # DO7: apice piu' marcato, come in stampa
-    dec.chord_sup_print_bold = _has_bold_chord_font(frame_obj)
+    dec.chord_sup_bold = _has_bold_chord_font(frame_obj)
     return dec
 
 

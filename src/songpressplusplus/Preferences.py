@@ -1007,6 +1007,12 @@ class Preferences(object):
         # Suffisso degli accordi: 'full' = grandezza intera, 'super' = in apice
         s = (self.config.Read('chord_suffix_style') or '').strip()
         self.chordSuffixStyle = s if s in ('full', 'super') else 'full'
+        # Grandezza dell'apice, in % del nome dell'accordo
+        try:
+            v = self.config.ReadInt('chord_sup_size_pct', 80)
+        except Exception:
+            v = 80
+        self.chordSupSizePct = max(50, min(int(v), 90))
         old = (self.config.Read('chord_arrow_colour') or '').strip()   # compat. versione precedente
         for name, key, default in (('Up', 'chord_arrow_up_colour', old),
                                    ('Down', 'chord_arrow_down_colour', old)):
@@ -1026,6 +1032,7 @@ class Preferences(object):
         self.config.Write('chord_flat_style', _flat if _flat in ('letter', 'symbol') else 'letter')
         _suf = getattr(self, 'chordSuffixStyle', 'full')
         self.config.Write('chord_suffix_style', _suf if _suf in ('full', 'super') else 'full')
+        self.config.WriteInt('chord_sup_size_pct', max(50, min(int(getattr(self, 'chordSupSizePct', 80)), 90)))
         self.config.Write('chord_arrow_up_colour', getattr(self, 'chordArrowUpColourHex', '') or '')
         self.config.Write('chord_arrow_down_colour', getattr(self, 'chordArrowDownColourHex', '') or '')
         self.config.SetPath('/')

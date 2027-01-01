@@ -223,11 +223,11 @@ class SongDecorator(object):
         # Suffisso degli accordi (7, maj7, sus4...): 'full' = grandezza intera,
         # 'super' = piccolo in apice. Riletto a ogni render
         self.chord_suffix_style = 'full'
-        # True su carta e PDF: suffisso in apice piu' grande e in grassetto, che
-        # a corpo piccolo resta leggibile. Lo impostano PrintDialog e PdfExporter
-        # sulla LORO copia del decorator; la pagina Songpress++ non cambia.
-        self.chord_sup_print = False
-        self.chord_sup_print_bold = True
+        # Corpo dell'apice in % dell'accordo (Opzioni). Riletto a ogni render
+        self.chord_sup_pct = 80
+        # Suffisso in apice in grassetto, leggibile anche a corpo piccolo.
+        # PdfExporter lo toglie se il font non ha il file del grassetto.
+        self.chord_sup_bold = True
         # {time: N/M}: True = numeri sovrapposti senza lineetta (come sul rigo),
         # False = frazione con la lineetta. Riletta a ogni render
         self.time_hide_line = True
@@ -314,8 +314,6 @@ class SongDecorator(object):
     # ── Suffisso degli accordi in apice (DO7 -> DO + 7 piccolo in alto) ─────────
     # Solo resa grafica: il testo dell'accordo non cambia. Misura e disegno
     # passano da _ChordRuns, cosi' la larghezza riservata e' quella disegnata.
-    CHORD_SUP_SCALE = 0.68   # corpo dell'apice rispetto all'accordo
-    CHORD_SUP_SCALE_PRINT = 0.80   # idem, in stampa e nei PDF
     CHORD_SUP_RAISE = 0.30   # sollevamento, in frazione dell'altezza sopra la linea di base
 
     def _ChordRuns(self, text, font):
@@ -332,12 +330,9 @@ class SongDecorator(object):
         if not symbols and not any(sup for _s, sup in runs):
             return None
         small = wx.Font(font)
-        scale = self.CHORD_SUP_SCALE
-        if self.chord_sup_print:
-            scale = self.CHORD_SUP_SCALE_PRINT
-            if self.chord_sup_print_bold and small.GetNumericWeight() < 600:
-                small.SetWeight(wx.FONTWEIGHT_BOLD)
-        small.SetPointSize(max(5, int(round(font.GetPointSize() * scale))))
+        if self.chord_sup_bold and small.GetNumericWeight() < 600:
+            small.SetWeight(wx.FONTWEIGHT_BOLD)
+        small.SetPointSize(max(5, int(round(font.GetPointSize() * self.chord_sup_pct / 100.0))))
         small.SetUnderlined(False)
         self.dc.SetFont(small)
         _w, h, desc, _l = self.dc.GetFullTextExtent('Mg')
@@ -2211,6 +2206,20 @@ class SongDecorator(object):
         except Exception:
             return 'full'
 
+    def _read_chord_sup_pct(self):
+        """Grandezza dell'apice, 50-90 % dell'accordo (default 80): Opzioni ->
+        Formattazione (wx.Config /Rendering)."""
+        try:
+            cfg = wx.Config.Get()
+            old = cfg.GetPath()
+            try:
+                cfg.SetPath('/Rendering')
+                return max(50, min(int(cfg.ReadInt('chord_sup_size_pct', 80)), 90))
+            finally:
+                cfg.SetPath(old)
+        except Exception:
+            return 80
+
     def _read_smp_oversample(self):
         """Pavimento di sovracampionamento SMP scelto dall'utente (1..4).
         Riletto a ogni render (come l'abbassamento) così un cambio in Preferenze
@@ -3102,6 +3111,7 @@ class SongDecorator(object):
         self.chord_arrow_pos = self._read_chord_arrow_pos()
         self.chord_arrow_show = self._read_chord_arrow_show()
         self.chord_suffix_style = self._read_chord_suffix_style()
+        self.chord_sup_pct = self._read_chord_sup_pct()
         self.time_hide_line = self._read_time_hide_line()
         self.InitDraw()
         self.LayoutCompose()

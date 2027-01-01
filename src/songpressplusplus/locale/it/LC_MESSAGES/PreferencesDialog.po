@@ -1164,6 +1164,9 @@ msgstr "Grandezza intera (DO7)"
 msgid "Superscript (C⁷)"
 msgstr "In apice (DO⁷)"
 
+msgid "Size of the superscript suffix compared with the chord name (50-90%), on the page, in print and in PDF. Default: 80."
+msgstr "Grandezza dell'apice rispetto al nome dell'accordo (50-90%), in pagina, in stampa e nel PDF. Predefinito: 80."
+
 msgid "Draw the whole chord name at the same size"
 msgstr "Scrive tutto l'accordo alla stessa grandezza"
 

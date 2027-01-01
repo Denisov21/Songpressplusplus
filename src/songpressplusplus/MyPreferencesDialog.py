@@ -168,6 +168,10 @@ class MyPreferencesDialog(PreferencesDialog):
         if hasattr(self, 'chordSuffixSuper'):
             _sup = getattr(self.pref, 'chordSuffixStyle', 'full') == 'super'
             (self.chordSuffixSuper if _sup else self.chordSuffixFull).SetValue(True)
+            self.chordSupSizeSpin.SetValue(getattr(self.pref, 'chordSupSizePct', 80))
+            self._UpdateChordSupSizeEnable()
+            self.chordSuffixFull.Bind(wx.EVT_RADIOBUTTON, self._UpdateChordSupSizeEnable)
+            self.chordSuffixSuper.Bind(wx.EVT_RADIOBUTTON, self._UpdateChordSupSizeEnable)
 
         # Chord arrow (size + colour)
         if hasattr(self, 'chordArrowSizeSpin'):
@@ -702,6 +706,14 @@ class MyPreferencesDialog(PreferencesDialog):
             self.fingerNumColourSwatch.SetBackgroundColour(chosen)
             self.fingerNumColourSwatch.Refresh()
         dlg.Destroy()
+
+    def _UpdateChordSupSizeEnable(self, evt=None):
+        """La grandezza dell'apice serve solo con «In apice»."""
+        on = self.chordSuffixSuper.GetValue()
+        self.labelChordSupSize.Enable(on)
+        self.chordSupSizeSpin.Enable(on)
+        if evt is not None:
+            evt.Skip()
 
     def _UpdateChordArrowEnable(self, d):
         on = getattr(self, 'chordArrow%sColourCB' % d).GetValue()
@@ -2273,6 +2285,7 @@ class MyPreferencesDialog(PreferencesDialog):
             self.pref.chordFlatStyle = 'symbol' if self.chordFlatSymbol.GetValue() else 'letter'
         if hasattr(self, 'chordSuffixSuper'):
             self.pref.chordSuffixStyle = 'super' if self.chordSuffixSuper.GetValue() else 'full'
+            self.pref.chordSupSizePct = max(50, min(int(self.chordSupSizeSpin.GetValue()), 90))
         if hasattr(self, 'chordArrowSizeSpin'):
             self.pref.chordArrowSizePct = max(30, min(int(self.chordArrowSizeSpin.GetValue()), 150))
             self.pref.chordArrowPos = 'beats' if self.chordArrowPosBeats.GetValue() else 'chord'

@@ -701,7 +701,13 @@ class PreferencesDialog(wx.Dialog):
         self.chordSuffixSuper = wx.RadioButton(_boxChords, wx.ID_ANY, _(u"Superscript (C\u2077)"))
         self.chordSuffixSuper.SetToolTip(_(u"Draw the whole suffix (7, maj7, sus4, add9...) smaller and raised. The root, the minor sign and the bass note stay at full size. The song text does not change."))
         bSizerSuffix.Add(self.chordSuffixFull, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
-        bSizerSuffix.Add(self.chordSuffixSuper, 0, wx.ALIGN_CENTER_VERTICAL)
+        bSizerSuffix.Add(self.chordSuffixSuper, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        # Grandezza dell'apice (% del nome dell'accordo): attiva solo con «In apice»
+        self.chordSupSizeSpin = wx.SpinCtrl(_boxChords, wx.ID_ANY, "80", wx.DefaultPosition, wx.Size(70 + _SPIN_EXTRA_WIDTH, -1), wx.SP_ARROW_KEYS, 50, 90, 80)
+        self.chordSupSizeSpin.SetToolTip(_(u"Size of the superscript suffix compared with the chord name (50-90%), on the page, in print and in PDF. Default: 80."))
+        bSizerSuffix.Add(self.chordSupSizeSpin, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 3)
+        self.labelChordSupSize = wx.StaticText(_boxChords, wx.ID_ANY, u"%")
+        bSizerSuffix.Add(self.labelChordSupSize, 0, wx.ALIGN_CENTER_VERTICAL)
         grpChords.Add(bSizerSuffix, 0, wx.EXPAND | wx.ALL, 5)
 
         # Bemolli e diesis degli accordi: 'b' e '#' come nel file, o simboli

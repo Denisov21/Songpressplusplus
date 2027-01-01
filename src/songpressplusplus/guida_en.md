@@ -212,7 +212,7 @@ Chords are inserted in the text with square brackets, immediately before the syl
 *Options → Format → Chords and keyboard → Chord numbers and suffixes* sets how to draw what follows the chord name:
 
 - **Full size (C7)** — default
-- **Superscript (C⁷)** — the whole suffix (`7`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) is smaller and raised
+- **Superscript (C⁷)** — the whole suffix (`7`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) is smaller, raised and bold. The **%** box next to it sets how big it is compared with the chord: 50 to 90, default 80 (page, print and PDF)
 
 The root with its `#` or `b`, the minor sign (`m` or `-`) and the bass note (`/G`) stay at full size. It applies to the page, grids, print, PDF and HTML export; in the song you still write `[C7]`. Text in brackets that is not recognised as a chord is left as it is. Names under keyboards and guitar diagrams stay at full size.
 
@@ -2370,7 +2370,7 @@ Below, the scrollable **chord simplification** panel has one slider per chord gr
 | **Keyboard size (%)** | 100 | Size of the keyboards at the bottom of the page (50–200). Lower values fit more of them on each row. Applies to preview and print; for a single song it can be changed for printing only (see *Print Options*). |
 | **Finger number colour** | `#1A1A1A` | Colour of `{fingering:}` numbers. |
 | **Flats and sharps in chords** | Letters b and # | How flats and sharps are written on the page: *Letters b and # (Bb, F#)*, as in the file, or *Symbols ♭ and ♯ (B♭, F♯)*. Applies to chords, grids, `{voicing:}` notes, key, keyboards and diagrams, on the page, in print, PDF and HTML. The song file is not changed: in the editor you always type `b` and `#`, which TAB export also keeps. |
-| **Chord numbers and suffixes** | Full size (C7) | *Full size (C7)* or *Superscript (C⁷)*: with the second choice the whole suffix (`7`, `maj7`, `sus4`, `add9`…) is drawn smaller and raised. |
+| **Chord numbers and suffixes** | Full size (C7) | *Full size (C7)* or *Superscript (C⁷)*: with the second choice the whole suffix (`7`, `maj7`, `sus4`, `add9`…) is drawn smaller and raised; the **%** box sets how big it is (50–90, default 80). |
 | **Chord arrow size (%)** | 90 | Size of the `[C^]` / `[Cv]` direction arrow, as a percentage of the chord height (30–150). |
 | **Chord arrow position** | Next to the chord | Where to draw the direction arrow: *Next to the chord* (right after the name) or *Next to the beat count (if present)* (beside the `{beats_time:}` number, with the same alignment as the number). When the number is not visible the arrow stays next to the chord. The choice is saved. |
 | **Custom colour for the up arrow** | off, `#2E7D32` | When on, the up arrow uses this colour; otherwise it uses the chord colour. |

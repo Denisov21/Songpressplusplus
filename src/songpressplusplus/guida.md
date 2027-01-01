@@ -233,7 +233,7 @@ Gli accordi si inseriscono nel testo con le parentesi quadre, immediatamente pri
 In *Opzioni → Formattazione → Accordi e tastiera → Numeri e suffissi degli accordi* si sceglie come disegnare ciò che segue il nome dell'accordo:
 
 - **Grandezza intera (DO7)** — predefinito
-- **In apice (DO⁷)** — tutto il suffisso (`7`, `7+`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) è più piccolo e in alto
+- **In apice (DO⁷)** — tutto il suffisso (`7`, `7+`, `maj7`, `sus4`, `add9`, `7(b9)`, `dim`…) è più piccolo, in alto e in grassetto. Con la casella **%**, lì accanto, si regola quanto è grande rispetto all'accordo: da 50 a 90, predefinito 80 (pagina, stampa e PDF)
 
 Restano a grandezza intera la fondamentale con `#` o `b`, il minore (`-` o `m`) e il basso (`/SOL`). Vale per pagina, griglie, stampa, PDF ed esportazione HTML; nel brano si continua a scrivere `[DO7]`. Se il testo tra parentesi non è riconosciuto come accordo, resta com'è. I nomi sotto le tastiere e i diagrammi chitarra restano a grandezza intera.
 
@@ -2398,7 +2398,7 @@ Sotto, il pannello scorrevole **semplificazione accordi** contiene un cursore pe
 | **Dimensione tastiere (%)** | 100 | Dimensione delle tastiere in fondo alla pagina (50–200). Con valori più bassi ne entrano di più su ogni riga. Vale per anteprima e stampa; per un singolo brano si può cambiare solo in stampa (vedi *Opzioni di stampa*). |
 | **Colore numeri diteggiatura** | `#1A1A1A` | Colore dei numeri di `{fingering:}`. |
 | **Bemolli e diesis negli accordi** | Lettere b e # | Come scrivere bemolli e diesis in pagina: *Lettere b e # (SIb, FA#)*, come nel file, oppure *Simboli ♭ e ♯ (SI♭, FA♯)*. Vale per accordi, griglie, note di `{voicing:}`, tonalità, tastiere e diagrammi, in pagina, stampa, PDF e HTML. Il file del brano non cambia: nell'editor si scrivono sempre `b` e `#`, mantenuti anche nell'esportazione TAB. |
-| **Numeri e suffissi degli accordi** | Grandezza intera (DO7) | *Grandezza intera (DO7)* oppure *In apice (DO⁷)*: con la seconda scelta tutto il suffisso (`7`, `maj7`, `sus4`, `add9`…) è disegnato più piccolo e in alto. |
+| **Numeri e suffissi degli accordi** | Grandezza intera (DO7) | *Grandezza intera (DO7)* oppure *In apice (DO⁷)*: con la seconda scelta tutto il suffisso (`7`, `maj7`, `sus4`, `add9`…) è disegnato più piccolo e in alto; la casella **%** ne regola il corpo (50–90, predefinito 80). |
 | **Dimensione freccia accordo (%)** | 90 | Dimensione della freccia di direzione `[DO^]` / `[DOv]`, in percentuale dell'altezza dell'accordo (30–150). |
 | **Posizione freccia accordo** | Accanto all'accordo | Dove disegnare la freccia di direzione: *Accanto all'accordo* (subito dopo il nome) oppure *Accanto al numero di battiti (se presente)* (di fianco al numero di `{beats_time:}`, con lo stesso allineamento del numero). Con il numero non visibile la freccia resta accanto all'accordo. La scelta viene salvata. |
 | **Colore personalizzato per la freccia su** | disattivato, `#2E7D32` | Se attivo, la freccia su usa questo colore; altrimenti usa il colore dell'accordo. |

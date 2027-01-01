@@ -36,7 +36,6 @@
 #
 ##############################################################
 
-import copy
 import datetime
 import functools
 import math
@@ -976,14 +975,11 @@ class SongpressPrintout(wx.Printout):
         return [p for p in parts if p.strip()] or [text]
 
     def _make_renderer(self):
-        # Una copia: pref.decorator e' condiviso con la pagina Songpress++, che
-        # non deve prendere le impostazioni valide solo su carta
         decorator = (
-            copy.copy(self.frame_obj.pref.decorator)
+            self.frame_obj.pref.decorator
             if self.frame_obj.pref.labelVerses
             else SongDecorator()
         )
-        decorator.chord_sup_print = True   # DO7: apice piu' marcato
         r = Renderer(
             self.frame_obj.pref.format,
             decorator,
