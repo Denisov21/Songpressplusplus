@@ -223,6 +223,11 @@ class SongDecorator(object):
         # Suffisso degli accordi (7, maj7, sus4...): 'full' = grandezza intera,
         # 'super' = piccolo in apice. Riletto a ogni render
         self.chord_suffix_style = 'full'
+        # True su carta e PDF: suffisso in apice piu' grande e in grassetto, che
+        # a corpo piccolo resta leggibile. Lo impostano PrintDialog e PdfExporter
+        # sulla LORO copia del decorator; la pagina Songpress++ non cambia.
+        self.chord_sup_print = False
+        self.chord_sup_print_bold = True
         # {time: N/M}: True = numeri sovrapposti senza lineetta (come sul rigo),
         # False = frazione con la lineetta. Riletta a ogni render
         self.time_hide_line = True
@@ -310,6 +315,7 @@ class SongDecorator(object):
     # Solo resa grafica: il testo dell'accordo non cambia. Misura e disegno
     # passano da _ChordRuns, cosi' la larghezza riservata e' quella disegnata.
     CHORD_SUP_SCALE = 0.68   # corpo dell'apice rispetto all'accordo
+    CHORD_SUP_SCALE_PRINT = 0.80   # idem, in stampa e nei PDF
     CHORD_SUP_RAISE = 0.30   # sollevamento, in frazione dell'altezza sopra la linea di base
 
     def _ChordRuns(self, text, font):
@@ -326,7 +332,12 @@ class SongDecorator(object):
         if not symbols and not any(sup for _s, sup in runs):
             return None
         small = wx.Font(font)
-        small.SetPointSize(max(5, int(round(font.GetPointSize() * self.CHORD_SUP_SCALE))))
+        scale = self.CHORD_SUP_SCALE
+        if self.chord_sup_print:
+            scale = self.CHORD_SUP_SCALE_PRINT
+            if self.chord_sup_print_bold and small.GetNumericWeight() < 600:
+                small.SetWeight(wx.FONTWEIGHT_BOLD)
+        small.SetPointSize(max(5, int(round(font.GetPointSize() * scale))))
         small.SetUnderlined(False)
         self.dc.SetFont(small)
         _w, h, desc, _l = self.dc.GetFullTextExtent('Mg')

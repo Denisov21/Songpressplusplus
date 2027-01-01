@@ -1157,8 +1157,24 @@ def _make_decorator(frame_obj):
     if frame_obj.pref.labelVerses:
         # Crea una copia indipendente del decorator per non alterare lo stato globale
         import copy
-        return copy.copy(frame_obj.pref.decorator)
-    return SongDecorator()
+        dec = copy.copy(frame_obj.pref.decorator)
+    else:
+        dec = SongDecorator()
+    dec.chord_sup_print = True         # DO7: apice piu' marcato, come in stampa
+    dec.chord_sup_print_bold = _has_bold_chord_font(frame_obj)
+    return dec
+
+
+def _has_bold_chord_font(frame_obj):
+    """False se il font degli accordi non ha il file del grassetto: chiederlo
+    farebbe ripiegare tutto il PDF sul bitmap."""
+    try:
+        font = wx.Font(frame_obj.pref.format.chord.wxFont)
+        font.SetWeight(wx.FONTWEIGHT_BOLD)
+        _get_rl_font(font)
+        return True
+    except Exception:
+        return False
 
 
 def _apply_view_options(r, frame_obj):
